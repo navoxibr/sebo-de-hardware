@@ -1,0 +1,38 @@
+# Relatório de qualidade (v2, "Balcão técnico")
+
+Medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless.
+
+## Testes automatizados
+`pnpm build && pnpm test:e2e`: **66 testes Playwright**, estáveis em execuções seguidas (≈35 s).
+- Navegação, mega-menu, 404 e páginas de confiança; sem rolagem horizontal no mobile.
+- Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
+- Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
+- Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
+- Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 15 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
+
+## Acessibilidade
+0 violações do axe nas rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos.
+
+## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
+| Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |
+|---|---|---|---|---|---|---|---|
+| `/` | 96 | 100 | 100 | 100 | 2,8 s | 0 | 50 ms |
+| `/c/placas-de-video` | 97 | 100 | 100 | 100 | 2,6 s | 0 | 70 ms |
+| `/p/[slug]` | 100 | 100 | 100 | 100 | 1,3 s | 0 | 60 ms |
+| `/carrinho` | 100 | 100 | 100 | 63* | 1,2 s | 0 | 30 ms |
+
+\* SEO 63 no carrinho é intencional: a página é `noindex`.
+
+**Meta do plano: LCP < 2,5 s. Home (2,8 s) e listagem (2,6 s) ficam um pouco acima no teste móvel simulado.** A imagem principal já tem `priority` e preload; o hero pesa 64 KB. Ao trocar as fotos ilustrativas por fotos reais, medir de novo e, se preciso, reduzir a dimensão do hero e usar `fetchPriority="high"` na primeira foto da listagem.
+
+## Revisão de interface
+Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect` sobre todo o código (exceto `components/ui`): 0 achados. Zero `@radix-ui/*`.
+
+## Mudanças do v2 verificadas
+Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e campos com raio pequeno; card com foto; filtros laterais; textos profissionais; removidos faixa rolante, toupeira ilustrada, animações decorativas, blocos de cor saturada e a página `/design-system`.
+
+## Pendências conhecidas
+- Fotos: as 61 do Unsplash são ilustrativas da categoria. Antes do lançamento, trocar por fotos reais de cada peça. Categorias com poucas fotos (armazenamento 3, fontes 2, headsets 2, webcams 1) repetem imagem.
+- Rotas de produto ou categoria inexistentes mostram a página de "não encontrada" com status 200 (limitação do Cache Components do Next 16).
+- Textos legais, regras comerciais, canal de atendimento e backend real dependem do cliente (ver `docs/HANDOFF.md`).

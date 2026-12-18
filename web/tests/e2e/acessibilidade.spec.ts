@@ -1,0 +1,50 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
+
+const ROTAS = [
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
+  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/sobre", "/ofertas", "/nao-existe",
+];
+
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+
+for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
+  test.describe(`axe ${nome}`, () => {
+    test.use({ viewport });
+    for (const rota of ROTAS) {
+      test(rota, async ({ page }) => {
+        await page.goto(rota);
+        await page.waitForLoadState("networkidle");
+        const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
+      });
+    }
+  });
+}
+
+test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violações", async ({ page }) => {
+  // O guarda de foco interno do Base UI é um falso positivo conhecido.
+  const analisar = async () =>
+    (await new AxeBuilder({ page }).withTags(TAGS).disableRules(["aria-hidden-focus"]).analyze()).violations.map((v) => v.id);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/c/placas-de-video");
+  await page.getByRole("button", { name: /Todos os filtros/ }).click();
+  expect(await analisar()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Condição" }).click();
+  expect(await analisar()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Categorias" }).first().click();
+  await page.waitForTimeout(700); // animação do mega-menu
+  expect(await analisar()).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await page.goto(PECA_DISPONIVEL);
+  await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
+  expect(await analisar()).toEqual([]);
+});

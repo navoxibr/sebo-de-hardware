@@ -1,0 +1,65 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { Trash2 } from "lucide-react";
+import { ICONE_CATEGORIA } from "@/components/produto/card-produto";
+import { SeloCondicao } from "@/components/marca/selo-condicao";
+import { Button } from "@/components/ui/button";
+import { useLoja } from "@/lib/carrinho";
+import { formatarPreco } from "@/lib/format";
+import { precoPix } from "@/lib/preco";
+import type { Produto } from "@/lib/types";
+
+export function LinhaItem({ produto, compacto = false }: { produto: Produto; compacto?: boolean }) {
+  const remover = useLoja((s) => s.remover);
+  const Icone = ICONE_CATEGORIA[produto.categoria];
+  const vendido = produto.status === "vendido";
+
+  return (
+    <li className="flex gap-3 py-4">
+      <div className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-creme-escuro">
+        {produto.imagens[0] ? (
+          <Image src={produto.imagens[0]} alt="" fill sizes="64px" className="object-cover" />
+        ) : (
+          <Icone aria-hidden strokeWidth={1.25} className="size-7 text-petroleo/70" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-tinta-suave">{produto.marca}</p>
+        <p className="leading-snug font-semibold">
+          <Link href={`/p/${produto.slug}`} className="hover:underline">
+            {produto.modelo}
+          </Link>
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <SeloCondicao condicao={produto.condicao} />
+          {vendido ? (
+            <span className="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 text-xs font-semibold text-background">
+              Vendida
+            </span>
+          ) : null}
+        </div>
+        {vendido ? (
+          <p className="mt-2 text-sm text-destructive">Essa peça foi vendida e não entra no total. Remova para continuar.</p>
+        ) : null}
+        {compacto ? null : (
+          <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => remover(produto.slug)}>
+            <Trash2 aria-hidden /> Remover
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-col items-end gap-1">
+        <p className={`font-display text-xl leading-none font-extrabold tabular-nums ${vendido ? "text-tinta-suave line-through" : ""}`}>
+          {formatarPreco(precoPix(produto))}
+        </p>
+        <p className="text-xs">no Pix</p>
+        {compacto ? (
+          <Button variant="ghost" size="icon-sm" aria-label={`Remover ${produto.marca} ${produto.modelo}`} onClick={() => remover(produto.slug)}>
+            <Trash2 aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
+}

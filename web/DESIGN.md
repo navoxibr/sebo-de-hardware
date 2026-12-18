@@ -1,0 +1,148 @@
+---
+name: Sebo de Hardware
+description: Balcão técnico. Loja de hardware usado, limpa e confiável: fundo branco, foto da peça em primeiro lugar, petróleo como cor de ação e cobre só como acento de marca.
+colors:
+  branco: "#FFFFFF"
+  superficie-alt: "#F5F6F6"
+  tinta: "#17252A"
+  tinta-suave: "#56666C"
+  borda: "#E3E7E8"
+  borda-campo: "#8A979C"
+  petroleo: "#2A5E70"
+  petroleo-fundo: "#214B5A"
+  marca-tinta: "#3F5A63"
+  cobre: "#E47853"
+  cobre-texto: "#A0441F"
+  sucesso: "#2F6B3A"
+  sucesso-fundo: "#DDEBD8"
+  destrutivo: "#B8402F"
+  creme: "#F5E8E2"
+typography:
+  display:
+    fontFamily: "Mozilla Headline, Inter, sans-serif"
+    fontSize: "3.5rem"
+    fontWeight: 600
+    lineHeight: 1.05
+  h1:
+    fontFamily: "Mozilla Headline, Inter, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 600
+    lineHeight: 1.1
+  h2:
+    fontFamily: "Mozilla Headline, Inter, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 600
+    lineHeight: 1.2
+  h3:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  body:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  preco:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 700
+    lineHeight: 1.1
+    fontFeature: "tnum"
+rounded:
+  campo: "6px"
+  card: "10px"
+  painel: "14px"
+  chip: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "16px"
+  lg: "24px"
+  xl: "48px"
+components:
+  button-primary:
+    backgroundColor: "{colors.petroleo}"
+    textColor: "{colors.branco}"
+    rounded: "{rounded.campo}"
+    padding: "10px 20px"
+  card-produto:
+    backgroundColor: "{colors.branco}"
+    textColor: "{colors.tinta}"
+    rounded: "{rounded.card}"
+---
+
+# Design System: Sebo de Hardware (v2, "Balcão técnico")
+
+## Overview
+
+Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados dela são o centro; a marca aparece com precisão (logo oficial, cobre como acento, petróleo como cor de ação). O cliente pediu um visual profissional e com fundo branco. A versão anterior (blocos de cor, mascote, serifa de cartaz) foi descartada por parecer infantil.
+
+**Princípios**
+1. Fundo branco. Cinza claro (`superficie-alt`) só para separar áreas. O creme é uso raro.
+2. A foto da peça manda. Todo card, galeria e categoria tem imagem.
+3. Uma cor de ação: petróleo. O cobre nunca é cor de texto pequeno.
+4. Tipografia sóbria: Mozilla Headline (a fonte da logo) nos títulos, Inter no resto.
+5. Formas discretas: raios pequenos; pílula só em chips e selos.
+6. Hierarquia nos selos: no card, só condição e disponibilidade.
+7. Texto direto, de loja técnica. Sem mascote falando.
+8. A toupeira existe só como logo oficial e favicon. Nada de ilustrações extras.
+
+## Colors
+
+- **Branco** `#FFFFFF`: fundo de todas as páginas, cards, campos.
+- **Superfície alternativa** `#F5F6F6`: faixas de seção, painel de filtros, rodapé, fundo das fotos.
+- **Tinta** `#17252A`: texto principal (15,7:1).
+- **Tinta suave** `#56666C`: texto secundário (6,0:1 no branco, 5,5:1 na superfície alternativa).
+- **Borda** `#E3E7E8`: divisórias e cards (decorativa). Campos usam `#8A979C` (3:1).
+- **Petróleo** `#2A5E70`: botões, links de ação, seleção, foco (7,2:1 com branco).
+- **Tinta da marca** `#3F5A63`: wordmark e títulos de marca.
+- **Cobre** `#E47853`: acento (logo, indicador ativo, faixa fina). Branco sobre cobre falha (2,95:1): nunca texto sobre cobre cheio sem tinta escura.
+- **Cobre-texto** `#A0441F`: preço promocional, "você economiza", links de marca (6,3:1).
+- **Sucesso** `#2F6B3A` (6,4:1) e **destrutivo** `#B8402F` (5,5:1 com branco).
+- **Creme** `#F5E8E2`: no máximo um bloco por página.
+
+Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
+
+## Typography
+
+| Papel | Fonte | Tamanho (desktop / mobile) |
+|---|---|---|
+| display (hero) | Mozilla Headline 600 | 56 / 36 px |
+| h1 | Mozilla Headline 600 | 40 / 32 px |
+| h2 | Mozilla Headline 600 | 28 / 24 px |
+| h3, título de card | Inter 600 | 16–18 px |
+| corpo | Inter 400 | 15–16 px, entrelinha 1,5 |
+| preço | Inter 700, tabular | 22–28 px |
+
+Títulos de página até 40 px. **Exceção: o hero em carrossel** usa Mozilla Headline Bold condensada (eixo de largura 75%) de 40 a 76 px, branca sobre foto escura com película de contraste. Sem caixa-alta espaçada. Números sempre tabulares.
+
+## Layout
+
+Container 1320 px, grade de 12 colunas. Grade de produtos com 4–5 colunas no desktop e 2 no mobile. Listagem com filtros em coluna lateral no desktop e gaveta no mobile. Espaço de seção 64–80 px no desktop. Alinhamento à esquerda por padrão.
+
+## Elevation & Depth
+
+Plano. Separação por borda fina e superfície alternativa. Sombra só em popover, gaveta e barra flutuante, com deslocamento vertical e desfoque suave.
+
+## Shapes
+
+Raio 6 px (campos, botões), 10 px (cards), 14 px (painéis). Pílula só em chips de filtro e selos.
+
+## Components
+
+- **Card de produto:** foto 4:3 em fundo branco, uma linha de selos (condição, peça única), marca em cima e modelo embaixo, especificações em uma linha, preço no Pix em destaque, valor da peça nova e economia.
+- **Botão primário:** petróleo, texto branco, raio 6. Secundário: contorno. Pressão: `scale(0.97)`.
+- **Etiqueta técnica:** tabela compacta de especificações vinda da embalagem do PDF. Sem aparência de cartaz.
+- **Hero (carrossel de 5 destaques, referência: Klarna):** foto larga de borda a borda com raio 20 px, título condensado, uma ação principal branca e outra de contorno, cartão flutuante "Chegou hoje" no canto, pontos com progresso e botão de pausa. Textos e preços vêm do catálogo; troca automática a cada 7 s, pausa com mouse, foco, botão ou movimento reduzido.
+- **Logo:** sempre o SVG oficial de `public/marca`. Nunca redesenhar.
+
+## Motion
+
+Curva `cubic-bezier(0.23, 1, 0.32, 1)`; 120 / 200 / 320 ms. Só `transform`, `opacity` e propriedades baratas. Sem animação decorativa; movimento só responde a ação do usuário. `prefers-reduced-motion` respeitado.
+
+## Do's and Don'ts
+
+**Faça:** fundo branco; foto em todo card; condição, garantia e comparação com o novo perto do preço; texto técnico e direto.
+
+**Não faça:** blocos de cor saturada como fundo; mascote ou toupeira desenhada; título gigante; pílula em tudo; marquee; texto brincalhão; sombra em todo card; selo colorido repetido em cada card.

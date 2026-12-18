@@ -1,0 +1,147 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, Heart, Share2, ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { AviseMe } from "./avise-me";
+import { Frete } from "./frete";
+import { ComparaNovo } from "@/components/marca/compara-novo";
+import { Preco } from "@/components/marca/preco";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { useLoja } from "@/lib/carrinho";
+import { REGRAS } from "@/lib/config";
+import { formatarPreco } from "@/lib/format";
+import { precoPix } from "@/lib/preco";
+import type { Produto } from "@/lib/types";
+
+type Fase = "parado" | "pendente" | "feito";
+
+export function BlocoCompra({ produto }: { produto: Produto }) {
+  const router = useRouter();
+  const [fase, setFase] = useState<Fase>("parado");
+  const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
+  const salvo = useLoja((s) => s.salvos.includes(produto.slug));
+  const adicionar = useLoja((s) => s.adicionar);
+  const abrirMini = useLoja((s) => s.abrirMini);
+  const alternarSalvo = useLoja((s) => s.alternarSalvo);
+  const vendido = produto.status === "vendido";
+
+  function aoAdicionar() {
+    setFase("pendente");
+    setTimeout(() => {
+      adicionar(produto.slug);
+      setFase("feito");
+      abrirMini(true);
+      setTimeout(() => setFase("parado"), 2000);
+    }, 350);
+  }
+
+  function aoComprarAgora() {
+    adicionar(produto.slug);
+    router.push("/checkout");
+  }
+
+  async function aoCompartilhar() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${produto.marca} ${produto.modelo}`, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copiado.");
+    } catch {
+      /* compartilhamento cancelado pelo usuário */
+    }
+  }
+
+  const botaoAdicionar =
+    noCarrinho && fase === "parado" ? (
+      <Link href="/carrinho" className={buttonVariants({ size: "lg", variant: "default", className: "flex-1" })}>
+        <Check aria-hidden /> Ver no carrinho
+      </Link>
+    ) : (
+      <Button size="lg" className="flex-1" disabled={fase === "pendente"} onClick={aoAdicionar}>
+        {fase === "pendente" ? (
+          <>
+            <Spinner data-icon="inline-start" /> Adicionando…
+          </>
+        ) : fase === "feito" ? (
+          <>
+            <Check aria-hidden /> Adicionada
+          </>
+        ) : (
+          "Adicionar ao carrinho"
+        )}
+      </Button>
+    );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <Preco produto={produto} tamanho="lg" />
+        <ComparaNovo produto={produto} />
+      </div>
+
+      {vendido ? (
+        <div className="flex flex-col gap-3">
+          <p className="rounded-xl bg-foreground p-4 text-sm font-medium text-background">
+            Essa peça já foi vendida. Cada peça é única, mas outras iguais podem chegar.
+          </p>
+          <AviseMe slug={produto.slug} modelo={`${produto.marca} ${produto.modelo}`} />
+        </div>
+      ) : (
+        <>
+          <div className="hidden gap-3 md:flex">
+            {botaoAdicionar}
+            <Button size="lg" variant="outline" className="flex-1" onClick={aoComprarAgora}>
+              Comprar agora
+            </Button>
+          </div>
+          <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+        </>
+      )}
+
+      <Frete />
+
+      <ul className="flex flex-col gap-2 text-sm">
+        <li className="flex items-center gap-2">
+          <ShieldCheck aria-hidden className="size-4 text-sucesso" />
+          {produto.garantiaDias} dias de garantia
+        </li>
+        <li className="flex items-center gap-2">
+          <Undo2 aria-hidden className="size-4 text-sucesso" />
+          {REGRAS.diasParaDevolver} dias para devolver
+        </li>
+        <li className="flex items-center gap-2">
+          <Truck aria-hidden className="size-4 text-sucesso" />
+          Envio para todo o Brasil
+        </li>
+      </ul>
+
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" aria-pressed={salvo} onClick={() => alternarSalvo(produto.slug)}>
+          <Heart aria-hidden className={salvo ? "fill-current text-destructive" : ""} />
+          {salvo ? "Salva" : "Salvar"}
+        </Button>
+        <Button variant="outline" size="sm" onClick={aoCompartilhar}>
+          <Share2 aria-hidden /> Compartilhar
+        </Button>
+      </div>
+
+      {/* Barra de compra fixa no mobile */}
+      {vendido ? null : (
+        <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
+          <div className="min-w-0">
+            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
+            <p className="text-xs">no Pix</p>
+          </div>
+          {botaoAdicionar}
+        </div>
+      )}
+    </div>
+  );
+}

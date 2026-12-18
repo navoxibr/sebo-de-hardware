@@ -1,0 +1,23 @@
+# dependências e builds
+node_modules/
+.next/
+out/
+build/
+coverage/
+
+# testes e ferramentas
+test-results/
+playwright-report/
+.playwright-cli/
+.impeccable/
+
+# referências de terceiros salvas para estudo (sites de outras marcas, centenas de MB)
+ideias-layout-/
+
+# ambiente
+.env
+.env.*
+!.env.example
+*.pem
+.DS_Store
+npm-debug.log*
