@@ -8,6 +8,7 @@ import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
 import { formatarPreco } from "@/lib/format";
 import { precoPix } from "@/lib/preco";
+import { produtoEstaDisponivel } from "@/lib/types";
 
 /** Painel lateral do carrinho. Abre ao adicionar uma peça ou ao clicar no ícone do cabeçalho. */
 export function MiniCarrinho() {
@@ -15,7 +16,7 @@ export function MiniCarrinho() {
   const abrir = useLoja((s) => s.abrirMini);
   const slugs = useLoja((s) => s.itens);
   const { produtos, carregando } = useProdutos(aberto ? slugs : []);
-  const disponiveis = produtos.filter((p) => p.status === "disponivel");
+  const disponiveis = produtos.filter((p) => produtoEstaDisponivel(p.status));
   const total = disponiveis.reduce((n, p) => n + precoPix(p), 0);
 
   return (

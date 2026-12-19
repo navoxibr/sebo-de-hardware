@@ -9,14 +9,14 @@ import { useLoja } from "@/lib/carrinho";
 import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { precoPix, valorParcela } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
   const slugs = useLoja((s) => s.itens);
   const remover = useLoja((s) => s.remover);
   const { produtos, carregando } = useProdutos(slugs);
-  const disponiveis = produtos.filter((p) => p.status === "disponivel");
-  const vendidos = produtos.filter((p) => p.status === "vendido");
+  const disponiveis = produtos.filter((p) => produtoEstaDisponivel(p.status));
+  const indisponiveis = produtos.filter((p) => !produtoEstaDisponivel(p.status));
   const totalPix = disponiveis.reduce((n, p) => n + precoPix(p), 0);
   const totalLista = disponiveis.reduce((n, p) => n + p.preco, 0);
 
@@ -75,11 +75,11 @@ export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
           <p className="text-tinta-suave">Frete calculado no checkout.</p>
         </dl>
 
-        {vendidos.length > 0 ? (
+        {indisponiveis.length > 0 ? (
           <div className="mt-4 rounded-xl bg-creme-escuro p-3 text-sm">
-            <p>{vendidos.length} {vendidos.length === 1 ? "peça foi vendida" : "peças foram vendidas"} e não entra no total.</p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => vendidos.forEach((p) => remover(p.slug))}>
-              Remover vendidas
+            <p>{indisponiveis.length} {indisponiveis.length === 1 ? "peça está indisponível" : "peças estão indisponíveis"} e não entram no total.</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => indisponiveis.forEach((p) => remover(p.slug))}>
+              Remover indisponíveis
             </Button>
           </div>
         ) : null}

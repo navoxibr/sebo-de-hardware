@@ -96,7 +96,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs font-medium">
-              {p.status === "vendido" ? "Vendida" : "Peça única"}
+              {p.status === "reservado" ? "Reservada" : p.status === "vendido" ? "Vendida" : "Peça única"}
             </span>
             <GuiaCondicao condicao={p.condicao} />
             <SeloTestado />

@@ -19,7 +19,7 @@ import { formatarCep, formatarCpf, formatarPreco } from "@/lib/format";
 import { CUPONS, FRETES, calcularTotais, gerarIdPedido, type FormaEnvio, type Pagamento } from "@/lib/pedido";
 import { precoPix, valorParcela } from "@/lib/preco";
 import { esquemaCheckout, type DadosCheckout } from "@/lib/validacao";
-import type { Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 const opcao =
   "flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-papel p-4 has-data-checked:border-2 has-data-checked:border-petroleo";
@@ -30,7 +30,7 @@ export function Formulario() {
   const registrarPedido = useLoja((s) => s.registrarPedido);
   const remover = useLoja((s) => s.remover);
   const { produtos, carregando } = useProdutos(slugs);
-  const disponiveis = produtos.filter((p) => p.status === "disponivel");
+  const disponiveis = produtos.filter((p) => produtoEstaDisponivel(p.status));
 
   const [cupomTexto, setCupomTexto] = useState("");
   const [cupom, setCupom] = useState<string | undefined>();
@@ -98,11 +98,11 @@ export function Formulario() {
     try {
       const r = await fetch(`/api/produtos?slugs=${encodeURIComponent(slugs.join(","))}`);
       const { produtos: atuais } = (await r.json()) as { produtos: Produto[] };
-      const vendidas = atuais.filter((p) => p.status === "vendido");
-      if (vendidas.length > 0) {
-        vendidas.forEach((p) => remover(p.slug));
+      const indisponiveis = atuais.filter((p) => !produtoEstaDisponivel(p.status));
+      if (indisponiveis.length > 0) {
+        indisponiveis.forEach((p) => remover(p.slug));
         setErroGeral(
-          `${vendidas.map((p) => `${p.marca} ${p.modelo}`).join(", ")} foi vendida enquanto você finalizava e saiu do carrinho. Confira o resumo e continue.`,
+          `${indisponiveis.map((p) => `${p.marca} ${p.modelo}`).join(", ")} ficou indisponível enquanto você finalizava e saiu do carrinho. Confira o resumo e continue.`,
         );
         return;
       }
