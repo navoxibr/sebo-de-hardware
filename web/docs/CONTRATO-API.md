@@ -59,6 +59,35 @@ Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-r
 - As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
 - O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
 
+## Card #57 — vendedor e denúncia no anúncio
+
+`GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.
+
+O vendedor público permite `created_at` em `GET /store/sellers/:id`, mas esse campo não está no conjunto permitido para `seller.*` em `GET /store/offers`. O front não usa a data do anúncio como substituta da data de criação da conta. A consulta de perfil público precisa expor `account_created_at` junto da oferta ou permitir resolução em lote antes de preencher o tempo de conta no modo HTTP.
+
+Para cidade/UF, o Back precisa adicionar campos de perfil público com consentimento explícito do vendedor. Não usar `seller.address`, e-mail, CPF, dados de pagamento nem qualquer endereço do cadastro para montar o bloco. O contrato proposto para os campos públicos é:
+
+```json
+{
+  "seller": {
+    "id": "sel_01JB2K8A1B",
+    "name": "Nome público",
+    "handle": "apelido-publico",
+    "public_profile": {
+      "person_type": "pf",
+      "nickname": "Apelido",
+      "city": "Recife",
+      "state": "PE",
+      "account_created_at": "2022-04-11T12:00:00.000Z"
+    }
+  }
+}
+```
+
+O front aceita somente apelido, identificador, cidade, UF, tipo de pessoa e data de criação. Não inclui e-mail, CPF ou endereço em `Produto.vendedor`. Os campos públicos e a disponibilidade da consulta aguardam confirmação dos cards de Back #35 e #48.
+
+O endpoint de denúncia ainda não existe. O contrato a confirmar com o Back (#12 e #48) é `POST /store/offers/{offer_id}/reports` com `reason` e `description`, resposta assíncrona e uma mensagem pública sem dados do denunciante. Enquanto isso, `POST /api/anuncios/denuncia` devolve sucesso somente no modo mock, marcado `persistida: false`; no modo HTTP responde `503`. A simulação não persiste nem encaminha o relato e não declara integração real.
+
 ## Card #32 — identidade e textos PT-BR
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
