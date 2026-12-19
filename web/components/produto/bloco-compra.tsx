@@ -11,7 +11,9 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { Preco } from "@/components/marca/preco";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { useLoja } from "@/lib/carrinho";
+import { useConta } from "@/lib/conta-cliente";
 import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { precoPix } from "@/lib/preco";
@@ -23,10 +25,12 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
-  const salvo = useLoja((s) => s.salvos.includes(produto.slug));
+  const salvo = useConta((s) => s.salvos.includes(produto.slug));
+  const usuarioConta = useConta((s) => s.usuario);
+  const contaCarregada = useConta((s) => s.carregado);
   const adicionar = useLoja((s) => s.adicionar);
   const abrirMini = useLoja((s) => s.abrirMini);
-  const alternarSalvo = useLoja((s) => s.alternarSalvo);
+  const [salvando, setSalvando] = useState(false);
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
 
@@ -56,6 +60,26 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       toast.success("Link copiado.");
     } catch {
       /* compartilhamento cancelado pelo usuário */
+    }
+  }
+
+  async function aoAlternarSalvo() {
+    if (!usuarioConta) {
+      router.push(`/entrar?volta=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    setSalvando(true);
+    try {
+      const resposta = await requisitarContaCliente<{ salvos: string[] }>("/api/conta/salvos", {
+        metodo: "POST",
+        corpo: { slug: produto.slug, salvo: !salvo },
+      });
+      useConta.setState({ salvos: resposta.salvos });
+      toast.success(salvo ? "Peça removida dos salvos." : "Peça salva na sua conta.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível atualizar seus salvos.");
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -126,9 +150,9 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       </ul>
 
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" aria-pressed={salvo} onClick={() => alternarSalvo(produto.slug)}>
+        <Button variant="outline" size="sm" aria-pressed={salvo} disabled={!contaCarregada || salvando} onClick={() => void aoAlternarSalvo()}>
           <Heart aria-hidden className={salvo ? "fill-current text-destructive" : ""} />
-          {salvo ? "Salva" : "Salvar"}
+          {salvando ? "Salvando…" : salvo ? "Salva" : usuarioConta ? "Salvar" : "Entre para salvar"}
         </Button>
         <Button variant="outline" size="sm" onClick={aoCompartilhar}>
           <Share2 aria-hidden /> Compartilhar

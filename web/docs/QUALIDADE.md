@@ -3,20 +3,20 @@
 O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 19/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **78 testes Playwright passaram** (≈26 s na última execução).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **87 testes Playwright passaram** (≈33 s na última execução).
 - Navegação, mega-menu, 404 e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
-- Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
+- Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo do Back.
-- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas públicas e 6 rotas autenticadas de conta em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
-0 violações do axe nas 17 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+0 violações do axe nas 23 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
-As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+As 24 telas do roteiro foram capturadas em 375, 768 e 1440 px em `docs/screenshots`, incluindo login e as áreas de dados, endereços, salvos, alertas e privacidade. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
 | Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |
@@ -34,6 +34,8 @@ Conferência adicional do Chrome DevTools em 19/12/2026, build local em viewport
 
 ## Revisão de interface
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect` sobre todo o código (exceto `components/ui`): 0 achados. Zero `@radix-ui/*`.
+
+Playwright CLI percorreu o login em 375 × 812 e autenticou no modo mock. O Chrome DevTools confirmou console sem erros; `GET /api/sessao` respondeu `200 {"usuario":null}` para visitante. Depois do login, o cookie `sebo_sessao` foi conferido como `HttpOnly`, `Secure` e `SameSite=Lax`; o `localStorage` continha apenas o carrinho e a flag de migração, sem dados pessoais.
 
 ## Mudanças do v2 verificadas
 Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e campos com raio pequeno; card com foto; filtros laterais; textos profissionais; removidos faixa rolante, toupeira ilustrada, animações decorativas, blocos de cor saturada e a página `/design-system`.
