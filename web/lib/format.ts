@@ -9,11 +9,28 @@ const brlCentavos = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
+const dataPtBr = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "long",
+  timeZone: "America/Sao_Paulo",
+});
+
 /** Centavos -> "R$ 1.149" (sem centavos quando redondo) */
 export function formatarPreco(centavos: number): string {
   return centavos % 100 === 0
     ? brl.format(centavos / 100)
     : brlCentavos.format(centavos / 100);
+}
+
+/** Data por extenso no fuso de São Paulo. Datas sem horário preservam o dia informado. */
+export function formatarData(valor: Date | string): string {
+  const data =
+    typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+      ? new Date(`${valor}T12:00:00Z`)
+      : typeof valor === "string"
+        ? new Date(valor)
+        : valor;
+
+  return dataPtBr.format(data);
 }
 
 export function formatarCep(valor: string): string {

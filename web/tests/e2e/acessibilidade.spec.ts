@@ -4,7 +4,7 @@ import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/sobre", "/ofertas", "/nao-existe",
+  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -31,6 +31,7 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/c/placas-de-video");
   await page.getByRole("button", { name: /Todos os filtros/ }).click();
+  await page.waitForTimeout(250); // deixa a transição da gaveta terminar antes da leitura de contraste
   expect(await analisar()).toEqual([]);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Condição" }).click();

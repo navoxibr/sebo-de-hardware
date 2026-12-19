@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useHidratado } from "@/hooks/use-hidratado";
 import { useLoja } from "@/lib/carrinho";
+import { formatarPreco } from "@/lib/format";
 import { FRETES } from "@/lib/pedido";
 
 const ORIGENS = ["Google", "Instagram", "TikTok", "YouTube", "Indicação de amigo", "Grupo ou fórum", "Outro"];
@@ -116,10 +117,10 @@ export function Obrigado({ id }: { id: string }) {
           ))}
         </ul>
         <dl className="mt-5 flex flex-col gap-2 border-t border-border pt-4 text-sm">
-          <div className="flex justify-between"><dt>Peças</dt><dd className="tabular-nums">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(pedido.totais.subtotal / 100)}</dd></div>
-          <div className="flex justify-between"><dt>Frete</dt><dd className="tabular-nums">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(pedido.totais.frete / 100)}</dd></div>
-          {pedido.totais.desconto > 0 ? <div className="flex justify-between text-sucesso"><dt>Cupom</dt><dd className="tabular-nums">−{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(pedido.totais.desconto / 100)}</dd></div> : null}
-          <div className="flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold"><dt>Total</dt><dd className="font-display text-2xl font-extrabold tabular-nums">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(pedido.totais.total / 100)}</dd></div>
+          <div className="flex justify-between"><dt>Peças</dt><dd className="tabular-nums">{formatarPreco(pedido.totais.subtotal)}</dd></div>
+          <div className="flex justify-between"><dt>Frete</dt><dd className="tabular-nums">{formatarPreco(pedido.totais.frete)}</dd></div>
+          {pedido.totais.desconto > 0 ? <div className="flex justify-between text-sucesso"><dt>Cupom</dt><dd className="tabular-nums">−{formatarPreco(pedido.totais.desconto)}</dd></div> : null}
+          <div className="flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold"><dt>Total</dt><dd className="font-display text-2xl font-extrabold tabular-nums">{formatarPreco(pedido.totais.total)}</dd></div>
         </dl>
       </aside>
     </div>

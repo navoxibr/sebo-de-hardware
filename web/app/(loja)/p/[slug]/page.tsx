@@ -20,6 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { CATEGORIAS, CONDICOES } from "@/lib/config";
+import { formatarData } from "@/lib/format";
 import { precoPix } from "@/lib/preco";
 
 export async function generateStaticParams() {
@@ -36,8 +37,6 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
     description: `${p.marca} ${p.modelo} usada, condição ${CONDICOES[p.condicao].nome.toLowerCase()}, testada e com ${p.garantiaDias} dias de garantia.`,
   };
 }
-
-const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 
 function Lista({ itens }: { itens: [string, string][] }) {
   return (
@@ -128,7 +127,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
               ["Código da unidade", p.ficha.lote],
               ["Origem", p.ficha.origem],
               ["Uso", p.ficha.usoEstimado],
-              ["Chegou em", data.format(new Date(p.ficha.recebidoEm))],
+              ["Chegou em", formatarData(p.ficha.recebidoEm)],
             ]}
           />
         </TabsContent>
