@@ -48,4 +48,10 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
   expect(await analisar()).toEqual([]);
+
+  await page.goto(PECA_DISPONIVEL);
+  await page.locator('[data-slot="vendedor"]').getByRole("button", { name: "Denunciar anúncio" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
+  expect(await analisar()).toEqual([]);
 });

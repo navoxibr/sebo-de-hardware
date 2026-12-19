@@ -12,9 +12,17 @@ export type Condicao = "impecavel" | "muito-bom" | "bom" | "com-marcas";
 
 export type StatusProduto = "disponivel" | "reservado" | "vendido";
 
+export type SeloAnuncio = "declarado" | "documentado";
+
 export interface VendedorProduto {
   id: string;
   nome: string;
+  apelido?: string;
+  identificador?: string;
+  cidade?: string;
+  uf?: string;
+  criadoEm?: string;
+  tipoPessoa?: "pf" | "pj";
   slug?: string;
   logo?: string;
 }
@@ -63,6 +71,8 @@ export interface Produto {
   status: StatusProduto;
   /** Resumo público do vendedor associado à oferta, quando vem da API. */
   vendedor?: VendedorProduto;
+  /** Selo opcional reservado para a verificação declarada/documentada do card #21. */
+  seloAnuncio?: SeloAnuncio;
   /** Preço de lista em centavos (cartão). */
   preco: number;
   /** Preço Pix já calculado pelo repositório. */
