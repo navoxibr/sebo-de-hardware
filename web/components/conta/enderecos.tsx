@@ -5,6 +5,7 @@ import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { useCep } from "@/hooks/use-cep";
 import { Button } from "@/components/ui/button";
 import { Texto } from "@/components/ui/campo-texto";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -15,31 +16,12 @@ import { formatarCep } from "@/lib/format";
 import { esquemaEndereco, type DadosEndereco } from "@/lib/validacao";
 
 function FormEndereco({ inicial, aoSalvar, ocupado }: { inicial?: EnderecoConta; aoSalvar: (d: DadosEndereco) => Promise<void>; ocupado: boolean }) {
-  const [cepMsg, setCepMsg] = useState<string>();
+  const { consultar: buscarCep, estado: cepEstado, mensagem: cepMsg } = useCep();
   const { register, handleSubmit, setValue, setFocus, formState: { errors } } = useForm<DadosEndereco>({
     resolver: zodResolver(esquemaEndereco),
     mode: "onTouched",
     defaultValues: inicial ?? { uf: "", complemento: "" },
   });
-
-  async function buscarCep(valor: string) {
-    const d = valor.replace(/\D/g, "");
-    if (d.length !== 8) return setCepMsg(undefined);
-    setCepMsg("Buscando endereço…");
-    try {
-      const j = (await (await fetch(`https://viacep.com.br/ws/${d}/json/`)).json()) as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (j.erro) return setCepMsg("Não achamos esse CEP. Preencha o endereço à mão.");
-      const o = { shouldValidate: true } as const;
-      setValue("rua", j.logradouro ?? "", o);
-      setValue("bairro", j.bairro ?? "", o);
-      setValue("cidade", j.localidade ?? "", o);
-      setValue("uf", j.uf ?? "", o);
-      setCepMsg(undefined);
-      setFocus("numero");
-    } catch {
-      setCepMsg("Não deu para consultar o CEP agora. Preencha à mão.");
-    }
-  }
 
   return (
     <form onSubmit={handleSubmit(aoSalvar)} noValidate className="flex flex-col gap-4">
@@ -56,11 +38,21 @@ function FormEndereco({ inicial, aoSalvar, ocupado }: { inicial?: EnderecoConta;
             onChange: (e) => {
               const v = formatarCep(e.target.value);
               setValue("cep", v, { shouldValidate: !!errors.cep });
-              void buscarCep(v);
+              void buscarCep(v).then((endereco) => {
+                if (!endereco) return;
+                const opcoes = { shouldValidate: true } as const;
+                setValue("rua", endereco.logradouro, opcoes);
+                setValue("bairro", endereco.bairro, opcoes);
+                setValue("cidade", endereco.cidade, opcoes);
+                setValue("uf", endereco.uf, opcoes);
+                setFocus("numero");
+              });
             },
           })}
         />
-        <p aria-live="polite" className="mt-1 text-sm text-tinta-suave">{cepMsg}</p>
+        <p aria-live="polite" className="mt-1 text-sm text-tinta-suave">
+          {cepEstado === "buscando" ? "Buscando endereço…" : cepMsg}
+        </p>
       </div>
       <Texto id="end-rua" rotulo="Endereço" autoComplete="address-line1" erro={errors.rua?.message} {...register("rua")} />
       <div className="grid gap-4 sm:grid-cols-2">

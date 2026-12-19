@@ -11,25 +11,67 @@ import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import type { UsuarioConta } from "@/lib/api/conta/contrato";
 import { useConta } from "@/lib/conta-cliente";
 import { useLoja } from "@/lib/carrinho";
+import { formatarCpf, mascararCpf } from "@/lib/format";
+import { cpfValido } from "@/lib/validacao";
 
 function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
   const router = useRouter();
   const [nome, setNome] = useState(usuario.nome);
+  const [cpf, setCpf] = useState(usuario.cpf ?? "");
+  const [erroCpf, setErroCpf] = useState<string>();
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
 
-  async function salvarNome(evento: React.FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  async function salvarPerfil(ativarModoVendedor = false) {
+    const cpfLimpo = cpf.replace(/\D/g, "");
+    if (!nome.trim() && !cpfLimpo && !ativarModoVendedor) {
+      toast.error("Digite um nome ou CPF para salvar seus dados.");
+      return;
+    }
+    if (ativarModoVendedor && !cpfLimpo) {
+      setErroCpf("Informe seu CPF para começar a verificação de vendedor.");
+      document.getElementById("dados-cpf")?.focus();
+      return;
+    }
+    if (cpfLimpo && !usuario.cpfVerificado && !cpfValido(cpfLimpo)) {
+      setErroCpf("CPF inválido. Confira os 11 números.");
+      document.getElementById("dados-cpf")?.focus();
+      return;
+    }
     setSalvando(true);
+    setErroCpf(undefined);
     try {
-      const atualizado = await requisitarContaCliente<typeof usuario>("/api/conta/perfil", { metodo: "PATCH", corpo: { nome: nome.trim() } });
+      const atualizado = await requisitarContaCliente<UsuarioConta>("/api/conta/perfil", {
+        metodo: "PATCH",
+        corpo: {
+          ...(nome.trim() ? { nome: nome.trim() } : {}),
+          ...(cpfLimpo && !usuario.cpfVerificado ? { cpf: cpfLimpo } : {}),
+          ...(ativarModoVendedor ? { modoVendedor: true } : {}),
+        },
+      });
       useConta.setState({ usuario: atualizado });
-      toast.success("Nome salvo.");
+      if (ativarModoVendedor) {
+        toast.success("Modo vendedor ativado.");
+        router.push("/conta/verificacao");
+      } else {
+        toast.success("Dados salvos.");
+      }
     } catch (erro) {
-      toast.error(erro instanceof Error ? erro.message : "Não foi possível salvar seu nome.");
+      const mensagem = erro instanceof Error ? erro.message : "Não foi possível salvar seus dados.";
+      if (/cpf/i.test(mensagem)) {
+        setErroCpf(mensagem);
+        document.getElementById("dados-cpf")?.focus();
+      } else {
+        toast.error(mensagem);
+      }
     } finally {
       setSalvando(false);
     }
+  }
+
+  function salvar(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    void salvarPerfil();
   }
 
   async function sair() {
@@ -48,11 +90,43 @@ function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
 
   return (
     <div className="flex max-w-md flex-col gap-6">
-      <form className="flex flex-col gap-4" onSubmit={(evento) => void salvarNome(evento)}>
-        <Texto id="dados-email" rotulo="E-mail" value={usuario.email} readOnly />
-        <Texto id="dados-nome" rotulo="Nome" autoComplete="name" value={nome} onChange={(evento) => setNome(evento.target.value)} />
-        <Button type="submit" className="self-start" disabled={salvando}>{salvando ? "Salvando…" : "Salvar nome"}</Button>
+      <form className="flex flex-col gap-4" onSubmit={salvar}>
+        <Texto id="dados-email" name="email" rotulo="E-mail" value={usuario.email} readOnly />
+        <Texto id="dados-nome" name="nome" rotulo="Nome" autoComplete="name" value={nome} onChange={(evento) => setNome(evento.target.value)} />
+        <div>
+          <Texto
+            id="dados-cpf"
+            name="cpf"
+            rotulo="CPF"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="000.000.000-00"
+            value={usuario.cpfVerificado ? (usuario.cpf ?? mascararCpf(cpf)) : cpf}
+            readOnly={usuario.cpfVerificado}
+            aria-invalid={Boolean(erroCpf)}
+            aria-describedby={erroCpf ? "dados-cpf-erro" : "dados-cpf-ajuda"}
+            onChange={(evento) => { setCpf(formatarCpf(evento.target.value)); setErroCpf(undefined); }}
+            onBlur={() => { if (!usuario.cpfVerificado && cpf && !cpfValido(cpf)) setErroCpf("CPF inválido. Confira os 11 números."); }}
+            erro={erroCpf}
+          />
+          {!erroCpf ? (
+            <p id="dados-cpf-ajuda" className="mt-1 text-sm text-tinta-suave">
+              {usuario.cpfVerificado ? "CPF verificado. O número completo fica oculto." : "Usamos o CPF para verificar sua conta de vendedor."}
+            </p>
+          ) : null}
+        </div>
+        <Button type="submit" className="self-start" disabled={salvando}>{salvando ? "Salvando…" : "Salvar dados"}</Button>
       </form>
+      <section aria-labelledby="vender-conta" className="flex max-w-md flex-col items-start gap-2 border-t border-border pt-5">
+        <h3 id="vender-conta" className="text-lg font-semibold">Venda suas peças</h3>
+        <p className="text-sm text-tinta-suave">Ative o modo vendedor nesta conta. Para publicar e receber saques, sua identidade precisa ser aprovada.</p>
+        <Button type="button" variant={usuario.modoVendedor ? "outline" : "default"} disabled={salvando || Boolean(usuario.cpfVerificado && usuario.modoVendedor)} onClick={() => {
+          if (usuario.modoVendedor) router.push("/conta/verificacao");
+          else void salvarPerfil(true);
+        }}>
+          {usuario.cpfVerificado && usuario.modoVendedor ? "Verificação aprovada" : usuario.modoVendedor ? "Continuar verificação" : salvando ? "Ativando…" : "Quero vender"}
+        </Button>
+      </section>
       <Button variant="outline" className="self-start" disabled={saindo} onClick={() => void sair()}>
         {saindo ? "Saindo…" : "Sair"}
       </Button>

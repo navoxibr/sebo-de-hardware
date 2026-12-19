@@ -45,3 +45,9 @@ export function formatarCpf(valor: string): string {
     .replace(/(\d{3})(\d)/, "$1.$2")
     .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 }
+
+/** Mostra somente os dois dígitos finais de um CPF já verificado. */
+export function mascararCpf(valor: string): string {
+  const digitos = valor.replace(/\D/g, "");
+  return digitos.length >= 2 ? `***.***.***-${digitos.slice(-2)}` : "***.***.***-**";
+}
