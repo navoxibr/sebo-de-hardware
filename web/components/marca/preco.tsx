@@ -1,6 +1,4 @@
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
-import { precoPix, valorParcela } from "@/lib/preco";
 import type { Produto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -9,10 +7,11 @@ export function Preco({
   tamanho = "md",
   className,
 }: {
-  produto: Pick<Produto, "preco">;
+  produto: Pick<Produto, "precoPix" | "parcelas">;
   tamanho?: "md" | "lg";
   className?: string;
 }) {
+  const parcela = produto.parcelas.at(-1);
   return (
     <div className={cn("flex flex-col gap-0.5", className)}>
       <p className="flex flex-wrap items-baseline gap-x-1.5">
@@ -22,15 +21,13 @@ export function Preco({
             tamanho === "lg" ? "text-4xl" : "text-2xl sm:text-3xl",
           )}
         >
-          {formatarPreco(precoPix(produto))}
+          {formatarPreco(produto.precoPix)}
         </span>
         <span className="text-sm font-medium">no Pix</span>
       </p>
-      <p className="text-sm text-tinta-suave tabular-nums">
-        ou {REGRAS.parcelasMax}× de{" "}
-        {formatarPreco(valorParcela(produto.preco, REGRAS.parcelasMax))} sem
-        juros
-      </p>
+      {parcela ? <p className="text-sm text-tinta-suave tabular-nums">
+        ou {parcela.quantidade}× de {formatarPreco(parcela.valor)} {parcela.taxaJuros === 0 ? "sem juros" : "com juros"}
+      </p> : null}
     </div>
   );
 }

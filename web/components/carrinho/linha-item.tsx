@@ -8,7 +8,6 @@ import { SeloCondicao } from "@/components/marca/selo-condicao";
 import { Button } from "@/components/ui/button";
 import { useLoja } from "@/lib/carrinho";
 import { formatarPreco } from "@/lib/format";
-import { precoPix } from "@/lib/preco";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 export function LinhaItem({ produto, compacto = false }: { produto: Produto; compacto?: boolean }) {
@@ -54,7 +53,7 @@ export function LinhaItem({ produto, compacto = false }: { produto: Produto; com
       </div>
       <div className="flex flex-col items-end gap-1">
         <p className={`font-display text-xl leading-none font-extrabold tabular-nums ${indisponivel ? "text-tinta-suave line-through" : ""}`}>
-          {formatarPreco(precoPix(produto))}
+          {formatarPreco(produto.precoPix)}
         </p>
         <p className="text-xs">no Pix</p>
         {compacto ? (

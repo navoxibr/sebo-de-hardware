@@ -8,7 +8,7 @@ import { MegaMenu } from "./mega-menu";
 import { Logo } from "@/components/marca/logo";
 import { ICONE_CATEGORIA } from "@/components/produto/card-produto";
 import { api } from "@/lib/api";
-import { CATEGORIAS, REGRAS } from "@/lib/config";
+import { CATEGORIAS } from "@/lib/config";
 
 const MAIS_PROCURADOS = ["RTX 3060", "Ryzen 5 5600", "SSD NVMe 1TB", "Memória DDR4 16GB", "Fonte 650W"];
 
@@ -16,23 +16,26 @@ const linkIcone =
   "grid size-10 place-items-center rounded-md transition-colors duration-(--dur-rapida) hover:bg-creme-escuro";
 
 export async function Header() {
-  const { marcas } = await api.listar({ apenasDisponiveis: true, porPagina: 1 });
+  const [{ marcas }, regras] = await Promise.all([
+    api.listar({ apenasDisponiveis: true, porPagina: 1 }),
+    api.regras(),
+  ]);
 
   return (
     <>
-      <aside aria-label="Garantias da loja" className="bg-banner text-sm font-medium text-foreground">
+      <aside aria-label="Informações da loja" className="bg-banner text-sm font-medium text-foreground">
         <ul className="mx-auto flex max-w-loja items-center justify-center gap-x-8 gap-y-1 px-4 py-2 md:px-6">
           <li className="flex items-center gap-2">
             <Percent aria-hidden className="size-4" />
-            {Math.round(REGRAS.descontoPix * 100)}% off no Pix
+            {Math.round(regras.descontoPix * 100)}% off no Pix
           </li>
           <li className="flex items-center gap-2">
             <ShieldCheck aria-hidden className="size-4" />
-            {REGRAS.garantiaDias} dias de garantia
+            <Link href="/compra-protegida">Compra protegida</Link>
           </li>
           <li className="hidden items-center gap-2 sm:flex">
             <BadgeCheck aria-hidden className="size-4" />
-            Peças testadas
+            Testes informados pelo vendedor
           </li>
         </ul>
       </aside>
@@ -46,7 +49,7 @@ export async function Header() {
               Ofertas
             </Link>
             <Link href="/como-testamos" className="hidden rounded-md px-3 py-2 transition-colors duration-(--dur-rapida) hover:bg-creme-escuro xl:block">
-              Como testamos
+              Testes informados pelo vendedor
             </Link>
             <Link href="/conta/salvos" aria-label="Salvos" className={linkIcone}>
               <Heart aria-hidden className="size-5" />

@@ -5,14 +5,16 @@ import { criarResultadoListagem } from "@/lib/api/consulta";
 import { produtoEstaDisponivel, type Categoria, type FiltrosListagem, type Produto, type ResultadoListagem } from "@/lib/types";
 import type { Repositorio } from "../repositorio";
 import { consultarApi } from "./cliente";
-import { mapearOfertaProduto } from "./mapeador";
+import { mapearOfertaProduto, mapearRegrasApi } from "./mapeador";
 import {
   respostaCategoriasApiSchema,
   respostaOfertasApiSchema,
   respostaProdutosApiSchema,
+  respostaRegrasApiSchema,
   type OfertaApi,
   type ProdutoApi,
 } from "./esquemas";
+import type { Regras } from "../regras";
 
 const LIMITE_API = 50;
 const CAMPOS_PRODUTO = [
@@ -76,6 +78,17 @@ async function buscarCategoriasApi() {
   }, respostaCategoriasApiSchema);
 }
 
+async function buscarRegrasApi() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("storefront-rules");
+  return consultarApi("store/marketplace-rules", {}, respostaRegrasApiSchema);
+}
+
+async function carregarRegras(): Promise<Regras> {
+  return mapearRegrasApi(await buscarRegrasApi());
+}
+
 async function todasPaginas<T>(
   primeira: { items: T[]; count: number },
   carregar: (offset: number) => Promise<{ items: T[]; count: number }>,
@@ -89,9 +102,10 @@ async function todasPaginas<T>(
 }
 
 async function carregarCatalogo() {
-  const [paginaProdutos, paginaOfertas] = await Promise.all([
+  const [paginaProdutos, paginaOfertas, regras] = await Promise.all([
     buscarPaginaProdutos(0),
     buscarPaginaOfertas(0),
+    carregarRegras(),
   ]);
   const [produtos, ofertas] = await Promise.all([
     todasPaginas({ items: paginaProdutos.products, count: paginaProdutos.count }, async (offset) => {
@@ -108,13 +122,13 @@ async function carregarCatalogo() {
   for (const oferta of ofertas) {
     const produto = produtosPorId.get(oferta.product_id);
     if (!produto) continue;
-    mapeados.push(mapearOfertaProduto(oferta, produto));
+    mapeados.push(mapearOfertaProduto(oferta, produto, regras));
   }
   return mapeados;
 }
 
 async function produtoPorHandle(handle: string): Promise<Produto | null> {
-  const resposta = await buscarPaginaProdutos(0, handle);
+  const [resposta, regras] = await Promise.all([buscarPaginaProdutos(0, handle), carregarRegras()]);
   const produto = resposta.products.find((item) => item.handle === handle);
   if (!produto) return null;
   const primeira = await buscarPaginaOfertas(0, produto.id);
@@ -122,7 +136,7 @@ async function produtoPorHandle(handle: string): Promise<Produto | null> {
     const pagina = await buscarPaginaOfertas(offset, produto.id);
     return { items: pagina.offers, count: pagina.count };
   });
-  const mapeados = ofertas.map((oferta) => mapearOfertaProduto(oferta, produto));
+  const mapeados = ofertas.map((oferta) => mapearOfertaProduto(oferta, produto, regras));
   return mapeados.sort((a, b) => Number(produtoEstaDisponivel(b.status)) - Number(produtoEstaDisponivel(a.status)) || a.preco - b.preco)[0] ?? null;
 }
 
@@ -139,6 +153,7 @@ function consolidarOfertas(produtos: Produto[]): Produto[] {
 }
 
 export const repositorioHttp: Repositorio = {
+  regras: carregarRegras,
   async categorias(): Promise<Categoria[]> {
     const resposta = await buscarCategoriasApi();
     const categorias: Categoria[] = [];
