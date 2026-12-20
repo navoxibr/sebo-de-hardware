@@ -105,6 +105,12 @@ export const repositorioMock: Repositorio = {
     };
   },
 
+  async anunciosDoVendedor(vendedorId) {
+    return PRODUTOS.filter((produto) =>
+      produto.vendedor?.id === vendedorId && produto.status === "disponivel",
+    );
+  },
+
   async buscarPorSlug(slug) {
     return PRODUTOS.find((p) => p.slug === slug) ?? null;
   },
