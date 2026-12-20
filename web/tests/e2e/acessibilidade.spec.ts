@@ -4,7 +4,7 @@ import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/sobre", "/ofertas", "/nao-existe",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -31,6 +31,7 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/c/placas-de-video");
   await page.getByRole("button", { name: /Todos os filtros/ }).click();
+  await page.waitForTimeout(250); // deixa a transição da gaveta terminar antes da leitura de contraste
   expect(await analisar()).toEqual([]);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Condição" }).click();
@@ -47,4 +48,30 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
   expect(await analisar()).toEqual([]);
+});
+
+test("áreas da conta sem violações em desktop e mobile", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(`axe-conta-${Date.now()}@exemplo.com`);
+  await page.getByRole("button", { name: "Enviar código" }).click();
+  await page.getByLabel("Código de 6 números").fill("123456");
+  await expect(page).toHaveURL(/\/conta\/pedidos$/);
+
+  const rotasConta = [
+    "/conta/pedidos",
+    "/conta/salvos",
+    "/conta/alertas",
+    "/conta/enderecos",
+    "/conta/dados",
+    "/conta/privacidade",
+  ];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    for (const rota of rotasConta) {
+      await page.goto(rota);
+      await page.waitForLoadState("networkidle");
+      const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `${rota} em ${viewport.width}px`).toEqual([]);
+    }
+  }
 });

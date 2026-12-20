@@ -4,12 +4,14 @@ import type {
   Produto,
   ResultadoListagem,
 } from "../types";
+import type { Regras } from "./regras";
 
 /**
  * Contrato único de dados do front. A implementação mock fica em ./mock.ts;
  * para usar backend real, implemente esta interface e troque em ./index.ts.
  */
 export interface Repositorio {
+  regras(): Promise<Regras>;
   categorias(): Promise<Categoria[]>;
   listar(filtros?: FiltrosListagem): Promise<ResultadoListagem>;
   buscarPorSlug(slug: string): Promise<Produto | null>;

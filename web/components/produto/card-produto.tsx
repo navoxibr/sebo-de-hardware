@@ -15,7 +15,7 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { EtiquetaGarimpo } from "@/components/marca/etiqueta-garimpo";
 import { Preco } from "@/components/marca/preco";
 import { SeloCondicao } from "@/components/marca/selo-condicao";
-import type { CategoriaSlug, Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type CategoriaSlug, type Produto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const ICONE_CATEGORIA: Record<CategoriaSlug, LucideIcon> = {
@@ -47,7 +47,8 @@ export function CardProduto({
   prioridade?: boolean;
 }) {
   const Icone = ICONE_CATEGORIA[produto.categoria];
-  const vendido = produto.status === "vendido";
+  const indisponivel = !produtoEstaDisponivel(produto.status);
+  const reservado = produto.status === "reservado";
   return (
     <article
       className={cn(
@@ -63,15 +64,15 @@ export function CardProduto({
             fill
             priority={prioridade}
             sizes="(min-width: 1024px) 22vw, 46vw"
-            className={cn("object-cover", vendido && "opacity-50 grayscale")}
+            className={cn("object-cover", indisponivel && "opacity-50 grayscale")}
           />
         ) : (
           <Icone aria-hidden strokeWidth={1.25} className="absolute inset-0 m-auto size-16 text-petroleo/70" />
         )}
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {vendido ? (
+          {indisponivel ? (
             <span className="inline-flex h-6 items-center rounded-md bg-foreground px-2 text-xs font-medium text-background">
-              Vendido
+              {reservado ? "Reservado" : "Vendido"}
             </span>
           ) : (
             <span className="inline-flex h-6 items-center rounded-md bg-papel/95 px-2 text-xs font-medium">

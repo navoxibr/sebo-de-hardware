@@ -1,15 +1,7 @@
 import type { Categoria, CategoriaSlug, Condicao } from "./types";
 
-/**
- * Regras comerciais ainda em aberto com o cliente (ver PRODUCT.md).
- * Valores provisórios; centralizados aqui para trocar em um só lugar.
- */
-export const REGRAS = {
-  descontoPix: 0.1,
-  parcelasMax: 3,
-  garantiaDias: 90,
-  diasParaDevolver: 7,
-} as const;
+/** Sem e-mail configurado, o rodapé não exibe um canal de suporte inexistente. */
+export const EMAIL_SUPORTE = process.env.NEXT_PUBLIC_EMAIL_SUPORTE?.trim() ?? "";
 
 export const CATEGORIAS: Categoria[] = [
   { slug: "placas-de-video", nome: "Placas de vídeo", etiquetaChaves: ["Memória", "Consumo", "Slot"] },
@@ -44,7 +36,7 @@ export const CONDICOES: Record<
   "com-marcas": {
     nome: "Com marcas",
     descricao:
-      "Arranhões ou amassados claros. Testada e funcionando, com o menor preço.",
+      "Arranhões ou amassados claros. O vendedor informa o estado de funcionamento; costuma ter o menor preço.",
     fatorPreco: 0.44,
   },
 };

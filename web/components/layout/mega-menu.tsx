@@ -77,7 +77,7 @@ export function MegaMenu({ marcas, maisProcurados }: DadosMegaMenu) {
                 <Image src={FOTOS_HERO[2]} alt="" fill sizes="240px" className="object-cover transition-transform duration-(--dur-lenta) ease-saida group-hover:scale-[1.03]" />
                 <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
                 <span className="relative text-lg leading-tight font-semibold">Chegou essa semana</span>
-                <span className="relative text-sm text-papel/90">Peças novas, testadas e etiquetadas.</span>
+                <span className="relative text-sm text-papel/90">Novas peças anunciadas por vendedores.</span>
               </Link>
             </div>
           </NavigationMenuContent>

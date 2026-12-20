@@ -1,26 +1,23 @@
 import type { Metadata } from "next";
 import { PaginaTexto } from "@/components/layout/pagina-texto";
-import { CATEGORIAS, REGRAS } from "@/lib/config";
+import { CATEGORIAS } from "@/lib/config";
 import { TESTES } from "@/lib/mocks/catalogo";
 
 export const metadata: Metadata = {
-  title: "Como testamos",
-  description: "Como cada peça usada é recebida, limpa, testada e etiquetada antes de ir para a loja.",
+  title: "Testes informados pelo vendedor",
+  description: "Entenda como ler os testes informados pelo vendedor em cada anúncio.",
 };
 
 const ETAPAS = [
-  ["Recebemos", "Cada peça chega de um dono real. Anotamos de onde veio e quando chegou."],
-  ["Limpamos", "Limpeza completa. Quando precisa, trocamos a pasta térmica."],
-  ["Testamos", "Rodamos os testes da categoria e registramos o resultado de cada um."],
-  ["Etiquetamos", `A peça ganha a etiqueta, a ficha da peça e ${REGRAS.garantiaDias} dias de garantia.`],
+  ["Leia o anúncio", "A descrição, a condição e as especificações ajudam a entender a unidade anunciada."],
+  ["Confira os testes", "Os resultados são informados pelo vendedor e aparecem na ficha quando disponíveis."],
+  ["Tire dúvidas", "Use o canal de atendimento antes da compra se alguma informação estiver incompleta."],
 ];
 
 export default function ComoTestamos() {
   return (
-    <PaginaTexto titulo="Como testamos cada peça">
-      <p>
-        Comprar usado dá medo: será que funciona? Por isso nenhuma peça vai para a loja sem passar por quatro etapas e sem ficha. O que testamos aparece na aba Testes de cada peça.
-      </p>
+    <PaginaTexto titulo="Testes informados pelo vendedor">
+      <p className="max-w-[60ch]">Os testes dos anúncios são informados pelo vendedor. O Sebo não executa nem valida os testes. Confira os resultados e a condição antes de comprar.</p>
 
       <ol className="flex flex-col gap-3">
         {ETAPAS.map(([t, d], i) => (
@@ -35,8 +32,8 @@ export default function ComoTestamos() {
       </ol>
 
       <section aria-labelledby="checklist" className="flex flex-col gap-4">
-        <h2 id="checklist" className="text-h2">O que testamos em cada categoria</h2>
-        <p className="text-base text-tinta-suave">Checklist atual. Pode ganhar novos testes com o tempo.</p>
+        <h2 id="checklist" className="text-h2">Exemplos de testes que podem aparecer</h2>
+        <p className="text-base text-tinta-suave">A lista varia por anúncio. Estes exemplos não significam que a loja tenha executado ou conferido os testes.</p>
         <div className="flex flex-col gap-3">
           {CATEGORIAS.map((c) => (
             <div key={c.slug} className="rounded-xl border border-border bg-papel p-5">

@@ -1,44 +1,42 @@
-import Image from "next/image";
-import { ICONE_CATEGORIA } from "@/components/produto/card-produto";
+import type { CotacaoCheckout } from "@/lib/api/checkout/contrato";
 import { formatarPreco } from "@/lib/format";
-import type { Pagamento, Totais } from "@/lib/pedido";
-import { precoPix } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
 
-export function ResumoPedido({ produtos, totais, pagamento }: { produtos: Produto[]; totais: Totais; pagamento: Pagamento }) {
+export function ResumoPedido({ cotacao, cotando, atualizada = true }: { cotacao: CotacaoCheckout | null; cotando: boolean; atualizada?: boolean }) {
+  if (!cotacao) {
+    return <p role="status" className="text-sm text-tinta-suave">Informe o CEP para conferir frete e total calculados pela loja.</p>;
+  }
+
   return (
-    <div>
+    <div aria-live="polite" aria-busy={cotando || !atualizada} className="flex flex-col gap-4">
+      {cotando || !atualizada ? <p className="text-sm text-tinta-suave">{cotando ? "Atualizando a cotação…" : "Esta cotação ficou desatualizada; confira os dados antes de continuar."}</p> : null}
       <ul className="flex flex-col gap-3">
-        {produtos.map((p) => {
-          const Icone = ICONE_CATEGORIA[p.categoria];
+        {cotacao.itens.map((produto) => (
+          <li key={produto.slug} className="flex justify-between gap-3 text-sm">
+            <span className="min-w-0">{produto.marca} {produto.modelo}</span>
+            <span className="shrink-0 tabular-nums">{formatarPreco(cotacao.pagamento === "pix" ? produto.precoPix : produto.preco)}</span>
+          </li>
+        ))}
+      </ul>
+      {cotacao.indisponiveis.length ? (
+        <p className="rounded-xl bg-creme-escuro p-3 text-sm">{cotacao.indisponiveis.length} peça(s) indisponível(is) saíram da cotação.</p>
+      ) : null}
+      <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
+        <div className="flex justify-between"><dt>Peças</dt><dd className="tabular-nums">{formatarPreco(cotacao.totais.subtotal)}</dd></div>
+        {cotacao.grupos.map((grupo) => {
+          const selecionada = grupo.opcoes.find((opcao) => opcao.id === grupo.selecionada);
           return (
-            <li key={p.slug} className="flex gap-3">
-              <div className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-creme-escuro">
-                {p.imagens[0] ? (
-                  <Image src={p.imagens[0]} alt="" fill sizes="56px" className="object-cover" />
-                ) : (
-                  <Icone aria-hidden strokeWidth={1.25} className="size-6 text-petroleo/70" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-tinta-suave">{p.marca}</p>
-                <p className="leading-snug font-semibold">{p.modelo}</p>
-              </div>
-              <p className="font-semibold tabular-nums">{formatarPreco(pagamento === "pix" ? precoPix(p) : p.preco)}</p>
-            </li>
+            <div key={grupo.id} className="flex justify-between gap-3">
+              <dt className="min-w-0">Frete · {grupo.vendedorNome}</dt>
+              <dd className="shrink-0 tabular-nums">{selecionada ? formatarPreco(selecionada.valor) : "A escolher"}</dd>
+            </div>
           );
         })}
-      </ul>
-      <dl className="mt-5 flex flex-col gap-2 border-t border-border pt-4 text-sm">
-        <div className="flex justify-between"><dt>Peças {pagamento === "pix" ? "no Pix" : ""}</dt><dd className="tabular-nums">{formatarPreco(totais.subtotal)}</dd></div>
-        <div className="flex justify-between"><dt>Frete</dt><dd className="tabular-nums">{formatarPreco(totais.frete)}</dd></div>
-        {totais.desconto > 0 ? (
-          <div className="flex justify-between text-sucesso"><dt>Cupom</dt><dd className="tabular-nums">−{formatarPreco(totais.desconto)}</dd></div>
-        ) : null}
+        {cotacao.totais.desconto > 0 ? <div className="flex justify-between text-sucesso"><dt>Descontos</dt><dd className="tabular-nums">−{formatarPreco(cotacao.totais.desconto)}</dd></div> : null}
         <div className="flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold">
           <dt>Total</dt>
-          <dd className="font-display text-2xl font-extrabold tabular-nums">{formatarPreco(totais.total)}</dd>
+          <dd className="font-display text-2xl font-extrabold tabular-nums">{cotacao.totais.total === null ? "Aguardando frete" : formatarPreco(cotacao.totais.total)}</dd>
         </div>
+        {cotacao.grupos.length > 1 ? <p className="text-xs text-tinta-suave">A API reúne os pedidos dos vendedores em um grupo de compra.</p> : null}
       </dl>
     </div>
   );

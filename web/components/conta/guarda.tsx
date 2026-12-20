@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { useHidratado } from "@/hooks/use-hidratado";
-import { useLoja } from "@/lib/carrinho";
+import { useConta } from "@/lib/conta-cliente";
 import { cn } from "@/lib/utils";
 
 const MENU = [
@@ -20,22 +19,12 @@ const MENU = [
 /** Moldura da conta: exige login e mostra o menu lateral (lista rolável no mobile). */
 export function GuardaConta({ children }: { children: ReactNode }) {
   const caminho = usePathname();
-  const hidratado = useHidratado();
-  const usuario = useLoja((s) => s.usuario);
+  const carregado = useConta((s) => s.carregado);
+  const carregar = useConta((s) => s.carregar);
 
-  if (!hidratado) return <p role="status">Carregando…</p>;
-
-  if (!usuario) {
-    return (
-      <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
-        <h2 className="text-h2">Entre para ver sua conta.</h2>
-        <p className="max-w-[56ch]">Seus pedidos, salvos e endereços ficam aqui depois que você entra.</p>
-        <Link href={`/entrar?volta=${encodeURIComponent(caminho)}`} className={buttonVariants({ size: "lg" })}>
-          Entrar
-        </Link>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!carregado) void carregar();
+  }, [carregado, carregar]);
 
   return (
     <div className="grid gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12">

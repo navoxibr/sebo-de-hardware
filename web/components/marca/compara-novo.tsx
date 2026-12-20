@@ -1,5 +1,4 @@
 import { formatarPreco } from "@/lib/format";
-import { economiaPercentual, precoPix } from "@/lib/preco";
 import type { Produto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -8,10 +7,10 @@ export function ComparaNovo({
   produto,
   className,
 }: {
-  produto: Pick<Produto, "preco" | "precoNovo">;
+  produto: Pick<Produto, "precoPix" | "economiaPercentual" | "precoNovo">;
   className?: string;
 }) {
-  const economia = economiaPercentual(produto);
+  const economia = produto.economiaPercentual;
   return (
     <p className={cn("text-sm text-tinta-suave", className)}>
       Nova: <s className="tabular-nums">{formatarPreco(produto.precoNovo)}</s>
@@ -22,7 +21,7 @@ export function ComparaNovo({
         </>
       ) : null}
       <span className="sr-only">
-        . Preço no Pix {formatarPreco(precoPix(produto))}
+        . Preço no Pix {formatarPreco(produto.precoPix)}
       </span>
     </p>
   );

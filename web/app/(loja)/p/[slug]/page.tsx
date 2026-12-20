@@ -20,7 +20,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { CATEGORIAS, CONDICOES } from "@/lib/config";
-import { precoPix } from "@/lib/preco";
+import { formatarData } from "@/lib/format";
 
 export async function generateStaticParams() {
   const { itens } = await api.listar({ porPagina: 500 });
@@ -33,11 +33,9 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
   if (!p) return { title: "Peça não encontrada" };
   return {
     title: `${p.marca} ${p.modelo}`,
-    description: `${p.marca} ${p.modelo} usada, condição ${CONDICOES[p.condicao].nome.toLowerCase()}, testada e com ${p.garantiaDias} dias de garantia.`,
+    description: `${p.marca} ${p.modelo} usada, condição ${CONDICOES[p.condicao].nome.toLowerCase()}, com testes informados pelo vendedor quando disponíveis.`,
   };
 }
-
-const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" });
 
 function Lista({ itens }: { itens: [string, string][] }) {
   return (
@@ -57,7 +55,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
   const p = await api.buscarPorSlug(slug);
   if (!p) notFound();
   const categoria = CATEGORIAS.find((c) => c.slug === p.categoria)!;
-  const relacionados = await api.relacionados(p, 4);
+  const [relacionados, regras] = await Promise.all([api.relacionados(p, 4), api.regras()]);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -68,7 +66,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
     offers: {
       "@type": "Offer",
       priceCurrency: "BRL",
-      price: (precoPix(p) / 100).toFixed(2),
+      price: (p.precoPix / 100).toFixed(2),
       availability: p.status === "disponivel" ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
     },
   };
@@ -97,12 +95,12 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs font-medium">
-              {p.status === "vendido" ? "Vendida" : "Peça única"}
+              {p.status === "reservado" ? "Reservada" : p.status === "vendido" ? "Vendida" : "Peça única"}
             </span>
             <GuiaCondicao condicao={p.condicao} />
-            <SeloTestado />
+            {p.testes.length > 0 ? <SeloTestado /> : null}
           </div>
-          <BlocoCompra produto={p} />
+          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} />
         </div>
       </div>
 
@@ -128,7 +126,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
               ["Código da unidade", p.ficha.lote],
               ["Origem", p.ficha.origem],
               ["Uso", p.ficha.usoEstimado],
-              ["Chegou em", data.format(new Date(p.ficha.recebidoEm))],
+              ["Chegou em", formatarData(p.ficha.recebidoEm)],
             ]}
           />
         </TabsContent>

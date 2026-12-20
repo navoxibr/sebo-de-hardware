@@ -2,19 +2,41 @@
 
 import Link from "next/link";
 import { BellOff, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { CardProduto } from "@/components/produto/card-produto";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { requisitarContaCliente } from "@/lib/api/conta/cliente";
+import { adicionarCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { useConta } from "@/lib/conta-cliente";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
+import { produtoEstaDisponivel } from "@/lib/types";
 
 export function ListaSalvos() {
-  const salvos = useLoja((s) => s.salvos);
-  const alternar = useLoja((s) => s.alternarSalvo);
-  const adicionar = useLoja((s) => s.adicionar);
+  const salvos = useConta((s) => s.salvos);
+  const carregado = useConta((s) => s.carregado);
+  const carregandoConta = useConta((s) => s.carregando);
+  const erroConta = useConta((s) => s.erro);
+  const carregarConta = useConta((s) => s.carregar);
   const abrirMini = useLoja((s) => s.abrirMini);
   const noCarrinho = useLoja((s) => s.itens);
   const { produtos, carregando } = useProdutos(salvos);
 
+  async function removerSalvo(slug: string) {
+    try {
+      const resposta = await requisitarContaCliente<{ salvos: string[] }>("/api/conta/salvos", {
+        metodo: "POST",
+        corpo: { slug, salvo: false },
+      });
+      useConta.setState({ salvos: resposta.salvos });
+      toast.success("Peça removida dos salvos.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível atualizar seus salvos.");
+    }
+  }
+
+  if (!carregado && carregandoConta) return <p role="status">Carregando peças salvas…</p>;
+  if (erroConta) return <div className="flex flex-col items-start gap-3"><p role="alert">{erroConta}</p><Button variant="outline" onClick={() => void carregarConta()}>Tentar novamente</Button></div>;
   if (salvos.length === 0) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
@@ -31,20 +53,17 @@ export function ListaSalvos() {
         <li key={p.slug} className="flex flex-col gap-2">
           <CardProduto produto={p} className="flex-1" />
           <div className="flex gap-2">
-            {p.status === "disponivel" ? (
+            {produtoEstaDisponivel(p.status) ? (
               <Button
                 size="sm"
                 className="flex-1"
                 disabled={noCarrinho.includes(p.slug)}
-                onClick={() => {
-                  adicionar(p.slug);
-                  abrirMini(true);
-                }}
+                onClick={() => void adicionarCarrinhoCliente(p.slug).then(() => abrirMini(true)).catch((erro: unknown) => toast.error(erro instanceof Error ? erro.message : "Não foi possível adicionar essa peça."))}
               >
                 {noCarrinho.includes(p.slug) ? "No carrinho" : "Adicionar"}
               </Button>
             ) : null}
-            <Button size="sm" variant="outline" onClick={() => alternar(p.slug)} aria-label={`Tirar ${p.marca} ${p.modelo} dos salvos`}>
+            <Button size="sm" variant="outline" onClick={() => void removerSalvo(p.slug)} aria-label={`Tirar ${p.marca} ${p.modelo} dos salvos`}>
               <Trash2 aria-hidden /> Tirar
             </Button>
           </div>
@@ -55,18 +74,26 @@ export function ListaSalvos() {
 }
 
 export function ListaAlertas() {
-  const alertas = useLoja((s) => s.alertas);
+  const alertas = useConta((s) => s.alertas);
+  const carregado = useConta((s) => s.carregado);
+  const carregandoConta = useConta((s) => s.carregando);
+  const erroConta = useConta((s) => s.erro);
+  const carregarConta = useConta((s) => s.carregar);
   const slugs = Object.keys(alertas);
   const { produtos, carregando } = useProdutos(slugs);
 
-  function cancelar(slug: string) {
-    useLoja.setState((s) => {
-      const novo = { ...s.alertas };
-      delete novo[slug];
-      return { alertas: novo };
-    });
+  async function cancelar(slug: string) {
+    try {
+      const resposta = await requisitarContaCliente<{ alertas: Record<string, string> }>(`/api/conta/alertas/${encodeURIComponent(slug)}`, { metodo: "DELETE" });
+      useConta.setState({ alertas: resposta.alertas });
+      toast.success("Aviso cancelado.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível cancelar o aviso.");
+    }
   }
 
+  if (!carregado && carregandoConta) return <p role="status">Carregando alertas…</p>;
+  if (erroConta) return <div className="flex flex-col items-start gap-3"><p role="alert">{erroConta}</p><Button variant="outline" onClick={() => void carregarConta()}>Tentar novamente</Button></div>;
   if (slugs.length === 0) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
@@ -86,7 +113,7 @@ export function ListaAlertas() {
             </p>
             <p className="text-sm text-tinta-suave">Aviso para {alertas[p.slug]}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => cancelar(p.slug)}>
+          <Button variant="outline" size="sm" onClick={() => void cancelar(p.slug)}>
             <BellOff aria-hidden /> Cancelar aviso
           </Button>
         </li>

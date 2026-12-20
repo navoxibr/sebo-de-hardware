@@ -1,0 +1,144 @@
+# Contrato do front com o Back
+
+O front chama o catálogo somente no servidor. O navegador conversa com páginas e rotas do Next; a chave `x-publishable-api-key` não é enviada ao cliente.
+
+## Card #50 — catálogo
+
+| Recurso | Estado confirmado em `sebo-backend` `origin/dev` | Uso no front |
+|---|---|---|
+| `GET /store/products` | Disponível, paginado, com categorias, atributos e variantes | Dados de produto e slug de modelo |
+| `GET /store/offers` | Disponível, paginado, com vendedor, preço, condição e inventário | Oferta que fornece preço e vendedor |
+| `GET /store/product-categories` | Disponível, paginado | Categorias conhecidas pelo front |
+| filtros de preço e facetas | Não há filtros/facetas de catálogo no contrato atual | Aplicados localmente no servidor sobre produtos/ofertas carregados |
+| slug por oferta | A API expõe `product.handle`, sem handle de oferta | O front agrupa por produto e escolhe a oferta disponível de menor preço |
+| revalidação | Subscriber envia `{ tags: [] }` e `x-revalidate-secret` | `POST /api/revalidate` aceita `products`, `offers`, `product-{handle}`, `offer-{id}` e `product-offers-{id}` |
+
+### Modo e variáveis
+
+`SEBO_API_MODO` aceita `mock` ou `http` e usa `mock` por padrão. `SEBO_API_URL` é a raiz da API; `SEBO_API_PUBLISHABLE_KEY` fica no servidor. `SEBO_API_SALES_CHANNEL_ID` é opcional e permite pedir `in_stock` e `inventory_quantity`. `SEBO_API_TIMEOUT_MS` define o limite da chamada. Configure `SEBO_API_IMAGE_HOSTS` para domínios de CDN que sejam diferentes do host da API. As variáveis estão listadas em `.env.example`, liberado pelo `.gitignore`.
+
+Para revalidação, `SEBO_REVALIDATE_SECRET` no Front deve ter o mesmo valor de `STOREFRONT_REVALIDATE_SECRET` usado pelo subscriber do Back. A rota compara o segredo com hash SHA-256 e comparação em tempo constante, valida o JSON e rejeita tags desconhecidas.
+
+As respostas do catálogo são validadas com Zod. `lib/api/http/mapeador.ts` faz a conversão única de valores monetários em reais para centavos, une produto e oferta, e mapeia condição, categoria, atributos, fotos e vendedor. As respostas são cacheadas com `cacheLife` e as tags publicadas pelo subscriber.
+
+## Card #53 — regras da loja (pendente no Back #36, #15)
+
+Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-rules` nem campos públicos equivalentes. O adaptador HTTP do front está preparado para este contrato e falha claramente se o endpoint não existir; não troca para valores de demonstração em modo HTTP.
+
+### `GET /store/marketplace-rules` (proposta)
+
+```json
+{
+  "rules": {
+    "pix_discount_rate": 0.1,
+    "installments": [
+      { "count": 1, "interest_rate": 0 },
+      { "count": 12, "interest_rate": 0.08 }
+    ],
+    "payment_methods": ["pix", "cartao"],
+    "pix_expiration_hours": 2,
+    "boleto_due_days": 3,
+    "receiving_dispute_window_days": 7
+  }
+}
+```
+
+- Taxas são razões decimais; `0.08` significa 8% total sobre a compra antes de dividir pelo número de parcelas.
+- `payment_methods` aceita `pix`, `cartao` e `boleto`; o Pix é a opção padrão quando estiver ativo.
+- Prazos são inteiros: validade do Pix em horas, vencimento do boleto em dias úteis e contestação em dias corridos a partir do recebimento.
+- Mock conforme D2/D6: Pix, cartão e boleto ativos; 10% no Pix; até 12x sem juros; Pix expira em 2 h; boleto vence em 3 dias úteis; contestação em 7 dias corridos.
+- Invalidar `storefront-rules` quando as regras mudarem. O front não declara integração real até validar este contrato contra uma API de homologação.
+
+### Pendências para comprovar a integração real
+
+- O time de Back precisa fornecer `SEBO_API_URL`, chave publicável, canal de venda (se houver) e um catálogo de teste. A integração HTTP está implementada, mas ainda não foi executada contra uma API real.
+- As facetas e o filtro por preço ainda são locais. Para catálogos maiores, o Back precisa fornecer esses filtros ou um endpoint de facetas (cards relacionados #33 e #34).
+- Não existe slug de oferta. Enquanto isso, mais de uma oferta do mesmo produto é agrupada e a de menor preço disponível representa o produto. O Back precisa expor identificador/slug por anúncio para distinguir vendedores e unidades (card relacionado #34).
+- O campo público não informa diretamente o estado `reservado`. O front infere reserva pelas quantidades de inventário reservadas e, quando enviadas, por `metadata.status`; o Back deve expor um estado estável de reserva para evitar confundir uma reserva com esgotamento (card relacionado #34).
+- A integração depende de condições com `code` compatível com os quatro níveis do Sebo. Metadados específicos do catálogo — marca, modelo, preço da peça nova, especificações, ficha e testes — são lidos quando presentes; os nomes e formatos desses campos precisam ser confirmados com o Back (cards relacionados #33, #34 e #35).
+- As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
+- O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
+
+## Card #32 — identidade e textos PT-BR
+
+Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
+
+## Card #51 — sessão e conta
+
+O browser chama somente rotas do Next em `/api/sessao`, `/api/conta` e `/api/alertas`. As rotas Next validam entrada e origem, mantêm a credencial em `sebo_sessao` (`httpOnly`, `secure`, `sameSite=lax`) e encaminham as operações ao Back no modo `http`. A resposta ao browser nunca contém o token.
+
+O adaptador HTTP abaixo é uma **proposta de contrato**, pois esses recursos não existem em `sebo-backend` `origin/dev` no momento desta execução. A interface e os testes usam o mock isolado de conta quando `SEBO_API_MODO=mock`; erros HTTP, inclusive `404`, são mostrados sem fallback para o mock.
+
+| Método e caminho proposto | Entrada / resposta principal | Dependência |
+|---|---|---|
+| `POST /auth/customer/email-code` | `{ email }` → `{ challenge_id, expires_in_seconds, resend_after_seconds }` | Back #37: envio e limite do OTP |
+| `POST /auth/customer/email-code/resend` | `{ email, challenge_id }` → novo prazo e mesmo desafio | Back #37: reenvio e cooldown |
+| `POST /auth/customer/email-code/verify` | `{ email, challenge_id, code }` → `{ token, customer }` | Back #37: validar código, expiração e tentativas |
+| `GET /store/customers/me` | Bearer → perfil do cliente | Sessão de cliente; confirmar com Back #37 |
+| `POST /store/customers/me/import-local-data` | endereços, salvos e alertas legados; operação idempotente por conta | Back #38: migração única |
+| `GET /store/customers/me/addresses` | `{ addresses: [...] }` | Back #38 |
+| `POST /store/customers/me/addresses` | endereço → `{ address }` | Back #38 |
+| `POST /store/customers/me/addresses/:id` / `DELETE` | editar/remover endereço | Back #38 |
+| `GET /store/customers/me/saved-products` | `{ items: [{ product_handle }] }` | Back #38 |
+| `PUT` / `DELETE /store/customers/me/saved-products/:handle` | salvar/remover item | Back #38 |
+| `GET /store/customers/me/alerts` | `{ alerts: [{ product_handle, email }] }` | Back #38 |
+| `POST /store/alerts` | `{ email, product_handle }` sem sessão | Back #38: alerta visitante e disparo de e-mail |
+| `DELETE /store/customers/me/alerts/:handle` | cancelar alerta autenticado | Back #38 |
+| `GET /store/customers/me/export` | exportação JSON completa dos dados da pessoa | Back #39 |
+| `DELETE /store/customers/me` | excluir conta; `409` inclui código e motivo para pedido/disputa em aberto | Back #39 |
+
+O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expira em 10 minutos, permite 5 tentativas e limita envios por e-mail. Esses limites precisam ser aplicados e confirmados pelo Back; a proteção do mock não substitui rate limit de produção. O legado do navegador só é enviado no primeiro login e é removido após migração confirmada. O carrinho fica no servidor; o browser conserva apenas seu estado transitório em memória e a referência do carrinho em cookie `httpOnly`.
+
+### Pendências para comprovar a integração real da conta
+
+- Back #37, #38 e #39: implementar e confirmar o contrato de OTP, sessão, endereços, salvos, alertas, exportação, exclusão e migração idempotente. O modo HTTP já falha com erro explícito quando os endpoints ainda não existem.
+- Fornecer URL e chave de homologação, e validar cookies/sessão e os limites de tentativa no ambiente real. Nenhuma operação de conta foi declarada integrada ou testada contra a API real.
+
+## Card #52 — carrinho, frete e checkout
+
+O browser chama somente as rotas do Next. O identificador do carrinho fica em `sebo_carrinho` (`httpOnly`, `sameSite=lax`, `secure` em produção); produtos, totais e pedidos não são persistidos no `localStorage`. `SEBO_API_REGION_ID` é obrigatório para criar carrinho no modo HTTP. O valor precisa ser o ID de região BR fornecido pelo Back.
+
+No checkout, o mock devolve uma cotação autoritativa por vendedor, opções de frete, cupom, desconto Pix, parcelas e total. O browser apenas apresenta os valores e envia os IDs de frete selecionados. O pedido usa uma chave idempotente opaca do carrinho. Se uma peça ficar indisponível no envio, a rota devolve `409` com `detalhes.slugs`; o front remove os itens indicados e solicita nova cotação. O cartão é bloqueado no servidor até existir gateway hospedado/tokenizado. Pix e boleto no mock são demonstrações e não recebem dinheiro.
+
+### Rotas da loja já encontradas no código de `sebo-backend` `origin/dev`
+
+Estas rotas têm implementação Medusa no snapshot consultado. Isso não significa que foram chamadas com sucesso em homologação: URL, chave e catálogo de teste não foram fornecidos.
+
+| Operação | Contrato Medusa observado | Observação do adaptador |
+|---|---|---|
+| Carrinho | `POST /store/carts`, `GET /store/carts/:id`, `POST /store/carts/:id/line-items`, `DELETE /store/carts/:id/line-items/:line_item_id` | O front manda a referência da oferta em `offer_id`; o Back deve confirmar que `Produto.id` é esse ID. |
+| Endereço | `POST /store/carts/:id` | Atualiza o endereço de entrega e a região BR. |
+| Frete | `GET /store/shipping-options?cart_id=:id`, depois `/store/carts/:id/shipping-methods` | O retorno do snapshot agrupa opções por vendedor. Não foi testado contra serviço de transportadora. |
+| Promoção | campo `promotions` do carrinho | Requer código de cupom confirmado pelo Back. |
+| Conclusão | `POST /store/carts/:id/complete` e recursos `order`/`order_group` | Os recursos base do Medusa existem; reserva, pedido dividido, preço final e vínculo da cobrança precisam ser confirmados no fluxo do Sebo. |
+
+### Contrato proposto, ainda ausente em `sebo-backend origin/dev`
+
+O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem fallback para o mock. As rotas específicas de cotação, status e pagamentos não foram encontradas no snapshot do Back e aguardam os cards #40–44, #7 e #8. O front não declara integração real.
+
+| Método e caminho proposto | Entrada / resposta principal | Estado |
+|---|---|---|
+| `POST /store/carts/:id/checkout-quote` | CEP, meio de pagamento, cupom e IDs de frete → produtos disponíveis/indisponíveis, grupos por vendedor, opções, meios ativos, parcelas e totais em centavos | Aguarda Back #40/#41/#44 |
+| `POST /store/carts/:id/checkout` | contato, CPF, endereço, pagamento tokenizado, IDs de frete e `Idempotency-Key` → pedido/grupo, totais e instrução de pagamento | Aguarda Back #40/#42/#43/#44; validar reserva atômica e repetição de chave |
+| `GET /store/order-groups/:id/checkout` | pedido agrupado com status de pagamento, Pix ou boleto | Aguarda Back #43/#44 |
+| `POST /store/order-groups/:id/payments/pix` | renovar Pix vencido → novos dados e `expires_at` | Aguarda Back #42 |
+| `GET /store/order-groups/:id/payments/boleto.pdf` | PDF `application/pdf` | Aguarda Back #42 |
+| `POST /store/carts/:id/merge` | sessão Bearer → carrinho mesclado idempotentemente após login | Aguarda Back #7/#8 |
+| `GET /store/customers/me/orders[/id]` | pedidos pertencentes ao cliente da sessão | Aguarda Back #7/#8 |
+
+`POST /store/carts/:id/checkout-quote` e os caminhos de pagamento acima são proposta do front, não rotas padrão do Medusa. O Back pode fornecer caminhos equivalentes, desde que preserve validação de estoque no servidor, frete por vendedor, totais autoritativos, idempotência, divisão em `order_group`, autorização de cliente e dados reais de pagamento. Até o gateway e o contrato de cartão existirem, o front rejeita cartão inclusive pela rota Next.
+
+### Rotas internas do Next
+
+| Método e caminho | Operação |
+|---|---|
+| `GET` / `POST /api/carrinho` | Ler snapshot e adicionar/remover/migrar itens para o carrinho de servidor |
+| `POST /api/carrinho/mesclar` | Mesclar o carrinho visitante após login |
+| `POST /api/frete` | Cotar uma peça a partir do CEP |
+| `POST /api/checkout/cotacao` | Cotar checkout sem aceitar total calculado no browser |
+| `POST /api/pedidos` | Criar pedido com validação, chave idempotente e erro `409` para peça indisponível |
+| `GET /api/pedidos/:id` / `POST /api/pedidos/:id/pix` | Ler pedido e renovar Pix |
+| `GET /api/pedidos/:id/boleto.pdf` | Baixar PDF de boleto |
+| `GET /api/conta/pedidos[/id]` | Listar e consultar pedidos da sessão |
+
+As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
