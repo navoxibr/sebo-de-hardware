@@ -156,9 +156,19 @@ export interface Produto {
   codigo: string;
   especificacoes: Record<string, string>;
   testes: Teste[];
+  detalhesAnuncio?: {
+    defeitos?: string;
+    reparos?: string;
+    usadaEmMineracao?: boolean;
+    temNotaFiscal?: boolean;
+    temCaixa?: boolean;
+    acessorios?: string[];
+  };
   ficha: FichaGarimpo;
   /** Caminhos das fotos da peça. */
   imagens: string[];
+  /** Texto alternativo das fotos quando informado pelo vendedor. */
+  imagensAlt?: string[];
   /** true enquanto as fotos forem ilustrativas da categoria (não da unidade). */
   fotosIlustrativas: boolean;
   criadoEm: string;

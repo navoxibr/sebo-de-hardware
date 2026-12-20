@@ -233,6 +233,18 @@ export const repositorioHttp: Repositorio = {
       return mapeado.status === "disponivel" ? [mapeado] : [];
     });
   },
+
+  async buscarModelos(termo = "") {
+    const primeira = await buscarPaginaProdutos(0);
+    const produtos = await todasPaginas({ items: primeira.products, count: primeira.count }, async (offset) => {
+      const pagina = await buscarPaginaProdutos(offset);
+      return { items: pagina.products, count: pagina.count };
+    });
+    const busca = termo.trim().toLocaleLowerCase("pt-BR");
+    return produtos.map((produto) => ({ ...mapearDadosModeloApi(produto), origem: "api" as const, referencia: null, ofertas: [] }))
+      .filter((modelo) => !busca || `${modelo.marca} ${modelo.modelo}`.toLocaleLowerCase("pt-BR").includes(busca))
+      .slice(0, 20);
+  },
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
 

@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Confianca } from "@/components/produto/confianca";
 import { Denunciar } from "@/components/produto/denunciar";
 import type { SeloAnuncio, VendedorProduto } from "@/lib/types";
@@ -23,14 +24,15 @@ function tempoDeConta(criadoEm?: string) {
   return `na plataforma desde ${data}`;
 }
 
-export function VendidoPor({ vendedor, anuncioId, selo }: { vendedor?: VendedorProduto; anuncioId: string; selo?: SeloAnuncio }) {
+export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false }: { vendedor?: VendedorProduto; anuncioId: string; selo?: SeloAnuncio; previsualizacao?: boolean }) {
   const nome = vendedor?.apelido?.trim() || vendedor?.nome?.trim() || "Vendedor não informado";
   const local = [vendedor?.cidade, vendedor?.uf].filter(Boolean).join(" / ");
 
   return (
     <section data-slot="vendedor" aria-labelledby="vendedor-titulo" className="rounded-xl border border-border p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="vendedor-titulo" className="text-base font-semibold">Vendido por</h2>
+        <h2 id="vendedor-titulo" className="text-base font-semibold">{previsualizacao ? "Perfil do vendedor" : "Vendido por"}</h2>
+        {selo ? <Badge variant="outline">{selo === "declarado" ? "Declarado" : "Documentado"}</Badge> : null}
       </div>
 
       <div className="mt-3 flex items-center gap-3">
@@ -57,7 +59,7 @@ export function VendidoPor({ vendedor, anuncioId, selo }: { vendedor?: VendedorP
 
       <Confianca selo={selo} />
 
-      {vendedor?.identificador ? (
+      {!previsualizacao && vendedor?.identificador ? (
         <Link
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4"
           href={`/vendedor/${encodeURIComponent(vendedor.identificador.replace(/^@/, ""))}?aba=vendedor#avaliacoes`}
@@ -66,9 +68,9 @@ export function VendidoPor({ vendedor, anuncioId, selo }: { vendedor?: VendedorP
         </Link>
       ) : null}
 
-      <div className="mt-2 flex justify-end">
+      {!previsualizacao ? <div className="mt-2 flex justify-end">
         <Denunciar anuncioId={anuncioId} nomeAnuncio={nome} />
-      </div>
+      </div> : null}
     </section>
   );
 }

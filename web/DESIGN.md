@@ -168,3 +168,9 @@ Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçal
 ## Anúncio e checador de compatibilidade
 
 O anúncio mantém sua composição: galeria, preço, vendedor, etiqueta da peça e abas. A ficha inclui defeitos, reparos, acessórios e nota fiscal, com “Não informado” quando o dado falta. A aba Compatibilidade só aparece em placas de vídeo; os campos ficam agrupados e cada resultado mostra ícone, estado e motivo. Verde, creme/cobre e vermelho usam tokens existentes. Capturas do anúncio: `docs/screenshots/produto-gpu-{375,768,1440}.png` e `docs/screenshots/produto-ssd-{375,768,1440}.png`. Capturas do checador aberto: `docs/screenshots/checador-gpu-{375,768,1440}.png`.
+
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)

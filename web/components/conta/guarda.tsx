@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
-import { useHidratado } from "@/hooks/use-hidratado";
-import { useLoja } from "@/lib/carrinho";
+import { useConta } from "@/lib/conta-cliente";
 import { cn } from "@/lib/utils";
 
 const MENU = [
@@ -19,29 +18,47 @@ const MENU = [
 
 /** Moldura da conta: exige login e mostra o menu lateral (lista rolável no mobile). */
 export function GuardaConta({ children }: { children: ReactNode }) {
+  const menuRef = useRef<HTMLUListElement>(null);
   const caminho = usePathname();
-  const hidratado = useHidratado();
-  const usuario = useLoja((s) => s.usuario);
+  const carregado = useConta((s) => s.carregado);
+  const modoVendedor = useConta((s) => s.usuario?.modoVendedor === true);
+  const carregar = useConta((s) => s.carregar);
+  const menu = modoVendedor
+    ? [...MENU.slice(0, 4), ["/conta/verificacao", "Verificação"] as const, ["/conta/anuncios", "Meus anúncios"] as const, ...MENU.slice(4)]
+    : MENU;
 
-  if (!hidratado) return <p role="status">Carregando…</p>;
+  useEffect(() => {
+    if (!carregado) void carregar();
+  }, [carregado, carregar]);
 
-  if (!usuario) {
-    return (
-      <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
-        <h2 className="text-h2">Entre para ver sua conta.</h2>
-        <p className="max-w-[56ch]">Seus pedidos, salvos e endereços ficam aqui depois que você entra.</p>
-        <Link href={`/entrar?volta=${encodeURIComponent(caminho)}`} className={buttonVariants({ size: "lg" })}>
-          Entrar
-        </Link>
-      </div>
-    );
-  }
+  useEffect(() => {
+    const elementoMenu = menuRef.current;
+    if (!elementoMenu) return;
+
+    const revelarAtual = () => {
+      const atual = elementoMenu.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!atual) return;
+
+      const caixaMenu = elementoMenu.getBoundingClientRect();
+      const caixaAtual = atual.getBoundingClientRect();
+      if (caixaAtual.left < caixaMenu.left) {
+        elementoMenu.scrollLeft -= Math.ceil(caixaMenu.left - caixaAtual.left);
+      } else if (caixaAtual.right > caixaMenu.right) {
+        elementoMenu.scrollLeft += Math.ceil(caixaAtual.right - caixaMenu.right);
+      }
+    };
+
+    revelarAtual();
+    const observador = new ResizeObserver(revelarAtual);
+    observador.observe(elementoMenu);
+    return () => observador.disconnect();
+  }, [caminho, modoVendedor]);
 
   return (
-    <div className="grid gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12">
-      <nav aria-label="Conta">
-        <ul className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-col md:overflow-visible">
-          {MENU.map(([href, rotulo]) => {
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12">
+      <nav aria-label="Conta" className="min-w-0">
+        <ul ref={menuRef} className="flex w-full min-w-0 gap-1 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-col md:overflow-visible">
+          {menu.map(([href, rotulo]) => {
             const ativo = caminho === href || caminho.startsWith(`${href}/`);
             return (
               <li key={href} className="shrink-0">

@@ -28,6 +28,8 @@ A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. 
 | `categorias()` | menus, chips |
 | `listar(filtros)` | categoria, busca, ofertas, home, rankings |
 | `buscarPorSlug(slug)` | página de produto, API `/api/produtos` |
+| `buscarModelos(termo?)` | busca do catálogo master no cadastro de anúncios |
+| `anunciosDoVendedor(id)` | perfil público do vendedor |
 | `relacionados(produto, n)` | "Combina com essa peça" |
 | `recentes(n)` | home, carrinho vazio |
 | `sugestoesBusca(termo, n)` | API `/api/sugestoes` |
@@ -63,6 +65,8 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
 | Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
 | Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
+| Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
+| Chat e propostas | Back #4/#5 precisa definir conversas, bloqueio de contatos, propostas, contrapropostas, expiração e reserva; o front não declara persistência ou integração real sem esses endpoints |
 | Status do pedido: "aguardando" ou "pago" decidido no cliente | webhook do gateway atualiza o status; rastreio entra no detalhe do pedido |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 

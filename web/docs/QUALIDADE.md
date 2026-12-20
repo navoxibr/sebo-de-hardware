@@ -13,13 +13,14 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
 - Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
+- Card #22: busca e seleção de modelo master, pedido mock de inclusão, declaração de condição e histórico, GPU-Z/BIOS/cronômetro com alerta não bloqueante, quatro fotos, serial e piso separados do rascunho, e lista de anúncios de demonstração sem persistência. A conta mock e os percentuais não substituem contrato/API do Back.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 18 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
 0 violações do axe nas 18 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
-As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/vendedor/nanda.garimpa` (`perfil-vendedor-*`), `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/vendedor/nanda.garimpa` (`perfil-vendedor-*`), `/conta/anuncios` e `/vender/anunciar`, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
 | Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |
