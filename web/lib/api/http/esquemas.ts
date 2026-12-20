@@ -99,5 +99,23 @@ export const respostaCategoriasApiSchema = z.object({
   count: z.number().int().nonnegative(),
 }).passthrough();
 
+export const respostaRegrasApiSchema = z.object({
+  rules: z.object({
+    pix_discount_rate: z.number().min(0).max(1),
+    installments: z.array(z.object({
+      count: z.number().int().min(1).max(12),
+      interest_rate: z.number().min(0).max(5),
+    }).passthrough()).min(1).max(12).refine(
+      (parcelas) => new Set(parcelas.map((parcela) => parcela.count)).size === parcelas.length,
+      "A quantidade de parcelas não pode se repetir.",
+    ),
+    receiving_dispute_window_days: z.number().int().min(1).max(30),
+    payment_methods: z.array(z.enum(["pix", "cartao", "boleto"])).min(1),
+    pix_expiration_hours: z.number().int().min(1).max(72),
+    boleto_due_days: z.number().int().min(1).max(30),
+  }).passthrough(),
+}).passthrough();
+
 export type ProdutoApi = z.infer<typeof produtoApiSchema>;
 export type OfertaApi = z.infer<typeof ofertaApiSchema>;
+export type RespostaRegrasApi = z.infer<typeof respostaRegrasApiSchema>;

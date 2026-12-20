@@ -1,5 +1,4 @@
-import { precoPix } from "./preco";
-import type { Produto } from "./types";
+import type { ParcelaProduto, Produto } from "./types";
 
 export type Pagamento = "pix" | "cartao" | "boleto";
 export type FormaEnvio = "pac" | "sedex";
@@ -20,15 +19,16 @@ export interface Totais {
   frete: number;
   desconto: number;
   total: number;
+  juros?: number;
 }
 
 export function calcularTotais(
-  produtos: Pick<Produto, "preco">[],
+  produtos: Pick<Produto, "preco" | "precoPix">[],
   pagamento: Pagamento,
   envio: FormaEnvio,
   cupom?: string,
 ): Totais {
-  const subtotal = produtos.reduce((n, p) => n + (pagamento === "pix" ? precoPix(p) : p.preco), 0);
+  const subtotal = produtos.reduce((n, p) => n + (pagamento === "pix" ? p.precoPix : p.preco), 0);
   const frete = produtos.length ? FRETES[envio].valor : 0;
   const desconto = Math.min(cupom ? (CUPONS[cupom]?.valor ?? 0) : 0, subtotal);
   return { subtotal, frete, desconto, total: subtotal + frete - desconto };
@@ -39,6 +39,7 @@ export interface Pedido {
   criadoEm: string;
   pagamento: Pagamento;
   envio: FormaEnvio;
+  parcelas?: number;
   cupom?: string;
   itens: { slug: string; nome: string; valor: number }[];
   totais: Totais;
@@ -51,4 +52,14 @@ export interface Pedido {
 export function gerarIdPedido(): string {
   const aleatorio = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `SH${Date.now().toString(36).toUpperCase().slice(-5)}${aleatorio}`;
+}
+
+/** Soma as parcelas pré-calculadas dos produtos do carrinho. */
+export function somarParcelas(produtos: Pick<Produto, "parcelas">[]): ParcelaProduto[] {
+  if (produtos.length === 0) return [];
+  return produtos[0].parcelas.map((parcela) => ({
+    quantidade: parcela.quantidade,
+    valor: produtos.reduce((total, produto) => total + (produto.parcelas.find((item) => item.quantidade === parcela.quantidade)?.valor ?? 0), 0),
+    taxaJuros: parcela.taxaJuros,
+  }));
 }

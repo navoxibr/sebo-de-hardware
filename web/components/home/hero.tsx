@@ -1,15 +1,13 @@
 import { HeroCarrossel, type SlideHero } from "./hero-carrossel";
 import { api } from "@/lib/api";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { FOTOS_DESTAQUE } from "@/lib/fotos";
-import { precoPix } from "@/lib/preco";
 import type { CategoriaSlug } from "@/lib/types";
 
 /** Menor preço Pix disponível da categoria (dado real do catálogo, nunca inventado). */
 async function aPartirDe(categoria: CategoriaSlug) {
   const { itens } = await api.listar({ categoria, apenasDisponiveis: true, ordenar: "menor-preco", porPagina: 1 });
-  return itens[0] ? formatarPreco(precoPix(itens[0])) : null;
+  return itens[0] ? formatarPreco(itens[0].precoPix) : null;
 }
 
 export async function Hero() {
@@ -33,18 +31,18 @@ export async function Hero() {
       estilo: "marca",
     },
     {
-      titulo: "Peças de PC usadas, testadas e com garantia.",
+      titulo: "Peças de PC usadas com testes informados pelo vendedor.",
       texto: "Placas de vídeo, processadores, memórias e mais, por bem menos que novas.",
       href: "/busca?ordenar=recentes",
       rotulo: "Ver o que chegou",
       href2: "/como-testamos",
-      rotulo2: "Como testamos",
+      rotulo2: "Sobre os testes",
       imagem: FOTOS_DESTAQUE[0],
       posicao: "60% 50%",
     },
     {
-      titulo: gpu ? `Placas de vídeo a partir de ${gpu} no Pix` : "Placas de vídeo testadas",
-      texto: `Da GT 1030 à RTX, todas com stress test e ${REGRAS.garantiaDias} dias de garantia.`,
+      titulo: gpu ? `Placas de vídeo a partir de ${gpu} no Pix` : "Placas de vídeo usadas",
+      texto: "Da GT 1030 à RTX, veja a condição, a ficha e os testes informados em cada anúncio.",
       href: "/c/placas-de-video",
       rotulo: "Ver placas de vídeo",
       imagem: FOTOS_DESTAQUE[1],
@@ -52,7 +50,7 @@ export async function Hero() {
     },
     {
       titulo: cpu ? `Processadores para renovar o PC, a partir de ${cpu}` : "Processadores para renovar o PC",
-      texto: "Ryzen e Intel testados, com a ficha de origem e uso estimado de cada um.",
+      texto: "Ryzen e Intel com a ficha de origem, uso estimado e testes informados pelo vendedor.",
       href: "/c/processadores",
       rotulo: "Ver processadores",
       imagem: FOTOS_DESTAQUE[2],
@@ -70,9 +68,9 @@ export async function Hero() {
     },
     {
       titulo: "Cada peça vem com ficha e testes registrados",
-      texto: "Veja o que foi testado, o estado e a origem antes de comprar.",
+      texto: "Veja os testes informados pelo vendedor, o estado e a origem antes de comprar.",
       href: "/como-testamos",
-      rotulo: "Como testamos",
+      rotulo: "Sobre os testes",
       imagem: FOTOS_DESTAQUE[4],
       posicao: "50% 50%",
     },

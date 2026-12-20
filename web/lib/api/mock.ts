@@ -1,6 +1,6 @@
 import { CATEGORIAS, FACETAS_SPEC } from "../config";
 import { PRODUTOS } from "../mocks/catalogo";
-import { precoPix } from "../preco";
+import { REGRAS_MOCK } from "./regras";
 import type { Condicao, FiltrosListagem, Produto, ResultadoListagem } from "../types";
 import type { Repositorio } from "./repositorio";
 
@@ -14,7 +14,7 @@ const texto = (p: Produto) =>
   normalizar(`${p.marca} ${p.modelo} ${Object.values(p.especificacoes).join(" ")}`);
 
 function economia(p: Produto) {
-  return 1 - precoPix(p) / p.precoNovo;
+  return p.economiaPercentual;
 }
 
 function filtrar(base: Produto[], f: FiltrosListagem): Produto[] {
@@ -29,8 +29,8 @@ function filtrar(base: Produto[], f: FiltrosListagem): Produto[] {
         if (valores.length && !valores.includes(p.especificacoes[chave] ?? "")) return false;
       }
     }
-    if (f.precoMin !== undefined && precoPix(p) < f.precoMin) return false;
-    if (f.precoMax !== undefined && precoPix(p) > f.precoMax) return false;
+    if (f.precoMin !== undefined && p.precoPix < f.precoMin) return false;
+    if (f.precoMax !== undefined && p.precoPix > f.precoMax) return false;
     if (termos.length) {
       const t = texto(p);
       if (!termos.every((x) => t.includes(x))) return false;
@@ -61,6 +61,9 @@ function ordenar(lista: Produto[], modo: FiltrosListagem["ordenar"]) {
 }
 
 export const repositorioMock: Repositorio = {
+  async regras() {
+    return REGRAS_MOCK;
+  },
   async categorias() {
     return CATEGORIAS;
   },
@@ -88,7 +91,7 @@ export const repositorioMock: Repositorio = {
         specs[chave] = contar(base.map((p) => p.especificacoes[chave]).filter(Boolean));
       }
     }
-    const pix = filtrados.map(precoPix);
+    const pix = filtrados.map((produto) => produto.precoPix);
 
     return {
       itens: filtrados.slice((pagina - 1) * porPagina, pagina * porPagina),
