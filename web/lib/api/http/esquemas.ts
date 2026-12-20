@@ -124,6 +124,9 @@ export const respostaRegrasApiSchema = z.object({
     listing_review_days: z.number().int().min(1).max(30).optional(),
     seller_shipping_days: z.number().int().min(1).max(30).optional(),
     payout_release_days: z.number().int().min(1).max(90).optional(),
+    proposal_floor_min_percent: z.number().min(0).max(100).optional(),
+    proposal_floor_max_percent: z.number().min(0).max(100).optional(),
+    proposal_floor_default_percent: z.number().min(0).max(100).optional(),
   }).passthrough(),
 }).passthrough();
 

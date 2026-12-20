@@ -9,6 +9,9 @@ export interface RegrasAnuncio {
   prazoRevisaoDias?: number;
   prazoEnvioDias?: number;
   prazoRepasseDias?: number;
+  pisoPropostasMinimoPercentual?: number;
+  pisoPropostasMaximoPercentual?: number;
+  pisoPropostasPadraoPercentual?: number;
 }
 
 export interface Regras {
@@ -29,4 +32,5 @@ export const REGRAS_MOCK: Regras = {
   meiosPagamento: ["pix", "cartao", "boleto"],
   expiracaoPixHoras: 2,
   vencimentoBoletoDiasUteis: 3,
+  anuncios: { pisoPropostasMinimoPercentual: 50, pisoPropostasMaximoPercentual: 95, pisoPropostasPadraoPercentual: 70 },
 };

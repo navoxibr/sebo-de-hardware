@@ -177,6 +177,15 @@ export const repositorioMock: Repositorio = {
     return modeloPorSlug(slug);
   },
 
+  async buscarModelos(termo = "") {
+    const busca = normalizar(termo.trim());
+    return [...new Set(PRODUTOS.map((produto) => produto.slug))]
+      .map((slug) => modeloPorSlug(slug))
+      .filter((modelo): modelo is ModeloHardware => !!modelo)
+      .filter((modelo) => !busca || normalizar(`${modelo.marca} ${modelo.modelo}`).includes(busca))
+      .slice(0, 20);
+  },
+
   async buscarPorSlug(slug) {
     return PRODUTOS.find((p) => p.slug === slug) ?? null;
   },

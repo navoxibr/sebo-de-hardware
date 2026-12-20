@@ -67,6 +67,18 @@ O Front guarda o rascunho no navegador. As fotos são verificadas pelo conteúdo
 
 `GET /api/anuncios/config` expõe se a publicação está ativa, regras comerciais disponíveis e disponibilidade do serviço de fotos. `SEBO_ANUNCIOS_PUBLICACAO_ATIVA` fica desligada por padrão (D9). `POST /api/anuncios/publicar` valida origem, sessão e identidade aprovada; em modo HTTP responde `503 contrato-vendedor-pendente`, pois os pré-requisitos acima não estão atendidos. No modo mock, responde `202 em_revisao` com mensagem explícita de que nada foi persistido. O upload em modo HTTP também responde `503` até existir contrato de mídia. Uma API real ainda precisa comprovar criação de variante/estoque, recebimento de imagens, envio para revisão, publicação e retorno de erros recuperáveis.
 
+## Card #22 — catálogo, teste guiado e área de anúncios
+
+O wizard exige um modelo retornado pelo catálogo master. `GET /api/anuncios/modelos?q=` consulta `GET /store/products` no modo HTTP e o catálogo fixture no mock. A seleção guarda o `handle` do produto; um texto digitado livremente não passa da primeira etapa. `POST /api/anuncios/modelos/solicitacoes` responde `202` somente como demonstração e `503` em HTTP: o Back #3 ainda precisa definir o fluxo autenticado de pedido para incluir modelo/categoria no catálogo.
+
+O formulário declara condição, defeitos, reparos, uso em mineração, nota fiscal, caixa e acessórios. Não coleta garantia (decisão D3). Para GPU, coleta o Device ID e a confirmação visual da BIOS; o cronômetro de 10 minutos é um lembrete local, não uma telemetria nem certificação. O fixture RTX 3060 do mock usa `10DE:2503` para demonstrar um aviso de divergência. Um aviso não bloqueia o avanço e não acusa o vendedor.
+
+O rascunho permanece no navegador e exige quatro fotos na ordem recomendada frente, verso, conectores e acessórios. O serial fica somente no estado em memória do formulário e é enviado em campo separado no POST de publicação; ele não faz parte do schema de rascunho, da prévia, da resposta de publicação nem de `GET /api/conta/anuncios`. O piso de propostas também fica somente no estado de memória e não aparece na prévia nem na resposta. O servidor mock não persiste nenhum dos dois. Uma implementação real precisa definir armazenamento restrito e retenção do serial, e confirmar os percentuais de piso.
+
+`GET /api/conta/anuncios` exige sessão. No mock, retorna duas linhas claramente identificadas como exemplos não persistidos; em HTTP, devolve `503` aguardando o contrato de vendedor do Back #4. O endpoint proposto deve retornar anúncio, estado de revisão e contagem de propostas sem incluir serial nem piso. O Back #4 também precisa definir listagem de propostas e controle do piso antes de qualquer integração ser declarada. A referência de preço real segue pendente do Back #2; a tela usa apenas a informação de referência que o catálogo já expõe ou deixa o preço sem sugestão.
+
+O Vendor Portal permanece inalterado. A recomendação D8 é mantê-lo restrito à equipe até existir contrato e fluxo operacional aprovados.
+
 ## Card #57 — vendedor e denúncia no anúncio
 
 `GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.

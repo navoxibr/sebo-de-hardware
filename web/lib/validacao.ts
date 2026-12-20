@@ -120,7 +120,7 @@ export const esquemaAnuncioEtapa5 = z.object({
     nome: z.string().min(1),
     alt: z.string().trim().min(8, "Descreva a peça em pelo menos 8 caracteres.").max(180, "Use até 180 caracteres."),
     tamanho: z.number().positive().max(12 * 1024 * 1024),
-  }).strict()).min(1, "Adicione ao menos uma foto da peça.").max(8, "Você pode enviar até 8 fotos."),
+  }).strict()).min(4, "Adicione ao menos 4 fotos da peça: frente, verso, conectores e acessórios.").max(8, "Você pode enviar até 8 fotos."),
 });
 
 export const esquemaAnuncioEtapa6 = z.object({
@@ -139,6 +139,7 @@ export const esquemaPublicacaoAnuncio = z.object({
   categoria: categoriaAnuncioSchema,
   marca: z.string().trim().min(1).max(80),
   modelo: z.string().trim().min(1).max(140),
+  modeloSlug: z.string().min(1).max(160),
   condicao: z.enum(["impecavel", "muito-bom", "bom", "com-marcas"]),
   etiqueta: z.tuple([
     z.object({ valor: z.string().trim().min(1).max(80), rotulo: z.string().min(1).max(40) }).strict(),
@@ -146,6 +147,15 @@ export const esquemaPublicacaoAnuncio = z.object({
     z.object({ valor: z.string().trim().min(1).max(80), rotulo: z.string().min(1).max(40) }).strict(),
   ]),
   testes: esquemaAnuncioEtapa4.shape.testes,
+  defeitos: z.string().max(1000).optional(),
+  reparos: z.string().max(1000).optional(),
+  usadaEmMineracao: z.boolean().optional(),
+  temNotaFiscal: z.boolean().optional(),
+  temCaixa: z.boolean().optional(),
+  acessorios: z.array(z.string().max(80)).max(20).optional(),
+  aceitaPropostas: z.boolean().optional(),
+  gpuDeviceId: z.string().max(32).optional(),
+  gpuBiosVerificada: z.boolean().optional(),
   fotos: esquemaAnuncioEtapa5.shape.fotos,
   preco: z.number().positive().max(1_000_000),
   precoNovo: z.number().positive().max(1_000_000),

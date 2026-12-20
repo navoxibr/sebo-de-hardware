@@ -126,7 +126,7 @@ export function ConteudoProduto({
                   <li key={teste.nome} className="flex gap-3 rounded-xl bg-papel p-4">
                     {teste.resultado === "aprovado" ? <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-sucesso" /> : <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-cobre-texto" />}
                     <div className="min-w-0">
-                      <p className="font-semibold">{teste.nome}<span className="sr-only">: {teste.resultado === "aprovado" ? "aprovado" : "atenção"}</span></p>
+                      <p className="break-words font-semibold">{teste.nome}<span className="sr-only">: {teste.resultado === "aprovado" ? "aprovado" : "atenção"}</span></p>
                       <p className="break-words text-sm text-tinta-suave">{teste.detalhe}</p>
                     </div>
                   </li>
@@ -134,6 +134,16 @@ export function ConteudoProduto({
               </ul>
             ) : <p className="text-sm text-tinta-suave">O vendedor ainda não informou testes para este anúncio.</p>}
           </div>
+          {produto.detalhesAnuncio ? (
+            <dl className="mt-6 grid max-w-3xl gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
+              {produto.detalhesAnuncio.defeitos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Defeitos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{produto.detalhesAnuncio.defeitos}</dd></div> : null}
+              {produto.detalhesAnuncio.reparos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Reparos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{produto.detalhesAnuncio.reparos}</dd></div> : null}
+              {typeof produto.detalhesAnuncio.usadaEmMineracao === "boolean" ? <div><dt className="text-sm text-tinta-suave">Uso em mineração</dt><dd className="mt-1">{produto.detalhesAnuncio.usadaEmMineracao ? "Sim" : "Não"}</dd></div> : null}
+              {typeof produto.detalhesAnuncio.temNotaFiscal === "boolean" ? <div><dt className="text-sm text-tinta-suave">Nota fiscal</dt><dd className="mt-1">{produto.detalhesAnuncio.temNotaFiscal ? "Incluída" : "Não informada"}</dd></div> : null}
+              {typeof produto.detalhesAnuncio.temCaixa === "boolean" ? <div><dt className="text-sm text-tinta-suave">Caixa</dt><dd className="mt-1">{produto.detalhesAnuncio.temCaixa ? "Incluída" : "Não incluída"}</dd></div> : null}
+              {produto.detalhesAnuncio.acessorios?.length ? <div><dt className="text-sm text-tinta-suave">Acessórios</dt><dd className="mt-1">{produto.detalhesAnuncio.acessorios.join(", ")}</dd></div> : null}
+            </dl>
+          ) : null}
         </TabsContent>
         <TabsContent value="compat" className="pt-6">
           <p className="max-w-[60ch]">O verificador “vai funcionar no meu PC?” chega na próxima fase. Por enquanto, confira socket, fonte mínima e conectores na aba Especificações.</p>

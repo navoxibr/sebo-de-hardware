@@ -31,6 +31,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useConta } from "@/lib/conta-cliente";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { rascunhoAnuncioSchema, resultadoPublicacaoSchema, type FotoAnuncioRascunho, type RascunhoAnuncio } from "@/lib/anuncios/contrato";
@@ -40,7 +43,7 @@ import { criarEsquemaAnuncioEtiqueta, esquemaAnuncioEtapa1, esquemaAnuncioEtapa2
 import { produtoDaPrevia, type OpcoesPrevia } from "./modelo-previa";
 
 const CHAVE_RASCUNHO = "sebo-rascunho-anuncio-v1";
-const ETAPAS = ["Categoria e modelo", "Condição", "Especificações", "Testes", "Fotos", "Preço", "Envio e prévia"] as const;
+const ETAPAS = ["Modelo do catálogo", "Condição e histórico", "Especificações", "Teste guiado", "Fotos e privacidade", "Preço e propostas", "Envio e prévia"] as const;
 
 type EstadoFoto = FotoAnuncioRascunho & {
   arquivo?: File;
@@ -49,9 +52,10 @@ type EstadoFoto = FotoAnuncioRascunho & {
   progresso: number;
   erro?: string;
 };
-type RegrasPublicas = OpcoesPrevia & { publicacaoAtiva: boolean; regrasDisponiveis: boolean; fotosApiDisponiveis: boolean };
+type RegrasPublicas = OpcoesPrevia & { publicacaoAtiva: boolean; regrasDisponiveis: boolean; fotosApiDisponiveis: boolean; modoDemonstracao?: boolean };
 type StatusVerificacao = { status: "pendente" | "em_analise" | "aprovado" | "reprovado"; cpfVerificado: boolean };
 type EstadoVerificacao = { usuarioId: string; status: StatusVerificacao | null; carregando: boolean };
+type ModeloCatalogo = { id: string; slug: string; categoria: string; marca: string; modelo: string; especificacoes: Record<string, string>; origem?: "demonstracao" | "api"; referencia?: { minimoAmostras: number; condicoes: { condicao: string; amostras: number; minimo: number | null; maximo: number | null }[] } | null };
 
 const categoriasPorNome = new Map(CATEGORIAS.map((categoria) => [categoria.nome, categoria]));
 const nomesCategorias = CATEGORIAS.map((categoria) => categoria.nome);
@@ -132,6 +136,24 @@ export function FormularioAnuncio() {
   const [resultado, setResultado] = useState<{ status: "publicado" | "em_revisao"; mensagem: string } | null>(null);
   const [previaAberta, setPreviaAberta] = useState(false);
   const [fotosErro, setFotosErro] = useState<string | null>(null);
+  const [buscaModelo, setBuscaModelo] = useState("");
+  const [modelos, setModelos] = useState<ModeloCatalogo[]>([]);
+  const [pedidoInclusaoAberto, setPedidoInclusaoAberto] = useState(false);
+  const [pedidoInclusao, setPedidoInclusao] = useState("");
+  const [serialPrivado, setSerialPrivado] = useState("");
+  const [pisoPropostas, setPisoPropostas] = useState(70);
+  const [cronometroAtivo, setCronometroAtivo] = useState(false);
+  const [segundosTeste, setSegundosTeste] = useState(0);
+  const [deviceIdGpu, setDeviceIdGpu] = useState("");
+  const [biosGpuVerificada, setBiosGpuVerificada] = useState(false);
+
+  const aceitarPropostas = rascunho.aceitaPropostas ?? false;
+  const pisoMinimo = regras?.anuncios?.pisoPropostasMinimoPercentual ?? 50;
+  const pisoMaximo = regras?.anuncios?.pisoPropostasMaximoPercentual ?? 95;
+  const pisoPadrao = regras?.anuncios?.pisoPropostasPadraoPercentual ?? 70;
+  const modeloCatalogo = modelos.find((item) => item.slug === rascunho.modeloSlug);
+  const faixaSugestao = modeloCatalogo?.referencia?.condicoes.find((item) => item.condicao === rascunho.condicao && item.minimo !== null && item.maximo !== null && item.amostras >= (modeloCatalogo.referencia?.minimoAmostras ?? Number.POSITIVE_INFINITY));
+  const precoSugestao = faixaSugestao ? Math.round(((faixaSugestao.minimo ?? 0) + (faixaSugestao.maximo ?? 0)) / 200) : null;
 
   const categoria = CATEGORIAS.find((item) => item.slug === rascunho.categoria);
   const etiquetas = rascunho.etiqueta ?? categoria?.etiquetaChaves.map((rotulo) => ({ rotulo, valor: "" }));
@@ -156,14 +178,41 @@ export function FormularioAnuncio() {
         if (!response.ok) throw new Error("Regras indisponíveis");
         const dados = await response.json() as RegrasPublicas;
         setRegras(dados);
+        setPisoPropostas(dados.anuncios?.pisoPropostasPadraoPercentual ?? 70);
       })
-      .catch(() => setRegras({ publicacaoAtiva: false, regrasDisponiveis: false, fotosApiDisponiveis: false, descontoPix: null, parcelas: null }));
+      .catch(() => setRegras({ publicacaoAtiva: false, regrasDisponiveis: false, fotosApiDisponiveis: false, descontoPix: null, parcelas: null, modoDemonstracao: false }));
     const urls = fotoUrls.current;
     return () => {
       for (const url of urls.values()) URL.revokeObjectURL(url);
       urls.clear();
     };
   }, [verificarSessao]);
+
+  useEffect(() => {
+    if (buscaModelo.trim().length < 2) {
+      const timer = window.setTimeout(() => setModelos([]), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/anuncios/modelos?q=${encodeURIComponent(buscaModelo)}`, { cache: "no-store", signal: controller.signal })
+        .then(async (response) => response.ok ? await response.json() as { modelos: ModeloCatalogo[] } : { modelos: [] })
+        .then((resposta) => setModelos(resposta.modelos))
+        .catch((erro: unknown) => { if (!(erro instanceof DOMException && erro.name === "AbortError")) setModelos([]); });
+    }, 180);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [buscaModelo]);
+
+  useEffect(() => {
+    if (!cronometroAtivo) return;
+    const inicio = Date.now() - segundosTeste * 1000;
+    const timer = window.setInterval(() => {
+      const decorrido = Math.floor((Date.now() - inicio) / 1000);
+      setSegundosTeste(Math.min(600, decorrido));
+      if (decorrido >= 600) setCronometroAtivo(false);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cronometroAtivo, segundosTeste]);
 
   useEffect(() => {
     let ativo = true;
@@ -181,6 +230,7 @@ export function FormularioAnuncio() {
       if (!ativo) return;
       setRascunho(dados);
       setCategoriaBusca(CATEGORIAS.find((item) => item.slug === dados.categoria)?.nome ?? "");
+      setBuscaModelo(dados.modelo ?? "");
       const recuperadas: EstadoFoto[] = [];
       for (const foto of dados.fotos ?? []) {
         try {
@@ -245,8 +295,26 @@ export function FormularioAnuncio() {
     setRascunho((atual) => ({ ...atual, [chave]: valor }));
   }
 
+  async function pedirInclusaoModelo() {
+    setPedidoInclusao("Enviando pedido de inclusão…");
+    try {
+      const resposta = await requisitarContaCliente<{ mensagem: string }>("/api/anuncios/modelos/solicitacoes", {
+        metodo: "POST",
+        corpo: { categoria: categoriaNome || rascunho.categoria, marca: rascunho.marca, modelo: rascunho.modelo },
+      });
+      setPedidoInclusao(resposta.mensagem);
+    } catch (erro) {
+      setPedidoInclusao(erro instanceof Error ? erro.message : "Não foi possível enviar o pedido.");
+    }
+  }
+
   function problemasDaEtapa(numero: number) {
-    if (numero === 1) return esquemaAnuncioEtapa1.safeParse({ categoria: rascunho.categoria, marca: rascunho.marca ?? "", modelo: rascunho.modelo ?? "" });
+    if (numero === 1) {
+      const valido = esquemaAnuncioEtapa1.safeParse({ categoria: rascunho.categoria, marca: rascunho.marca ?? "", modelo: rascunho.modelo ?? "" });
+      if (!valido.success) return valido;
+      if (!rascunho.modeloSlug) return { success: false as const, error: { issues: [{ path: ["modeloSlug"], message: "Selecione um modelo exato do catálogo ou peça a inclusão." }] } };
+      return valido;
+    }
     if (numero === 2) return esquemaAnuncioEtapa2.safeParse({ condicao: rascunho.condicao });
     if (numero === 3) {
       if (!categoria) return esquemaAnuncioEtapa1.safeParse({ categoria: undefined, marca: rascunho.marca ?? "", modelo: rascunho.modelo ?? "" });
@@ -259,7 +327,12 @@ export function FormularioAnuncio() {
       if (enviosPendentes && resposta.success) return { success: false as const, error: { issues: [{ path: ["fotos"], message: "Aguarde a confirmação de todas as fotos antes de continuar." }] } };
       return resposta;
     }
-    if (numero === 6) return esquemaAnuncioEtapa6.safeParse({ preco: rascunho.preco, precoNovo: rascunho.precoNovo });
+    if (numero === 6) {
+      const valido = esquemaAnuncioEtapa6.safeParse({ preco: rascunho.preco, precoNovo: rascunho.precoNovo });
+      if (!valido.success) return valido;
+      if (aceitarPropostas && (pisoPropostas < pisoMinimo || pisoPropostas > pisoMaximo)) return { success: false as const, error: { issues: [{ path: ["pisoPropostas"], message: `O piso deve ficar entre ${pisoMinimo}% e ${pisoMaximo}%.` }] } };
+      return valido;
+    }
     return esquemaAnuncioEtapa7.safeParse({ pesoKg: rascunho.pesoKg, larguraCm: rascunho.larguraCm, alturaCm: rascunho.alturaCm, profundidadeCm: rascunho.profundidadeCm });
   }
 
@@ -410,7 +483,8 @@ export function FormularioAnuncio() {
     setPublicando(true);
     setMensagem("");
     try {
-      const resposta = await requisitarContaCliente<unknown>("/api/anuncios/publicar", { metodo: "POST", corpo: rascunho });
+      const dadosAnuncio = Object.fromEntries(Object.entries(rascunho).filter(([chave]) => chave !== "atualizadoEm"));
+      const resposta = await requisitarContaCliente<unknown>("/api/anuncios/publicar", { metodo: "POST", corpo: { ...dadosAnuncio, gpuDeviceId: deviceIdGpu, gpuBiosVerificada: biosGpuVerificada, serialPrivado, pisoPropostasPercentual: pisoPropostas } });
       const publicada = lerResposta(resposta, resultadoPublicacaoSchema);
       if (!publicada) throw new Error("A resposta da publicação estava incompleta. O rascunho continua salvo.");
       setResultado(publicada);
@@ -456,6 +530,34 @@ export function FormularioAnuncio() {
           {etapa === 1 ? (
             <FieldGroup>
               <Field>
+                <FieldLabel htmlFor="anuncio-modelo-catalogo">Modelo exato no catálogo master</FieldLabel>
+                <Combobox
+                  items={modelos.map((item) => item.slug)}
+                  value={rascunho.modeloSlug ?? null}
+                  inputValue={buscaModelo}
+                  onInputValueChange={(valor) => setBuscaModelo(valor)}
+                  onValueChange={(valor) => {
+                    const escolhido = modelos.find((item) => item.slug === String(valor));
+                    if (!escolhido) return;
+                    const categoriaModelo = CATEGORIAS.find((item) => item.slug === escolhido.categoria);
+                    atualizar("modeloSlug", escolhido.slug);
+                    atualizar("categoria", escolhido.categoria as RascunhoAnuncio["categoria"]);
+                    atualizar("marca", escolhido.marca);
+                    atualizar("modelo", escolhido.modelo);
+                    atualizar("etiqueta", categoriaModelo?.etiquetaChaves.map((rotulo) => ({ rotulo, valor: escolhido.especificacoes[rotulo] ?? "" })) as RascunhoAnuncio["etiqueta"]);
+                    setCategoriaBusca(categoriaModelo?.nome ?? "");
+                    setBuscaModelo(`${escolhido.marca} ${escolhido.modelo}`);
+                    setErros((atual) => ({ ...atual, categoria: "", marca: "", modelo: "", modeloSlug: "" }));
+                  }}
+                >
+                  <ComboboxInput id="anuncio-modelo-catalogo" name="modeloCatalogo" autoComplete="off" placeholder="Busque marca e modelo…" className="h-11 w-full" aria-invalid={!!erros.modeloSlug} />
+                  <ComboboxContent><ComboboxList>{(slug: string) => { const item = modelos.find((modelo) => modelo.slug === slug); return item ? <ComboboxItem key={slug} value={slug}>{item.marca} {item.modelo}</ComboboxItem> : null; }}</ComboboxList><ComboboxEmpty>Nenhum modelo do catálogo encontrado.</ComboboxEmpty></ComboboxContent>
+                </Combobox>
+                <FieldDescription>O anúncio só pode seguir com um modelo exato do catálogo. Modelos ausentes podem ser pedidos para inclusão.</FieldDescription>
+                <FieldError>{erros.modeloSlug}</FieldError>
+              </Field>
+              {rascunho.modeloSlug ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-papel-escuro p-3 text-sm"><p><span className="font-semibold">Modelo selecionado:</span> {rascunho.marca} {rascunho.modelo}</p><Button type="button" size="sm" variant="outline" onClick={() => atualizar("modeloSlug", undefined)}>Trocar modelo</Button></div> : <>
+              <Field>
                 <FieldLabel htmlFor="anuncio-categoria">Categoria</FieldLabel>
                 <Combobox
                   items={nomesCategorias}
@@ -466,6 +568,7 @@ export function FormularioAnuncio() {
                     const nova = categoriasPorNome.get(String(valor));
                     if (!nova) return;
                     atualizar("categoria", nova.slug);
+                    atualizar("modeloSlug", undefined);
                     atualizar("etiqueta", nova.etiquetaChaves.map((rotulo) => ({ rotulo, valor: "" })) as RascunhoAnuncio["etiqueta"]);
                     setCategoriaBusca(nova.nome);
                     setErros((atual) => ({ ...atual, categoria: "" }));
@@ -483,6 +586,8 @@ export function FormularioAnuncio() {
                 <FieldLabel htmlFor="anuncio-marca">Marca</FieldLabel>
                 <Input id="anuncio-marca" name="marca" autoComplete="off" maxLength={80} placeholder="Ex.: NVIDIA…" value={rascunho.marca ?? ""} aria-invalid={!!erros.marca} onChange={(evento) => {
                   atualizar("marca", evento.target.value);
+                  atualizar("modeloSlug", undefined);
+                  setBuscaModelo(evento.target.value);
                   setErros((atual) => ({ ...atual, marca: "" }));
                 }} />
                 <FieldError>{erros.marca}</FieldError>
@@ -491,19 +596,32 @@ export function FormularioAnuncio() {
                 <FieldLabel htmlFor="anuncio-modelo">Modelo</FieldLabel>
                 <Input id="anuncio-modelo" name="modelo" autoComplete="off" maxLength={140} placeholder="Ex.: GeForce RTX 3060 Dual…" value={rascunho.modelo ?? ""} aria-invalid={!!erros.modelo} onChange={(evento) => {
                   atualizar("modelo", evento.target.value);
+                  atualizar("modeloSlug", undefined);
+                  setBuscaModelo(evento.target.value);
                   setErros((atual) => ({ ...atual, modelo: "" }));
                 }} />
                 <FieldError>{erros.modelo}</FieldError>
               </Field>
+              <Button type="button" variant="outline" className="self-start" disabled={!rascunho.marca?.trim() || !rascunho.modelo?.trim()} onClick={() => { setPedidoInclusao(""); setPedidoInclusaoAberto(true); }}>Pedir inclusão deste modelo</Button>
+              <Dialog open={pedidoInclusaoAberto} onOpenChange={setPedidoInclusaoAberto}>
+                <DialogContent>
+                  <DialogHeader><DialogTitle>Pedir inclusão no catálogo</DialogTitle><DialogDescription>O pedido será demonstrativo até a API de catálogo do Back estar disponível.</DialogDescription></DialogHeader>
+                  <p className="rounded-lg bg-papel-escuro p-3 text-sm">{rascunho.marca} {rascunho.modelo}</p>
+                  {pedidoInclusao ? <p role="status" className="text-sm text-tinta-suave">{pedidoInclusao}</p> : null}
+                  <Button type="button" disabled={!!pedidoInclusao && pedidoInclusao.startsWith("Enviando")} onClick={() => void pedirInclusaoModelo()}>Enviar pedido</Button>
+                </DialogContent>
+              </Dialog>
+              </>}
             </FieldGroup>
           ) : null}
 
           {etapa === 2 ? (
-            <FieldSet>
+            <FieldGroup>
+              <FieldSet>
               <FieldLegend>Qual é a condição da peça?</FieldLegend>
               <FieldDescription>Escolha o nível que melhor descreve o estado visual e o funcionamento.</FieldDescription>
               <RadioGroup
-                aria-label="Condição da peça"
+                name="condicao" aria-label="Condição da peça"
                 value={rascunho.condicao ?? null}
                 aria-invalid={!!erros.condicao}
                 onValueChange={(valor) => atualizar("condicao", valor as RascunhoAnuncio["condicao"])}
@@ -520,8 +638,26 @@ export function FormularioAnuncio() {
                 ))}
               </RadioGroup>
               <div className="flex flex-wrap items-center gap-2 text-sm text-tinta-suave"><span>Guia de condição:</span><GuiaCondicao condicao={rascunho.condicao ?? "bom"} /></div>
-              <FieldError>{erros.condicao}</FieldError>
-            </FieldSet>
+                <FieldError>{erros.condicao}</FieldError>
+              </FieldSet>
+              <Field>
+                <FieldLabel htmlFor="anuncio-defeitos">Defeitos ou marcas</FieldLabel>
+                <Textarea id="anuncio-defeitos" name="defeitos" autoComplete="off" maxLength={1000} rows={3} placeholder="Descreva o que a pessoa compradora deve saber…" value={rascunho.defeitos ?? ""} onChange={(evento) => atualizar("defeitos", evento.target.value)} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="anuncio-reparos">Reparos realizados</FieldLabel>
+                <Textarea id="anuncio-reparos" name="reparos" autoComplete="off" maxLength={1000} rows={3} placeholder="Informe reparos conhecidos ou deixe em branco…" value={rascunho.reparos ?? ""} onChange={(evento) => atualizar("reparos", evento.target.value)} />
+              </Field>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {([["usadaEmMineracao", "Já foi usada em mineração?"], ["temNotaFiscal", "Tem nota fiscal?"], ["temCaixa", "Tem a caixa original?"]] as const).map(([chave, rotulo]) => <Field key={chave} orientation="horizontal" className="justify-between rounded-xl border border-border p-4"><FieldContent><FieldLabel htmlFor={`anuncio-${chave}`}>{rotulo}</FieldLabel></FieldContent><Switch id={`anuncio-${chave}`} name={chave} checked={rascunho[chave] ?? false} onCheckedChange={(valor) => atualizar(chave, valor)} /></Field>)}
+              </div>
+              <FieldSet>
+                <FieldLegend>Acessórios incluídos</FieldLegend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {["Cabos", "Adaptadores", "Suporte", "Manual", "Outros"].map((item) => <Field key={item} orientation="horizontal"><Checkbox id={`acessorio-${item}`} name="acessorios" value={item} checked={rascunho.acessorios?.includes(item) ?? false} onCheckedChange={(marcado) => atualizar("acessorios", marcado ? [...(rascunho.acessorios ?? []), item] : (rascunho.acessorios ?? []).filter((valor) => valor !== item))} /><FieldLabel htmlFor={`acessorio-${item}`}>{item}</FieldLabel></Field>)}
+                </div>
+              </FieldSet>
+            </FieldGroup>
           ) : null}
 
           {etapa === 3 ? (
@@ -542,7 +678,17 @@ export function FormularioAnuncio() {
 
           {etapa === 4 ? (
             <FieldGroup>
-              <p className="max-w-[60ch] text-sm text-tinta-suave">Declare o que você conferiu. Um resultado de atenção também pode aparecer no anúncio.</p>
+              <p className="max-w-[60ch] text-sm text-tinta-suave">Declare o que você conferiu. Um resultado de atenção também pode aparecer no anúncio. Para GPUs, siga os passos de GPU-Z, BIOS e stress test.</p>
+              {categoriaAtual?.slug === "placas-de-video" ? <section aria-labelledby="gpu-guia" className="flex flex-col gap-4 rounded-xl border border-border p-4">
+                <div><h3 id="gpu-guia" className="font-semibold">Verificação guiada da GPU</h3><p className="mt-1 text-sm text-tinta-suave">Abra o GPU-Z no computador da peça e confira o identificador. Não fotografe nem publique o número de série nesta etapa.</p></div>
+                <ol className="list-inside list-decimal space-y-1 text-sm"><li>Confira marca e modelo na aba Graphics Card do GPU-Z.</li><li>Verifique se a BIOS aparece como validada na tela de informação da placa.</li><li>Faça um teste de carga acompanhado por 10 minutos.</li></ol>
+                <Field><FieldLabel htmlFor="gpu-device-id">GPU-Z Device ID</FieldLabel><Input id="gpu-device-id" name="gpuDeviceId" autoComplete="off" placeholder="Ex.: 10DE:xxxx" value={deviceIdGpu} onChange={(evento) => setDeviceIdGpu(evento.target.value.toUpperCase())} /></Field>
+                <Field orientation="horizontal" className="justify-between rounded-lg border border-border p-3"><FieldContent><FieldLabel htmlFor="gpu-bios">Confirmei a versão/validação da BIOS</FieldLabel></FieldContent><Switch id="gpu-bios" name="gpuBiosVerificada" checked={biosGpuVerificada} onCheckedChange={setBiosGpuVerificada} /></Field>
+                {rascunho.modeloSlug?.includes("rtx-3060") ? <p className="text-sm text-tinta-suave">No catálogo mock, este modelo usa o fixture de comparação 10DE:2503.</p> : null}
+                {rascunho.modeloSlug?.includes("rtx-3060") && deviceIdGpu.replace(/[^A-Fa-f0-9:]/g, "").toUpperCase() && deviceIdGpu.replace(/[^A-Fa-f0-9:]/g, "").toUpperCase() !== "10DE:2503" ? <p role="status" className="rounded-lg border border-cobre-texto/40 bg-papel-escuro p-3 text-sm">O ID informado difere do fixture do catálogo de demonstração. O anúncio pode seguir e será encaminhado para revisão; confira o modelo antes de enviar.</p> : null}
+                <div className="flex flex-wrap items-center gap-3"><p role="timer" aria-live="off" className="min-w-32 font-mono text-lg tabular-nums">{String(Math.floor(segundosTeste / 60)).padStart(2, "0")}:{String(segundosTeste % 60).padStart(2, "0")} / 10:00</p><Button type="button" variant="outline" disabled={segundosTeste >= 600 || cronometroAtivo} onClick={() => setCronometroAtivo(true)}>{cronometroAtivo ? "Teste em andamento" : segundosTeste ? "Retomar cronômetro" : "Iniciar teste de 10 minutos"}</Button><Button type="button" variant="ghost" disabled={!cronometroAtivo} onClick={() => setCronometroAtivo(false)}>Pausar</Button></div>
+                {segundosTeste >= 600 ? <p role="status" className="text-sm text-sucesso">Cronômetro concluído. Registre o resultado observado abaixo.</p> : <p className="text-sm text-tinta-suave">O cronômetro é um lembrete no navegador e não mede a temperatura nem certifica a placa.</p>}
+              </section> : null}
               {(rascunho.testes?.length ? rascunho.testes : [{ nome: "", resultado: "" as const, detalhe: "" }]).map((teste, indice) => (
                 <section key={indice} className="flex flex-col gap-4 rounded-xl border border-border p-4" aria-label={`Teste ${indice + 1}`}>
                   <div className="flex items-start justify-between gap-3">
@@ -560,7 +706,7 @@ export function FormularioAnuncio() {
                   </Field>
                   <FieldSet>
                     <FieldLegend>Resultado</FieldLegend>
-                    <RadioGroup aria-label={`Resultado do teste ${indice + 1}`} value={teste.resultado || null} onValueChange={(valor) => {
+                    <RadioGroup name={`resultado-teste-${indice + 1}`} aria-label={`Resultado do teste ${indice + 1}`} value={teste.resultado || null} onValueChange={(valor) => {
                       const linhas = [...(rascunho.testes?.length ? rascunho.testes : [{ nome: "", resultado: "" as const, detalhe: "" }])];
                       linhas[indice] = { ...linhas[indice], resultado: valor as "aprovado" | "atencao" };
                       atualizar("testes", linhas);
@@ -572,7 +718,7 @@ export function FormularioAnuncio() {
                   </FieldSet>
                   <Field>
                     <FieldLabel htmlFor={`teste-detalhe-${indice}`}>Detalhe</FieldLabel>
-                    <Textarea id={`teste-detalhe-${indice}`} name={`detalhe-teste-${indice + 1}`} maxLength={240} rows={3} placeholder="Conte o que você observou…" value={teste.detalhe} onChange={(evento) => {
+                    <Textarea id={`teste-detalhe-${indice}`} name={`detalhe-teste-${indice + 1}`} autoComplete="off" maxLength={240} rows={3} placeholder="Conte o que você observou…" value={teste.detalhe} onChange={(evento) => {
                       const linhas = [...(rascunho.testes?.length ? rascunho.testes : [{ nome: "", resultado: "" as const, detalhe: "" }])];
                       linhas[indice] = { ...linhas[indice], detalhe: evento.target.value };
                       atualizar("testes", linhas);
@@ -590,7 +736,7 @@ export function FormularioAnuncio() {
             <FieldGroup>
               <div>
                 <FieldLabel htmlFor="anuncio-fotos">Fotos da peça</FieldLabel>
-              <p id="anuncio-fotos-ajuda" className="mt-1 text-sm text-tinta-suave">JPG, PNG ou WebP, até 12 MB cada. As imagens ficam neste navegador; o envio à API ainda não está conectado.</p>
+              <p id="anuncio-fotos-ajuda" className="mt-1 text-sm text-tinta-suave">Adicione pelo menos 4 fotos (até 8), em ordem: frente, verso, conectores e acessórios. JPG, PNG ou WebP, até 12 MB cada.</p>
               </div>
               <Input id="anuncio-fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="anuncio-fotos-ajuda anuncio-fotos-erro" onChange={(evento) => {
                 void adicionarFotos(evento.currentTarget.files);
@@ -625,6 +771,11 @@ export function FormularioAnuncio() {
                   ))}
                 </ol>
               ) : <p className="rounded-xl border border-dashed border-border p-5 text-sm text-tinta-suave">Nenhuma foto adicionada.</p>}
+              <Field>
+                <FieldLabel htmlFor="anuncio-serial">Número de série (campo privado)</FieldLabel>
+                <Input id="anuncio-serial" name="serialPrivado" autoComplete="off" maxLength={120} value={serialPrivado} onChange={(evento) => setSerialPrivado(evento.target.value)} />
+                <FieldDescription>Usado para conferência interna. Não entra no rascunho do navegador, na prévia nem na página pública.</FieldDescription>
+              </Field>
             </FieldGroup>
           ) : null}
 
@@ -635,11 +786,19 @@ export function FormularioAnuncio() {
                 <InputGroup className="h-11"><InputGroupInput id="anuncio-preco" name="preco" type="number" inputMode="decimal" min="0.01" step="0.01" autoComplete="off" placeholder="0,00" value={rascunho.preco ?? ""} aria-invalid={!!erros.preco} onChange={(evento) => atualizar("preco", numeroOpcional(evento.target.value))} /><InputGroupAddon align="inline-end"><InputGroupText>R$</InputGroupText></InputGroupAddon></InputGroup>
                 <FieldError>{erros.preco}</FieldError>
               </Field>
+              <Field orientation="horizontal" className="justify-between rounded-xl border border-border p-4"><FieldContent><FieldLabel htmlFor="aceita-propostas">Aceitar propostas</FieldLabel><FieldDescription>{regras?.modoDemonstracao ? "Você poderá responder quando a área do vendedor estiver conectada." : "Esta opção aguarda a regra de propostas do Back."}</FieldDescription></FieldContent><Switch id="aceita-propostas" name="aceitaPropostas" disabled={!regras?.modoDemonstracao && !regras?.anuncios?.pisoPropostasPadraoPercentual} checked={aceitarPropostas} onCheckedChange={(valor) => atualizar("aceitaPropostas", valor)} /></Field>
+              {aceitarPropostas ? <Field className="rounded-xl border border-border p-4">
+                <div className="flex items-center justify-between gap-3"><FieldLabel htmlFor="piso-propostas">Piso privado das propostas</FieldLabel><output htmlFor="piso-propostas" className="font-semibold tabular-nums">{pisoPropostas}%</output></div>
+                <p className="mt-1 text-sm text-tinta-suave">Entre {pisoMinimo}% e {pisoMaximo}% do preço pedido.{regras?.modoDemonstracao ? ` Exemplo mock: ${pisoPadrao}%.` : ""}</p>
+                <Slider id="piso-propostas" name="pisoPropostasPercentual" min={pisoMinimo} max={pisoMaximo} step={1} value={[pisoPropostas]} onValueChange={(valor) => setPisoPropostas(Number((Array.isArray(valor) ? valor[0] : valor) ?? pisoPadrao))} aria-label="Piso privado das propostas em percentual" />
+                <FieldError>{erros.pisoPropostas}</FieldError>
+              </Field> : null}
               <Field>
                 <FieldLabel htmlFor="anuncio-preco-novo">Preço de uma peça nova equivalente</FieldLabel>
                 <InputGroup className="h-11"><InputGroupInput id="anuncio-preco-novo" name="precoNovo" type="number" inputMode="decimal" min="0.01" step="0.01" autoComplete="off" placeholder="0,00" value={rascunho.precoNovo ?? ""} aria-invalid={!!erros.precoNovo} onChange={(evento) => atualizar("precoNovo", numeroOpcional(evento.target.value))} /><InputGroupAddon align="inline-end"><InputGroupText>R$</InputGroupText></InputGroupAddon></InputGroup>
                 <FieldError>{erros.precoNovo}</FieldError>
               </Field>
+              {precoSugestao !== null ? <p className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-papel-escuro p-3 text-sm">Faixa de referência: {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((faixaSugestao!.minimo ?? 0) / 100)}–{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((faixaSugestao!.maximo ?? 0) / 100)} · {modeloCatalogo?.origem === "demonstracao" ? "amostra de demonstração" : "dados da referência"}. <Button type="button" size="sm" variant="outline" onClick={() => atualizar("preco", precoSugestao)}>Usar {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(precoSugestao)}</Button></p> : <p className="text-sm text-tinta-suave">Não há amostras suficientes para sugerir um preço desta condição.</p>}
               <p className="max-w-[60ch] text-sm text-tinta-suave">A prévia calcula o desconto Pix somente se a regra estiver disponível pela API.</p>
             </FieldGroup>
           ) : null}

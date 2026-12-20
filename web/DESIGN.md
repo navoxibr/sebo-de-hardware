@@ -169,3 +169,9 @@ A prévia de `/vender/anunciar` orienta uma coluna, sete etapas, progresso discr
 
 Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
 
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
+

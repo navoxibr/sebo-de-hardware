@@ -3,7 +3,7 @@
 O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram em 20/12/2026. A suíte Playwright completa passou com 114 testes.
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram em 20/12/2026. A suíte Playwright completa passou com 130 testes.
 - Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
@@ -12,13 +12,14 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade; KYC com CPF inválido/repetido, modo vendedor na mesma conta, quatro status, bloqueio de publicar/sacar, arquivo acima do limite, envio válido e rejeição do upload.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Vender: rascunho retomado, sete etapas e URL, validação por etapa, limite/ordem/alt/remoção de fotos, fotos locais quando o upload não existe, prévia compartilhada, bloqueio por identidade, publicação desligada por padrão e estados de revisão/publicação simulados.
+- Card #22: busca e seleção de modelo master, pedido mock de inclusão, declaração de condição e histórico, GPU-Z/BIOS/cronômetro com alerta não bloqueante, quatro fotos, serial e piso separados do rascunho, e lista de anúncios de demonstração sem persistência. A conta mock e os percentuais não substituem contrato/API do Back.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
-- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 19 rotas públicas e 7 rotas autenticadas de conta em desktop e mobile, mais seis estados abertos, incluindo prévia do produto e diálogo de denúncia. O ViaCEP é simulado nos testes.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 21 rotas públicas em desktop e mobile, a rota autenticada `/conta/anuncios` em desktop e cinco estados abertos (gaveta de filtros, popover de condição, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
-0 violações do axe nas 24 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+0 violações do axe nas 42 combinações de rota pública e viewport, em `/conta/anuncios` no desktop e nos cinco estados abertos acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
-As capturas responsivas em `docs/screenshots` incluem login, KYC, conta, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos`, `/privacidade`, `/vender` e `/vender/anunciar` em 375, 768 e 1440 px. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+As capturas responsivas em `docs/screenshots` incluem login, KYC, conta, `/conta/anuncios`, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos`, `/privacidade`, `/vender` e `/vender/anunciar` em 375, 768 e 1440 px. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
 | Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |
