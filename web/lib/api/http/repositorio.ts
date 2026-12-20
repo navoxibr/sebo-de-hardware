@@ -2,10 +2,10 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { CATEGORIAS } from "@/lib/config";
 import { criarResultadoListagem } from "@/lib/api/consulta";
-import { produtoEstaDisponivel, type Categoria, type FiltrosListagem, type Produto, type ResultadoListagem } from "@/lib/types";
+import { produtoEstaDisponivel, type Categoria, type FiltrosListagem, type ModeloHardware, type Produto, type ResultadoListagem } from "@/lib/types";
 import type { Repositorio } from "../repositorio";
 import { consultarApi } from "./cliente";
-import { mapearOfertaProduto, mapearRegrasApi } from "./mapeador";
+import { mapearDadosModeloApi, mapearOfertaProduto, mapearRegrasApi } from "./mapeador";
 import {
   respostaCategoriasApiSchema,
   respostaOfertasApiSchema,
@@ -127,7 +127,7 @@ async function carregarCatalogo() {
   return mapeados;
 }
 
-async function produtoPorHandle(handle: string): Promise<Produto | null> {
+async function carregarProdutoPorHandle(handle: string) {
   const [resposta, regras] = await Promise.all([buscarPaginaProdutos(0, handle), carregarRegras()]);
   const produto = resposta.products.find((item) => item.handle === handle);
   if (!produto) return null;
@@ -136,8 +136,34 @@ async function produtoPorHandle(handle: string): Promise<Produto | null> {
     const pagina = await buscarPaginaOfertas(offset, produto.id);
     return { items: pagina.offers, count: pagina.count };
   });
-  const mapeados = ofertas.map((oferta) => mapearOfertaProduto(oferta, produto, regras));
-  return mapeados.sort((a, b) => Number(produtoEstaDisponivel(b.status)) - Number(produtoEstaDisponivel(a.status)) || a.preco - b.preco)[0] ?? null;
+  return {
+    dadosModelo: mapearDadosModeloApi(produto),
+    ofertas: ofertas.map((oferta) => mapearOfertaProduto(oferta, produto, regras)),
+  };
+}
+
+async function produtoPorHandle(handle: string): Promise<Produto | null> {
+  const carregado = await carregarProdutoPorHandle(handle);
+  if (!carregado) return null;
+  return carregado.ofertas.sort(
+    (a, b) => Number(produtoEstaDisponivel(b.status)) - Number(produtoEstaDisponivel(a.status)) || a.preco - b.preco,
+  )[0] ?? null;
+}
+
+async function modeloPorHandle(handle: string): Promise<ModeloHardware | null> {
+  const carregado = await carregarProdutoPorHandle(handle);
+  if (!carregado) return null;
+  return {
+    ...carregado.dadosModelo,
+    origem: "api",
+    referencia: null,
+    ofertas: carregado.ofertas.filter((oferta) => produtoEstaDisponivel(oferta.status)),
+  };
+}
+
+async function ofertaPorId(handle: string, ofertaId: string): Promise<Produto | null> {
+  const carregado = await carregarProdutoPorHandle(handle);
+  return carregado?.ofertas.find((oferta) => oferta.id === ofertaId) ?? null;
 }
 
 function consolidarOfertas(produtos: Produto[]): Produto[] {
@@ -168,7 +194,9 @@ export const repositorioHttp: Repositorio = {
     return criarResultadoListagem(consolidarOfertas(await carregarCatalogo()), filtros);
   },
 
+  buscarModeloPorSlug: modeloPorHandle,
   buscarPorSlug: produtoPorHandle,
+  buscarOfertaPorId: ofertaPorId,
 
   async relacionados(produto, quantidade = 6): Promise<Produto[]> {
     const resultado = await this.listar({ categoria: produto.categoria, apenasDisponiveis: true, porPagina: 500 });

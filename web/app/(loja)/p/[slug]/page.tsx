@@ -51,9 +51,11 @@ function Lista({ itens }: { itens: [string, string][] }) {
   );
 }
 
-export default async function Produto({ params }: PageProps<"/p/[slug]">) {
+export default async function Produto({ params, searchParams }: PageProps<"/p/[slug]">) {
   const { slug } = await params;
-  const p = await api.buscarPorSlug(slug);
+  const query = await searchParams;
+  const ofertaId = typeof query.oferta === "string" ? query.oferta : undefined;
+  const p = ofertaId ? await api.buscarOfertaPorId(slug, ofertaId) : await api.buscarPorSlug(slug);
   if (!p) notFound();
   const categoria = CATEGORIAS.find((c) => c.slug === p.categoria)!;
   const [relacionados, regras] = await Promise.all([api.relacionados(p, 4), api.regras()]);
@@ -93,6 +95,9 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
           <div>
             <p className="text-sm text-tinta-suave">{p.marca}</p>
             <h1 className="text-h2">{p.modelo}</h1>
+            <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4" href={`/modelo/${p.slug}`}>
+              Ver todas as ofertas deste modelo
+            </Link>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs font-medium">

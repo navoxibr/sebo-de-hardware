@@ -1,7 +1,7 @@
 import { CATEGORIAS } from "@/lib/config";
 import { REGRAS_MOCK, type Regras } from "@/lib/api/regras";
 import { precificarProduto } from "@/lib/api/precificar";
-import type { CategoriaSlug, Condicao, FaixaReferencia, Produto, SeloAnuncio, VendedorProduto } from "@/lib/types";
+import type { CategoriaSlug, Condicao, FaixaReferencia, ModeloHardware, Produto, SeloAnuncio, VendedorProduto } from "@/lib/types";
 import { ErroApi } from "./erro";
 import type { OfertaApi, ProdutoApi, RespostaRegrasApi } from "./esquemas";
 
@@ -85,6 +85,31 @@ function mapaEspecificacoes(produto: ProdutoApi): Record<string, string> {
     }
   }
   return especificacoes;
+}
+
+export function mapearDadosModeloApi(
+  produto: ProdutoApi,
+): Omit<ModeloHardware, "origem" | "referencia" | "ofertas"> {
+  const categoria = mapearCategoria(produto);
+  const marcaDoTitulo = produto.title.trim().split(/\s+/)[0] ?? produto.title;
+  const marca = paraTexto(produto.metadata?.marca ?? produto.metadata?.brand) ?? marcaDoTitulo;
+  const modelo = paraTexto(produto.metadata?.modelo ?? produto.metadata?.model ?? produto.subtitle)
+    ?? (produto.title.trim().slice(marca.length).trim() || produto.title.trim());
+  const imagens = [...new Set([
+    ...(produto.images ?? []).map((imagem) => imagem.url),
+    ...(produto.thumbnail ? [produto.thumbnail] : []),
+  ])];
+
+  return {
+    id: produto.id,
+    slug: produto.handle,
+    categoria,
+    marca,
+    modelo,
+    especificacoes: mapaEspecificacoes(produto),
+    imagens,
+    fotosIlustrativas: produto.metadata?.fotos_ilustrativas === true || imagens.length === 0,
+  };
 }
 
 function mapearCondicao(oferta: OfertaApi, produto: ProdutoApi): Condicao {

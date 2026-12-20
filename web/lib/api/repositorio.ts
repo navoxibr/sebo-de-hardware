@@ -1,6 +1,7 @@
 import type {
   Categoria,
   FiltrosListagem,
+  ModeloHardware,
   Produto,
   ResultadoListagem,
 } from "../types";
@@ -14,7 +15,9 @@ export interface Repositorio {
   regras(): Promise<Regras>;
   categorias(): Promise<Categoria[]>;
   listar(filtros?: FiltrosListagem): Promise<ResultadoListagem>;
+  buscarModeloPorSlug(slug: string): Promise<ModeloHardware | null>;
   buscarPorSlug(slug: string): Promise<Produto | null>;
+  buscarOfertaPorId(slug: string, ofertaId: string): Promise<Produto | null>;
   /** Peças parecidas ou compatíveis (mesma categoria, preço próximo). */
   relacionados(produto: Produto, quantidade?: number): Promise<Produto[]>;
   recentes(quantidade?: number): Promise<Produto[]>;
