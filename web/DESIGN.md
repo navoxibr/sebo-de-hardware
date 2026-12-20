@@ -178,3 +178,9 @@ As referências mantêm o cabeçalho e a navegação da conta. Na lista, cada ve
 ![Prévia do repasse bloqueado para o vendedor](docs/referencias/disputa-repasse-bloqueado.png)
 
 As prévias usam somente cores, fontes e raios existentes. O status mostra as quatro etapas da disputa; no mobile, a lista quebra em duas colunas para manter rótulos legíveis. A seção do vendedor destaca bloqueio, motivo e próximo passo; o valor mostrado é o registro de demonstração do mock. Resultado e valores de uma disputa real vêm da API.
+
+## Referência do card #58
+
+![Prévia da fila de revisão do painel da equipe](docs/referencias/equipe-revisao-previa.png)
+
+A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e navegação lateral no ritmo da área da conta. A fila mostra o motivo da revisão e leva a decisão para a tela do anúncio, onde a equipe informa o motivo. Os registros ilustrados são fictícios; conteúdo e decisões reais dependem dos contratos do Back.

@@ -223,3 +223,46 @@ Estados conhecidos: `aguardando_pagamento`, `pago`, `enviado`, `entregue`, `em_d
 | `GET /api/conta/vendas/:id` | Detalhe da venda; endereço apenas após pagamento |
 | `POST /api/conta/vendas/:id/fotos` | Validar tipo, limite e quantidade de fotos no mock |
 | `POST /api/conta/vendas/:id` | Marcar envio após conferir prazo e três fotos |
+
+## Card #58 — painel da equipe, moderação e disputas
+
+As rotas Next abaixo usam mock em memória, não chamam a API Mercur e não provam integração real. O painel fica em `/admin`, recebe `noindex` no HTML e é bloqueado em `robots.txt`. A sessão de cliente (`sebo_sessao`) não vale para a equipe.
+
+### Sessão e autorização no front
+
+`POST /api/equipe/sessao` valida e-mail/senha configurados no servidor, assina a sessão com `SEBO_EQUIPE_SESSAO_SEGREDO` (mínimo 32 bytes) e grava `sebo_equipe_sessao` em cookie `HttpOnly`, `SameSite=Strict`, `Secure` em produção. Sem as três variáveis, o login responde `503 acesso-equipe-nao-configurado`. O cookie expira em oito horas. Nenhum token é enviado ao JavaScript.
+
+Cada página protegida e cada rota de leitura ou mutação verifica no servidor a assinatura, a expiração e uma permissão da equipe. Mutação exige `Origin` igual à origem da loja. O ator e as permissões vêm da sessão assinada; o corpo da ação não pode fornecer nem trocar o responsável. O login configurável por ambiente é um adaptador de demonstração: identidades da equipe, MFA, revogação, auditoria durável e gestão granular de permissões dependem de Back #48 antes de uso real.
+
+| Método e caminho Next | Permissão | Operação de demonstração |
+|---|---|---|
+| `POST /api/equipe/sessao` | Credenciais de ambiente | Abrir uma sessão de equipe assinada |
+| `DELETE /api/equipe/sessao` | `equipe:sair` | Encerrar a sessão da equipe |
+| `GET /api/equipe/anuncios` | `anuncios:ler` | Fila com busca, estado e página pela URL |
+| `GET /api/equipe/anuncios/:id` | `anuncios:ler` | Detalhe e histórico do anúncio |
+| `POST /api/equipe/anuncios/:id/decisao` | `anuncios:decidir` | `aprovar`, `reprovar` ou `suspender` com motivo |
+| `GET /api/equipe/denuncias` | `denuncias:ler` | Fila de denúncias com filtros na URL |
+| `GET /api/equipe/denuncias/:id` | `denuncias:ler` | Relato, anúncio e decisões anteriores |
+| `POST /api/equipe/denuncias/:id/decisao` | `denuncias:decidir` | `confirmar` ou `arquivar` com motivo |
+| `GET /api/equipe/disputas` | `disputas:ler` | Fila de tickets com filtros na URL |
+| `GET /api/equipe/disputas/:id` | `disputas:ler` | Histórico do pedido, relato e mensagens como texto simples |
+| `POST /api/equipe/disputas/:id/decisao` | `disputas:decidir` | Reembolso integral, parcial ou sem reembolso com motivo |
+| `GET /api/equipe/regras` | `regras:ler` | Regras comerciais e cupons da demonstração |
+| `PATCH /api/equipe/regras` | `regras:editar` | Atualizar regras e cupons com `versaoEsperada` e motivo |
+
+O reembolso parcial é informado em centavos inteiros e o servidor rejeita valor acima do `valorRetido` disponível no mock (`422 reembolso-acima-do-retido`). O Back deve repetir essa validação sobre a custódia atual e realizar o reembolso de forma idempotente. Aprovação, reprovação, suspensão, denúncia e disputa exigem motivo de 10–500 caracteres e registram quem decidiu. Edição comercial exige motivo e versão esperada; versão antiga retorna `409`.
+
+### Contratos propostos para o Back
+
+| Método e caminho proposto | Entrada / resposta | Dependência |
+|---|---|---|
+| `GET /admin/review-queue` | filtros e paginação → fila com razão e vendedor minimizado | Back #48: moderação de anúncios |
+| `POST /admin/products/:id/moderation-decisions` | ação, motivo e chave idempotente → estado e auditoria autoritativa | Back #48 |
+| `GET /admin/reports` e `GET /admin/reports/:id` | filtros e detalhes seguros da denúncia | Back #48 |
+| `POST /admin/reports/:id/decisions` | confirmar/arquivar e motivo → decisão da equipe | Back #48 |
+| `GET /admin/disputes` e `GET /admin/disputes/:id` | estado, anexos autorizados, mensagens e timeline em ordem | Back #47; custódia também depende de #36 |
+| `POST /admin/disputes/:id/decisions` | resultado, `refund_cents` opcional e motivo → valores e responsável calculados pela API | Back #47/#36 |
+| `GET /admin/marketplace-rules` e `PATCH /admin/marketplace-rules` | versão, valores e motivo → configuração validada e versionada | Back #36 |
+| `GET /admin/coupons` e `PATCH /admin/coupons/:id` | versão, campos permitidos e motivo → cupom validado pelo servidor | Back #44 |
+
+Na disputa, a equipe só recebe texto seguro; o Back não deve devolver HTML executável de e-mail. Autorização por ticket, status atual, valor retido, limites de cupom e toda decisão precisam ser conferidos na API real. A leitura de `sebo-backend` em `origin/dev` não confirmou estas rotas de equipe. Faltam URL e credenciais de homologação, casos de teste e permissões reais; nenhuma operação deste card foi testada contra API real.
