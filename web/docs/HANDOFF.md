@@ -7,7 +7,7 @@ O front roda com dados de demonstração por padrão. Os adaptadores HTTP de cat
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
-pnpm test:e2e            # suíte Playwright (precisa do build); 93 testes
+pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
@@ -17,7 +17,9 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 - `components/ui`: shadcn sobre Base UI (zero Radix). `components/marca`: Etiqueta de Garimpo, selos, preço, logo.
 - `lib/api`: adaptadores de catálogo, conta e checkout. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
 - `lib/carrinho.ts`: estado em memória no cliente; conteúdo, disponibilidade e totais vêm do servidor. O identificador do carrinho fica no cookie `sebo_carrinho` `httpOnly`; a compra direta usa outro cookie e não altera o carrinho.
-- `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.- `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
+- `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.
+- `lib/api/mensagens`: contrato, mock por sessão e adapter HTTP para conversas, mensagens e propostas. As rotas Next exigem sessão; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e fica desligado por padrão no modo HTTP até Back #4/#5.
+- `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
 
 ## 1. Catálogo
 A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers`, `GET /store/product-categories` e o contrato pendente `GET /store/marketplace-rules`, valida respostas com Zod e mantém a chave publicável no servidor.
@@ -64,7 +66,7 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
 | Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
 | Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
-| Chat e propostas | Back #4/#5 precisa definir conversas, bloqueio de contatos, propostas, contrapropostas, expiração e reserva; o front não declara persistência ou integração real sem esses endpoints |
+| Chat e propostas | `lib/api/mensagens` e a UI mock cobrem conversas, bloqueio, propostas, três rodadas, vencimento, reserva de duas horas e checkout demonstrativo; endpoints e bloqueio autoritativo aguardam Back #4/#5, integração real não testada |
 | Status do pedido: "aguardando" ou "pago" decidido no cliente | webhook do gateway atualiza o status; rastreio entra no detalhe do pedido |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
@@ -73,6 +75,10 @@ Regras para o servidor, porque cada peça é única: reservar a peça ao confirm
 ## Card #52/#24 — carrinho, checkout e compra direta
 
 O navegador usa rotas Next para carrinho, cotação e pedido. O carrinho de servidor é identificado por cookie `httpOnly`; compra direta tem outro cookie isolado e envia ao checkout só a peça do anúncio, preservando o carrinho original. O servidor devolve totais, frete e meios de pagamento autoritativos. Em HTTP, contratos de cotação, checkout e pagamento aguardam os endpoints do Back; o mock não comprova integração real. Cartão fica indisponível até existir gateway hospedado ou tokenizado.
+
+## Card #23 — chat e propostas de preço
+
+A caixa de mensagens é acessível pela conta e pelo anúncio. O chat fixa o anúncio e renderiza conteúdo como texto. O servidor mock bloqueia contato e não repete o conteúdo bloqueado; a decisão real precisa vir do Back. A proposta mantém o piso privado, permite até três rodadas e reserva o preço aceito por duas horas. Checkout e confirmação do mock são demonstração e não processam pagamento. O adapter HTTP e os caminhos propostos estão em `docs/CONTRATO-API.md`; Back #4/#5 e o checkout #40–44 ainda precisam confirmar o contrato. A API real não foi testada.
 ## 3. Conteúdo e assets que dependem do cliente
 - Fotos reais das peças: hoje são fotos ilustrativas do Unsplash (`public/fotos`, créditos em `public/fotos/CREDITOS.md`; campo `fotosIlustrativas` no modelo).
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.

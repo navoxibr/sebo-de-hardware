@@ -174,3 +174,8 @@ O anúncio mantém sua composição: galeria, preço, vendedor, etiqueta da peç
 A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
 
 ![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
+## Referência do card #23
+
+A prévia orienta somente a composição de `/conta/mensagens`: navegação de conta existente, lista compacta de conversas, anúncio fixo no topo da conversa, aviso de proteção e mensagens em texto. As bolhas usam cinza e petróleo dos tokens atuais; a prévia não define conteúdo comercial nem estados reais. Propostas, bloqueio de contato e reserva vêm do contrato da API, e o modo mock fica identificado como demonstração.
+
+![Prévia de composição do chat e propostas](docs/referencias/chat-propostas-previa.png)

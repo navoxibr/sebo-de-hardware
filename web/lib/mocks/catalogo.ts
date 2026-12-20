@@ -464,6 +464,7 @@ function gerar(): Produto[] {
         ...(slug === "nvidia-geforce-rtx-3060-12gb-0007"
           ? {
               seloAnuncio: "declarado" as const,
+              aceitaProposta: true,
               detalhesAnuncio: {
                 defeitos: ["Marcas leves no backplate"],
                 reparos: [],

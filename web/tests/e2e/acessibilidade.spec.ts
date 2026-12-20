@@ -83,3 +83,25 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
   expect(await analisar()).toEqual([]);
 });
+
+test("chat e formulário de proposta sem violações em desktop e mobile", async ({ page }) => {
+  await page.goto("/entrar");
+  const email = `axe-mensagens-${Date.now()}@exemplo.com`;
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("button", { name: "Enviar código" }).click();
+  await page.getByLabel("Código de 6 números").fill("123456");
+  await expect(page).toHaveURL(/\/conta\/pedidos$/);
+  await page.goto("/conta/mensagens");
+  await expect(page.getByRole("heading", { name: "Mensagens" })).toBeVisible();
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport);
+    const caixa = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(caixa.violations.map((violacao) => `${violacao.id}: ${violacao.nodes[0]?.target.join(" ")}`), `mensagens em ${viewport.width}px`).toEqual([]);
+    await page.getByRole("button", { name: "Fazer proposta" }).click();
+    await page.waitForTimeout(250); // aguarda o fade do diálogo antes de medir contraste
+    const dialogo = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(dialogo.violations.map((violacao) => `${violacao.id}: ${violacao.nodes[0]?.target.join(" ")}`), `proposta aberta em ${viewport.width}px`).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
+});

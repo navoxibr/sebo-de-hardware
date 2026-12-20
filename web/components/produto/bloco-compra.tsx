@@ -17,12 +17,11 @@ import { adicionarCarrinhoCliente, ErroCarrinhoCliente } from "@/lib/carrinho-cl
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
 import { formatarPreco } from "@/lib/format";
-import { FUNCIONALIDADES } from "@/lib/config";
 import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias, referencia }: { produto: Produto; prazoContestacaoDias: number; referencia?: ReferenciaModelo | null }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: { produto: Produto; prazoContestacaoDias: number; referencia?: ReferenciaModelo | null; mensagensAtivas?: boolean }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -149,7 +148,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia }: { pro
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
-          {FUNCIONALIDADES.chatVendedor && produto.vendedor?.id ? (
+          {mensagensAtivas && produto.vendedor?.id ? (
             <Link
               className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
               href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}
@@ -157,7 +156,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia }: { pro
               Perguntar ao vendedor
             </Link>
           ) : null}
-          {FUNCIONALIDADES.propostas && produto.aceitaProposta ? (
+          {mensagensAtivas && produto.aceitaProposta ? (
             <Link
               className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
               href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}

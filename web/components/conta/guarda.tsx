@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const MENU = [
   ["/conta/pedidos", "Pedidos"],
+  ["/conta/mensagens", "Mensagens"],
   ["/conta/salvos", "Salvos"],
   ["/conta/alertas", "Alertas de peça"],
   ["/conta/enderecos", "Endereços"],

@@ -191,7 +191,7 @@ Formato proposto a confirmar com o Back:
 
 `compatibilidade_gpu` é lido apenas em produtos da categoria `placas-de-video`. Valores inteiros precisam ser positivos; conectores aceitos são `6 pinos`, `8 pinos`, `2× 8 pinos`, `12VHPWR` e `12V-2x6`. Um valor ausente ou inválido vira atenção no checador. Dados do mock ficam identificados como demonstração. O resultado não é laudo nem confirmação de compatibilidade do computador completo.
 
-Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta ficam desligados em `FUNCIONALIDADES` até o fluxo do card #23 e os contratos de Back #4/#5.
+Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta usam `SEBO_MENSAGENS_ATIVAS`; no modo HTTP ficam desligados por padrão enquanto aguardam os contratos de Back #4/#5.
 
 Garantia não faz parte do payload nem da interface, conforme decisão D3. “Documentado” informa somente que o vendedor declarou haver documentação anexada; não equivale a laudo técnico.
 
@@ -272,3 +272,20 @@ As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store
 Na cotação, `promocoesAtivas: boolean` informa se a interface deve mostrar o campo de cupom. A interface mostra `Envio direto` sem seletor quando o vendedor retorna uma única opção e usa exclusivamente os meios que a cotação devolve; Pix é selecionado por padrão quando disponível. A contagem do Pix usa `expiraEm` fornecido pelo pedido e pausa as consultas de status em aba oculta; ao voltar, recalcula a duração pela data de expiração.
 
 O mock cobre o isolamento da compra, frete, meios e pagamentos de demonstração. Custódia, confirmação de recebimento, disputa e custo descontado do valor retido continuam sendo o fluxo previsto e dependem de Back #6 e da confirmação dos contratos de checkout/pagamento #40–44/#42. Nenhuma operação de #24 foi testada contra API real; o texto de checkout informa essa limitação.
+
+## Card #23 — chat e propostas de preço
+
+As rotas do Next exigem sessão e mutações validam `Origin`. O mock mantém as conversas em memória por sessão e usa dados identificados como demonstração. O adaptador HTTP só é selecionado com `SEBO_API_MODO=http`; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e, sem valor explícito, o recurso fica desligado em HTTP e ligado no mock.
+
+| Método e caminho proposto no Back | Entrada / resposta principal | Estado |
+|---|---|---|
+| `GET /store/conversations?conversation_id=&offer_id=` | conversa, anúncio fixado, papel atual, mensagens e propostas; nomes públicos apenas | Aguarda Back #4 |
+| `POST /store/conversations/:id/messages` | `{ body, idempotency_key }` → `{ status: "sent", message }` ou `{ status: "blocked", reason }` sem ecoar texto bloqueado | Aguarda Back #4; bloqueio deve ser decisão do servidor |
+| `POST /store/conversations/:id/proposals` | `{ amount_centavos, expires_in_hours: 24 \| 48 }` → criada ou resposta neutra `below_floor`, sem incluir o piso | Aguarda Back #5 |
+| `PATCH /store/proposals/:id` | `accept`, `reject` ou `counter` com valor/prazo → proposta atualizada e rodada de 1 a 3 | Aguarda Back #5 |
+| `GET /store/proposals/:id/checkout` | valor acordado, status e prazo absoluto da reserva de duas horas | Aguarda Back #5/#40–44 |
+| `POST /store/proposals/:id/checkout` | confirmação idempotente → pedido e total autoritativo | Aguarda Back #5/#40–44 |
+
+O mapper HTTP usa allowlists e não devolve campos privados de piso, mesmo que a resposta da API contenha propriedades extras. O bloqueio de telefone, e-mail e links no mock é apenas cobertura local; o Back precisa bloquear no servidor e devolver uma explicação neutra. O mock permite rascunhos/propostas e a publicação continua desligada por configuração até o modelo de venda ser confirmado (#55). Aceite reserva o preço por duas horas. A tela e2e de compra é somente demonstração e não processa pagamento.
+
+As rotas internas são `GET /api/conta/mensagens`, `POST /api/conta/mensagens/:conversaId/mensagens`, `POST /api/conta/mensagens/:conversaId/propostas`, `PATCH /api/conta/propostas/:propostaId` e `GET`/`POST /api/conta/propostas/:propostaId/checkout`. A API real não foi chamada; integração permanece pendente de Back #4/#5 e do checkout #40–44.

@@ -57,6 +57,9 @@ export interface DetalhesAnuncio {
   reparos?: string[];
   acessorios?: string[];
   notaFiscal?: "sim" | "nao";
+  usadaEmMineracao?: boolean;
+  temNotaFiscal?: boolean;
+  temCaixa?: boolean;
 }
 
 export interface ModeloHardware {
@@ -156,14 +159,6 @@ export interface Produto {
   codigo: string;
   especificacoes: Record<string, string>;
   testes: Teste[];
-  detalhesAnuncio?: {
-    defeitos?: string;
-    reparos?: string;
-    usadaEmMineracao?: boolean;
-    temNotaFiscal?: boolean;
-    temCaixa?: boolean;
-    acessorios?: string[];
-  };
   ficha: FichaGarimpo;
   /** Caminhos das fotos da peça. */
   imagens: string[];

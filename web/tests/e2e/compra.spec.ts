@@ -145,7 +145,7 @@ test.describe("carrinho e checkout", () => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
     await page.getByLabel("CEP").fill("99999999");
-    await expect(page.getByText(/Não achamos esse CEP/)).toBeVisible();
+    await expect(page.getByText(/Não achamos esse CEP/).first()).toBeVisible();
   });
 
   test("cupom inválido e válido", async ({ page }) => {

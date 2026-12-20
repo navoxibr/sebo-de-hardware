@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { mensagensAtivas } from "@/lib/api/mensagens/servidor";
 import { CATEGORIAS, CONDICOES } from "@/lib/config";
 import { formatarData } from "@/lib/format";
 
@@ -112,7 +113,7 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
             <GuiaCondicao condicao={p.condicao} />
             {p.testes.length > 0 ? <SeloTestado /> : null}
           </div>
-          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} referencia={modelo?.referencia} />
+          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} referencia={modelo?.referencia} mensagensAtivas={mensagensAtivas()} />
           <VendidoPor vendedor={p.vendedor} anuncioId={p.id} selo={p.seloAnuncio} />
         </div>
       </div>

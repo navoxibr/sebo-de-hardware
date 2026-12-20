@@ -1,9 +1,9 @@
 # Relatório de qualidade (v2, "Balcão técnico")
 
-O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 19/12/2026.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **97 testes Playwright passaram** (≈33 s na última execução em 19/12/2026).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **175 testes Playwright passaram** (≈1,4 min na última execução em 20/12/2026).
 - Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
@@ -14,6 +14,7 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Card #22: busca e seleção de modelo master, pedido mock de inclusão, declaração de condição e histórico, GPU-Z/BIOS/cronômetro com alerta não bloqueante, quatro fotos, serial e piso separados do rascunho, e lista de anúncios de demonstração sem persistência. A conta mock e os percentuais não substituem contrato/API do Back.
+- Card #23: mensagens em texto simples, bloqueio de contato sem ecoar o conteúdo, busca de conversas, proposta com piso privado, até três rodadas, vencimento, reserva de duas horas, retry idempotente e checkout de demonstração. Os caminhos HTTP estão no contrato pendente; API real não testada.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 18 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 
@@ -69,7 +70,19 @@ Chrome DevTools mediu contraste de **5,24:1** em “Confira os dados”, **5,16:
 
 Skills e resultados: `frontend-design` preservou a hierarquia e os tokens do “Balcão técnico” ao tratar o checador como ferramenta da aba existente; `impeccable` aplicou Shape ao agrupamento dos campos e Harden à distinção entre dado ausente e incompatibilidade, usando as referências lidas manualmente porque o CLI não foi repetido após a falha já registrada no card #20; `image-to-code` usou as capturas existentes do anúncio como referência, sem gerar uma prévia de uma tela que não é nova; `shadcn` reutilizou Input, Checkbox e Tabs existentes, sem instalar componentes; `migrate-radix-to-base` confirmou uso de Base UI e nenhum import Radix; `emil-design-eng` manteve a resposta no lugar com `aria-live="polite"`, sem animação de layout; `web-design-guidelines` revisou os arquivos de interface, sem achados pendentes; `webapp-testing` cobriu matriz funcional e axe; `playwright-cli` percorreu GPU/SSD nas três larguras e salvou as nove capturas acima; `chrome-devtools` verificou contraste, foco, console, rede e viewport.
 
-Metadados de defeitos, reparos, acessórios, nota fiscal, selo, requisitos de GPU e faixa de referência usam allowlist e limites. No modo mock, os exemplos são identificados como demonstração. No modo HTTP, o contrato foi documentado, mas os campos do anúncio/requisitos aguardam Back #3 e referência/histórico aguardam Back #2. O modo HTTP não foi testado na API real; nenhuma integração real é declarada. Chat e proposta ficam atrás de configuração desligada até o card #23.
+Metadados de defeitos, reparos, acessórios, nota fiscal, selo, requisitos de GPU e faixa de referência usam allowlist e limites. No modo mock, os exemplos são identificados como demonstração. No modo HTTP, o contrato foi documentado, mas os campos do anúncio/requisitos aguardam Back #3 e referência/histórico aguardam Back #2. O modo HTTP não foi testado na API real; nenhuma integração real é declarada. Chat e proposta agora são controlados por `SEBO_MENSAGENS_ATIVAS` (ativo no mock por padrão e desligado no modo HTTP).
+
+## Card #23 — chat e propostas de preço
+
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **175 testes passaram**. Os 11 cenários novos cobrem mensagens, XSS, bloqueio de contato, piso privado, recusa, contraproposta e limite de três rodadas, aceite, vencimento, reserva/checkout, retry idempotente, busca e ausência da busca flutuante sobre o compositor em 375 px. Axe passou no chat e no formulário de proposta em desktop e mobile.
+
+Capturas da conversa em [375 px](docs/screenshots/mensagens-375.png), [768 px](docs/screenshots/mensagens-768.png) e [1440 px](docs/screenshots/mensagens-1440.png). Prévia de direção visual em [chat-propostas-previa.png](docs/referencias/chat-propostas-previa.png), registrada em `DESIGN.md`.
+
+Chrome DevTools em 1440 × 900, CPU 4×, Slow 4G e movimento reduzido: LCP 5,69 s, CLS 0; o maior conteúdo é o texto da conversa carregado pela rota local. Console sem mensagens, sem overflow horizontal e GETs locais da página, sessão e mensagens em 200; não houve chamada direta à API Medusa. A captura anterior à reserva do fallback da conta apontou CLS 0,44; o fallback agora mantém a altura e o CLS ficou em 0.
+
+Skills e resultados: `frontend-design` manteve a hierarquia da conta e os tokens do “Balcão técnico”; `image-to-code` gerou a prévia de estrutura incluída em `DESIGN.md`; `impeccable` orientou a revisão manual de hierarquia e clareza, sem decoração nova; `shadcn` reutilizou Dialog, InputGroup, Badge e ScrollArea sobre Base UI, sem adicionar dependências; `migrate-radix-to-base` confirmou zero imports `@radix-ui/*`; `emil-design-eng` orientou foco/estados de interação e a reserva de layout para evitar salto; `web-design-guidelines` guiou a revisão e o axe sem violações nos estados do chat e da proposta; `webapp-testing` cobriu os 11 cenários novos e a suíte completa; `playwright-cli` percorreu a conversa e capturou os três tamanhos acima; `chrome-devtools` verificou console, rede, overflow, LCP e CLS.
+
+O modo mock está marcado como demonstração. Conversas, bloqueio autoritativo e propostas aguardam Back #4/#5; o checkout real aguarda Back #40–44. A API real não foi testada e nenhuma integração real é declarada.
 
 ## Card #20 — página do modelo com referência
 
