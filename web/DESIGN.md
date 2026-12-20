@@ -184,3 +184,9 @@ As prévias usam somente cores, fontes e raios existentes. O status mostra as qu
 ![Prévia da fila de revisão do painel da equipe](docs/referencias/equipe-revisao-previa.png)
 
 A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e navegação lateral no ritmo da área da conta. A fila mostra o motivo da revisão e leva a decisão para a tela do anúncio, onde a equipe informa o motivo. Os registros ilustrados são fictícios; conteúdo e decisões reais dependem dos contratos do Back.
+
+## Referência do card #28
+
+![Prévia ilustrativa da fila de riscos](docs/previews/admin-riscos-conceito.png)
+
+A prévia foi gerada a partir da captura do painel do card #58. Mantém o cabeçalho interno, as cores, a tipografia e os raios existentes. Os sinais usam prioridade e explicação em texto; são indícios para revisão, nunca acusações. Os dados são fictícios.

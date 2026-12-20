@@ -36,6 +36,12 @@ export default defineConfig({
       SEBO_EQUIPE_LOGIN_SENHA: "credencial-de-equipe-e2e",
       SEBO_EQUIPE_SESSAO_SEGREDO: "sebo-equipe-teste-segredo-local-com-mais-de-32-bytes",
       SEBO_EQUIPE_LOGIN_NOME: "Equipe E2E",
+      SEBO_EQUIPE_MODERADOR_EMAIL: "moderador@teste.local",
+      SEBO_EQUIPE_MODERADOR_SENHA: "credencial-moderador-e2e",
+      SEBO_EQUIPE_MODERADOR_NOME: "Moderador E2E",
+      SEBO_EQUIPE_SUPORTE_EMAIL: "suporte@teste.local",
+      SEBO_EQUIPE_SUPORTE_SENHA: "credencial-suporte-e2e",
+      SEBO_EQUIPE_SUPORTE_NOME: "Suporte E2E",
     },
   },
 });

@@ -1,6 +1,6 @@
 # Relatório de qualidade (v3, "Balcão técnico")
 
-O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026; a rodada completa após o card #58 passou com 130/130 testes.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026; a rodada completa após o card #28 passou com 133/133 testes.
 
 ## Testes automatizados
 `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 118/118 testes na rodada final após o card #25.
@@ -12,6 +12,7 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Pedidos: histórico de estados com fallback neutro, rastreio HTTPS, confirmação com consequência explícita, prazo de contestação, upload mock com progresso e limites, remoção de arquivo e abertura de disputa no mock.
 - Vendas: acesso negado sem modo vendedor, lista por prazo de postagem, estados pago/postado/atrasado/cancelado/em disputa/concluído, três fotos obrigatórias, custódia e prazo de 7 dias; endereço só após pagamento e contrato da resposta sem ID interno do vendedor.
 - Equipe (#58): sessão assinada separada da conta, bloqueio de páginas e mutações sem sessão, `noindex`/`robots.txt`, moderação com motivo e ator, denúncias, reembolsos integral/parcial/sem reembolso e edição versionada de regras/cupons com valores antes/depois. Reembolso acima do retido retorna `422` no mock; não houve API real.
+- Equipe (#28): seis tipos de indício com explicação, filtros e revisão; fila de 75 tickets paginada em seis, filtros por estado/responsável/disputa, mensagens de e-mail como texto e atualização de ticket a partir da disputa. Moderador, Suporte e Admin compartilham uma matriz de permissões aplicada ao menu, páginas e rotas. Os 11 testes específicos passaram; suíte completa 133/133. Em Chrome DevTools, acesso direto de Suporte a `/admin/riscos` redirecionou para `/admin/sem-permissao`; `/api/equipe/riscos` respondeu 403 e `/api/equipe/tickets` 200 (75 no total, 6 por página). A fila ficou sem mensagens no console; trace local registrou LCP 117 ms e CLS 0,00 a 1× CPU, sem throttling. A API real não foi chamada.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas públicas e 9 rotas/estados da conta em desktop e mobile; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
@@ -20,6 +21,8 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 0 violações do axe nas 29 rotas/estados em desktop e mobile (58 verificações) na rodada final do card #26. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
 No card #58, 0 violações do axe e nenhum overflow horizontal nas sete rotas principais do painel em 375, 768 e 1440 px (21 verificações de rota/viewport).
+
+No card #28, 0 violações do axe e nenhum overflow horizontal nas nove rotas principais do painel em 375, 768 e 1440 px (27 verificações de rota/viewport). As capturas de riscos e tickets estão em `docs/screenshots/admin-{riscos,tickets}-{375,768,1440}.png`.
 
 As capturas anteriores incluem 27 estados em cada viewport de 375, 768 e 1440 px (81 capturas principais) e o vídeo em `docs/video/fluxo-de-compra.webm`. O card #26 acrescenta capturas focadas de formulário, revisão, status, repasse e ajuda nos mesmos viewports, detalhadas abaixo. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 

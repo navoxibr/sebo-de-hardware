@@ -11,6 +11,7 @@ export async function exigirPermissaoEquipePagina(permissao: PermissaoEquipe) {
     return await exigirPermissaoEquipe(permissao);
   } catch (erro) {
     if (erro instanceof ErroEquipe && erro.status === 401) redirect("/admin/entrar");
+    if (erro instanceof ErroEquipe && erro.status === 403) redirect("/admin/sem-permissao");
     throw erro;
   }
 }

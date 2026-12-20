@@ -266,3 +266,28 @@ O reembolso parcial é informado em centavos inteiros e o servidor rejeita valor
 | `GET /admin/coupons` e `PATCH /admin/coupons/:id` | versão, campos permitidos e motivo → cupom validado pelo servidor | Back #44 |
 
 Na disputa, a equipe só recebe texto seguro; o Back não deve devolver HTML executável de e-mail. Autorização por ticket, status atual, valor retido, limites de cupom e toda decisão precisam ser conferidos na API real. A leitura de `sebo-backend` em `origin/dev` não confirmou estas rotas de equipe. Faltam URL e credenciais de homologação, casos de teste e permissões reais; nenhuma operação deste card foi testada contra API real.
+
+## Card #28 — sinais de risco e tickets de suporte
+
+As páginas `/admin/riscos` e `/admin/tickets` e suas rotas Next usam o mock em memória do card #58. Os seis tipos de sinal (serial repetido, preço fora da curva, foto duplicada, contato fora da plataforma, conta nova com valor alto e avaliação suspeita) vêm acompanhados de explicação e prioridade. A decisão continua na ficha do anúncio e exige motivo; resolver um sinal não declara culpa. A fila de tickets tem filtros de busca, estado, responsável e vínculo com disputa, além de paginação de até seis itens.
+
+Uma única matriz em `lib/equipe/permissoes.ts` filtra o menu e protege páginas e mutações no servidor. Moderador pode ler riscos e atuar em anúncios e denúncias; Suporte pode ler e atualizar tickets e consultar disputas; Admin tem todas as permissões. Os perfis e credenciais configuráveis por ambiente são somente a demonstração local, não gestão de identidade de equipe.
+
+| Método e caminho Next | Permissão | Operação de demonstração |
+|---|---|---|
+| `GET /api/equipe/riscos` | `riscos:ler` | Sinais por busca, tipo, estado e página |
+| `GET /api/equipe/tickets` | `tickets:ler` | Fila por busca, estado, responsável, vínculo com disputa e página |
+| `GET /api/equipe/tickets/:id` | `tickets:ler` | Ticket, mensagens em texto simples e histórico |
+| `POST /api/equipe/tickets/:id/decisao` | `tickets:decidir` | Atualizar estado ou responsável e registrar ator e histórico |
+| `POST /api/equipe/anuncios/:id/decisao` | `anuncios:decidir` | Aprovar, reprovar ou suspender anúncio com motivo; atualiza o sinal no mock |
+
+### Contratos propostos para o Back
+
+| Método e caminho proposto | Entrada / resposta | Dependência |
+|---|---|---|
+| `GET /admin/risk-signals` | filtros e página → tipo, explicação, prioridade, anúncio relacionado, origem e estado de revisão | Back #48 e dados de anúncio de #12 |
+| `GET /admin/support-tickets` e `GET /admin/support-tickets/:id` | estado, responsável e disputa → solicitação e mensagens em texto simples, inclusive canal de e-mail, com histórico cronológico | Back #48; disputa e mensagens aguardam #10/#11/#47 |
+| `PATCH /admin/support-tickets/:id` | `estado`, `assignee_id`, motivo e versão esperada → ticket atualizado e evento auditável | Back #48 |
+| `POST /admin/disputes/:id/decisions` | resultado, reembolso em centavos, motivo e chave idempotente → decisão e valores autoritativos | Back #10/#11/#47 e custódia de #36 |
+
+Leitura somente de `sebo-backend` em `origin/dev` (commit `5acfc2b`, 20/12/2026): não encontrei rotas de equipe para sinais de risco, tickets de suporte ou decisões de moderação. Esses contratos precisam de implementação e confirmação do Back antes de declarar integração. As rotas Next e os testes deste card exercitam só o mock local; nenhuma chamada à API real foi feita. E-mails aparecem como texto simples para evitar execução de HTML.

@@ -1,24 +1,15 @@
 import { z } from "zod";
 import type { EventoPedido, EstadoDisputa, MotivoDisputa } from "@/lib/pedido";
 import type { Regras } from "@/lib/api/regras";
+import type { PapelEquipe, PermissaoEquipe } from "@/lib/equipe/permissoes";
 
-export const PERMISSOES_EQUIPE = [
-  "anuncios:ler",
-  "anuncios:decidir",
-  "denuncias:ler",
-  "denuncias:decidir",
-  "disputas:ler",
-  "disputas:decidir",
-  "regras:ler",
-  "regras:editar",
-  "equipe:sair",
-] as const;
-
-export type PermissaoEquipe = (typeof PERMISSOES_EQUIPE)[number];
+export { PERMISSOES_EQUIPE } from "@/lib/equipe/permissoes";
+export type { PapelEquipe, PermissaoEquipe } from "@/lib/equipe/permissoes";
 
 export interface SessaoEquipe {
   id: string;
   nome: string;
+  papel: PapelEquipe;
   permissoes: PermissaoEquipe[];
   expiraEm: number;
 }
@@ -65,9 +56,59 @@ export interface DenunciaEquipe {
 export interface MensagemTicketEquipe {
   id: string;
   autor: "comprador" | "vendedor" | "equipe";
+  canal: "plataforma" | "email";
   nome: string;
   enviadaEm: string;
   texto: string;
+}
+
+export type TipoSinalRiscoEquipe =
+  | "serial_repetido"
+  | "preco_fora_curva"
+  | "foto_duplicada"
+  | "contato_fora_plataforma"
+  | "conta_nova_valor_alto"
+  | "avaliacao_suspeita";
+
+export type EstadoSinalRiscoEquipe = "pendente" | "revisado";
+
+export interface SinalRiscoEquipe {
+  id: string;
+  anuncioId: string;
+  anuncioTitulo: string;
+  vendedor: string;
+  tipo: TipoSinalRiscoEquipe;
+  explicacao: string;
+  prioridade: number;
+  recebidoEm: string;
+  estado: EstadoSinalRiscoEquipe;
+}
+
+export type EstadoTicketEquipe = "aberto" | "em_atendimento" | "aguardando_cliente" | "resolvido";
+
+export interface TicketEquipe {
+  id: string;
+  assunto: string;
+  solicitante: string;
+  responsavel: string | null;
+  disputaId: string | null;
+  estado: EstadoTicketEquipe;
+  criadoEm: string;
+  mensagens: MensagemTicketEquipe[];
+  historico: RegistroDecisaoEquipe[];
+}
+
+export interface FiltroTicketsEquipe {
+  q: string;
+  estado: EstadoTicketEquipe | "todos";
+  responsavel: string;
+  disputa: "todos" | "com_disputa" | "sem_disputa";
+  pagina: number;
+}
+
+export interface AtualizacaoTicketEquipe {
+  estado: EstadoTicketEquipe;
+  responsavel: string | null;
 }
 
 export interface DisputaEquipe {
@@ -116,6 +157,26 @@ export const filtroEquipeSchema = z.object({
   q: z.string().trim().max(120).default(""),
   estado: z.string().trim().max(40).default("todos"),
   pagina: z.coerce.number().int().min(1).default(1),
+});
+
+export const filtroSinaisEquipeSchema = z.object({
+  q: z.string().trim().max(120).default(""),
+  tipo: z.enum(["todos", "serial_repetido", "preco_fora_curva", "foto_duplicada", "contato_fora_plataforma", "conta_nova_valor_alto", "avaliacao_suspeita"]).default("todos"),
+  estado: z.enum(["todos", "pendente", "revisado"]).default("pendente"),
+  pagina: z.coerce.number().int().min(1).default(1),
+});
+
+export const filtroTicketsEquipeSchema = z.object({
+  q: z.string().trim().max(120).default(""),
+  estado: z.enum(["todos", "aberto", "em_atendimento", "aguardando_cliente", "resolvido"]).default("todos"),
+  responsavel: z.string().trim().max(80).default("todos"),
+  disputa: z.enum(["todos", "com_disputa", "sem_disputa"]).default("todos"),
+  pagina: z.coerce.number().int().min(1).default(1),
+});
+
+export const atualizacaoTicketEquipeSchema = z.object({
+  estado: z.enum(["aberto", "em_atendimento", "aguardando_cliente", "resolvido"]),
+  responsavel: z.string().trim().max(80).nullable(),
 });
 
 export const decisaoAnuncioSchema = z.object({
@@ -167,6 +228,9 @@ export const atualizarConfiguracaoSchema = z.object({
 });
 
 export type FiltroEquipe = z.infer<typeof filtroEquipeSchema>;
+export type FiltroSinaisEquipe = z.infer<typeof filtroSinaisEquipeSchema>;
+export type FiltroTickets = z.infer<typeof filtroTicketsEquipeSchema>;
+export type AtualizacaoTicket = z.infer<typeof atualizacaoTicketEquipeSchema>;
 export type DecisaoAnuncio = z.infer<typeof decisaoAnuncioSchema>;
 export type DecisaoDenuncia = z.infer<typeof decisaoDenunciaSchema>;
 export type DecisaoDisputa = z.infer<typeof decisaoDisputaSchema>;
