@@ -12,6 +12,7 @@ import { Preco } from "@/components/marca/preco";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
+import { adicionarCarrinhoCliente, ErroCarrinhoCliente } from "@/lib/carrinho-cliente";
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
 import { formatarPreco } from "@/lib/format";
@@ -26,25 +27,35 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
   const salvo = useConta((s) => s.salvos.includes(produto.slug));
   const usuarioConta = useConta((s) => s.usuario);
   const contaCarregada = useConta((s) => s.carregado);
-  const adicionar = useLoja((s) => s.adicionar);
   const abrirMini = useLoja((s) => s.abrirMini);
   const [salvando, setSalvando] = useState(false);
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
 
-  function aoAdicionar() {
+  async function aoAdicionar() {
+    if (fase === "pendente") return;
     setFase("pendente");
-    setTimeout(() => {
-      adicionar(produto.slug);
+    try {
+      await adicionarCarrinhoCliente(produto.slug);
       setFase("feito");
       abrirMini(true);
       setTimeout(() => setFase("parado"), 2000);
-    }, 350);
+    } catch (erro) {
+      setFase("parado");
+      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível adicionar essa peça.");
+    }
   }
 
-  function aoComprarAgora() {
-    adicionar(produto.slug);
-    router.push("/checkout");
+  async function aoComprarAgora() {
+    if (fase === "pendente") return;
+    setFase("pendente");
+    try {
+      await adicionarCarrinhoCliente(produto.slug);
+      router.push("/checkout");
+    } catch (erro) {
+      setFase("parado");
+      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível preparar o checkout.");
+    }
   }
 
   async function aoCompartilhar() {
@@ -87,7 +98,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
         <Check aria-hidden /> Ver no carrinho
       </Link>
     ) : (
-      <Button size="lg" className="flex-1" disabled={fase === "pendente"} onClick={aoAdicionar}>
+      <Button size="lg" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoAdicionar()}>
         {fase === "pendente" ? (
           <>
             <Spinner data-icon="inline-start" /> Adicionando…
@@ -122,15 +133,15 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
         <>
           <div className="hidden gap-3 md:flex">
             {botaoAdicionar}
-            <Button size="lg" variant="outline" className="flex-1" onClick={aoComprarAgora}>
-              Comprar agora
+            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoComprarAgora()}>
+              {fase === "pendente" ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
         </>
       )}
 
-      <Frete />
+      <Frete slug={produto.slug} />
 
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
