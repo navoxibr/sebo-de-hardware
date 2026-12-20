@@ -152,3 +152,9 @@ Curva `cubic-bezier(0.23, 1, 0.32, 1)`; 120 / 200 / 320 ms. Só `transform`, `op
 A página de compra protegida mantém a estrutura de leitura e os tokens existentes. Esta prévia gerada serviu para orientar a hierarquia e o conteúdo, sem alterar a identidade visual:
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
+
+## Prévia de composição da página do modelo
+
+![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
+
+Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
