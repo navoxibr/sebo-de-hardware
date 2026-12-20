@@ -4,7 +4,7 @@ import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];

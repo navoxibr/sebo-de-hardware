@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, Share2, ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { Check, Heart, Share2, ShieldCheck, Truck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
@@ -14,14 +14,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
-import { precoPix } from "@/lib/preco";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto }: { produto: Produto }) {
+export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produto; prazoContestacaoDias: number }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -137,11 +135,7 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
           <ShieldCheck aria-hidden className="size-4 text-sucesso" />
-          {produto.garantiaDias} dias de garantia
-        </li>
-        <li className="flex items-center gap-2">
-          <Undo2 aria-hidden className="size-4 text-sucesso" />
-          {REGRAS.diasParaDevolver} dias para devolver
+          <Link href="/compra-protegida" className="underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
         </li>
         <li className="flex items-center gap-2">
           <Truck aria-hidden className="size-4 text-sucesso" />
@@ -163,7 +157,7 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       {indisponivel ? null : (
         <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
           <div className="min-w-0">
-            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
+            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(produto.precoPix)}</p>
             <p className="text-xs">no Pix</p>
           </div>
           {botaoAdicionar}

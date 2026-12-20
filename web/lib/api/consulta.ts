@@ -1,5 +1,4 @@
 import { FACETAS_SPEC } from "@/lib/config";
-import { precoPix } from "@/lib/preco";
 import { produtoEstaDisponivel, type Condicao, type FiltrosListagem, type Produto, type ResultadoListagem } from "@/lib/types";
 
 const normalizar = (texto: string) =>
@@ -18,7 +17,7 @@ function filtrar(produtos: Produto[], filtros: FiltrosListagem): Produto[] {
     if (filtros.marcas?.length && !filtros.marcas.includes(produto.marca)) return false;
     if (filtros.specs && Object.entries(filtros.specs).some(([chave, valores]) =>
       valores.length > 0 && !valores.includes(produto.especificacoes[chave] ?? ""))) return false;
-    const pix = precoPix(produto);
+    const pix = produto.precoPix;
     if (filtros.precoMin !== undefined && pix < filtros.precoMin) return false;
     if (filtros.precoMax !== undefined && pix > filtros.precoMax) return false;
     return !termos.length || termos.every((termo) => textoProduto(produto).includes(termo));
@@ -32,7 +31,7 @@ function ordenar(produtos: Produto[], modo: FiltrosListagem["ordenar"]): Produto
     case "maior-preco": return resultado.sort((a, b) => b.preco - a.preco);
     case "recentes": return resultado.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
     case "maior-economia": return resultado.sort((a, b) =>
-      (1 - precoPix(b) / Math.max(b.precoNovo, 1)) - (1 - precoPix(a) / Math.max(a.precoNovo, 1)));
+      b.economiaPercentual - a.economiaPercentual);
     default:
       return resultado.sort((a, b) =>
         Number(produtoEstaDisponivel(b.status)) - Number(produtoEstaDisponivel(a.status)) ||
@@ -62,7 +61,7 @@ export function criarResultadoListagem(produtos: Produto[], filtros: FiltrosList
       specs[chave] = contar(base.map((produto) => produto.especificacoes[chave]).filter(Boolean));
     }
   }
-  const precos = encontrados.map(precoPix);
+  const precos = encontrados.map((produto) => produto.precoPix);
   return {
     itens: encontrados.slice((pagina - 1) * porPagina, pagina * porPagina),
     total: encontrados.length,

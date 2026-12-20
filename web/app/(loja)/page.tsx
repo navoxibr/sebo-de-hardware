@@ -5,31 +5,31 @@ import { Hero } from "@/components/home/hero";
 import { CardProduto } from "@/components/produto/card-produto";
 import { buttonVariants } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { FOTOS_HERO } from "@/lib/fotos";
 
 const FAIXAS = [150, 300, 600, 1000];
 
 const ETAPAS = [
-  ["Recebemos", "Anotamos a origem de cada peça."],
-  ["Limpamos", "Limpeza completa e pasta térmica nova quando precisa."],
-  ["Testamos", "Rodamos os testes da categoria e registramos o resultado."],
-  ["Etiquetamos", `A peça ganha ficha e ${REGRAS.garantiaDias} dias de garantia.`],
+  ["Anúncio", "O vendedor descreve a peça, seu estado e os testes realizados."],
+  ["Ficha", "Confira as informações disponíveis antes de escolher."],
+  ["Pagamento", "O valor fica protegido até você confirmar o recebimento."],
+  ["Recebimento", "O prazo para contestar vem das regras da loja."],
 ] as const;
 
 export default async function Home() {
-  const [recentes, disponiveis, ofertas, faixas] = await Promise.all([
+  const [recentes, disponiveis, ofertas, faixas, regras] = await Promise.all([
     api.recentes(8),
     api.listar({ apenasDisponiveis: true, porPagina: 1 }),
     api.listar({ apenasDisponiveis: true, ordenar: "maior-economia", porPagina: 8 }),
     Promise.all(FAIXAS.map((f) => api.listar({ apenasDisponiveis: true, precoMax: f * 100, porPagina: 1 }))),
+    api.regras(),
   ]);
 
   return (
     <>
       <div className="mx-auto w-full max-w-loja px-4 pt-6 md:px-6">
-        <h1 className="sr-only">Peças de PC usadas, testadas e com garantia.</h1>
+        <h1 className="sr-only">Peças de PC usadas com testes informados pelo vendedor.</h1>
         <Hero />
       </div>
 
@@ -38,9 +38,9 @@ export default async function Home() {
         <dl className="grid grid-cols-2 gap-x-10 gap-y-6 sm:grid-cols-4">
           {[
             [String(disponiveis.total), "peças disponíveis"],
-            [`${REGRAS.garantiaDias} dias`, "de garantia"],
-            [`${Math.round(REGRAS.descontoPix * 100)}%`, "off no Pix"],
-            [`${REGRAS.parcelasMax}×`, "sem juros no cartão"],
+            [`${Math.round(regras.descontoPix * 100)}%`, "de desconto no Pix"],
+            [`${regras.parcelas.at(-1)?.quantidade ?? 1}×`, "no cartão"],
+            [`${regras.prazoContestacaoDias} dias`, "para contestar o recebimento"],
           ].map(([valor, rotulo]) => (
             <div key={rotulo} className="flex flex-col-reverse gap-1">
               <dt className="text-sm text-tinta-suave">{rotulo}</dt>
@@ -90,10 +90,10 @@ export default async function Home() {
 
         <section aria-labelledby="teste" className="grid overflow-hidden rounded-[14px] bg-creme text-foreground lg:grid-cols-2">
           <div className="relative min-h-64 lg:min-h-full">
-            <Image src={FOTOS_HERO[1]} alt="Computador montado com peças testadas" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            <Image src={FOTOS_HERO[1]} alt="Computador montado com peças de informática" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           </div>
           <div className="flex flex-col items-start gap-5 p-6 md:p-10">
-            <h2 id="teste" className="text-h2">Como testamos cada peça</h2>
+            <h2 id="teste" className="text-h2">Como ler os testes das peças</h2>
             <ol className="flex flex-col gap-3">
               {ETAPAS.map(([titulo, texto], i) => (
                 <li key={titulo} className="flex gap-3">
@@ -102,7 +102,7 @@ export default async function Home() {
                 </li>
               ))}
             </ol>
-            <Link href="/como-testamos" className={buttonVariants({ variant: "outline" })}>Ver os testes</Link>
+            <Link href="/como-testamos" className={buttonVariants({ variant: "outline" })}>Sobre os testes</Link>
           </div>
         </section>
 

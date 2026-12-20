@@ -1,20 +1,17 @@
-import { REGRAS } from "./config";
-import type { Produto } from "./types";
+const brl = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
 
-export function precoPix(produto: Pick<Produto, "preco">): number {
-  // arredonda para reais inteiros: preço de loja sem centavos quebrados
-  return Math.round((produto.preco * (1 - REGRAS.descontoPix)) / 100) * 100;
-}
+const brlCentavos = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
-/** Parcela sem juros em centavos. */
-export function valorParcela(total: number, parcelas: number): number {
-  return Math.round(total / parcelas);
-}
-
-/** Economia em % do Pix contra a peça nova (inteiro). */
-export function economiaPercentual(
-  produto: Pick<Produto, "preco" | "precoNovo">,
-): number {
-  const pix = precoPix(produto);
-  return Math.round((1 - pix / produto.precoNovo) * 100);
+/** Centavos -> "R$ 1.149" (sem centavos quando redondo). */
+export function formatarPreco(centavos: number): string {
+  return centavos % 100 === 0
+    ? brl.format(centavos / 100)
+    : brlCentavos.format(centavos / 100);
 }
