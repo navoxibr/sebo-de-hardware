@@ -125,6 +125,7 @@ function cpfDeTeste(): string {
 }
 
 test("áreas da conta sem violações em desktop e mobile", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill(`axe-conta-${Date.now()}@exemplo.com`);
   await page.getByRole("button", { name: "Enviar código" }).click();

@@ -1,6 +1,6 @@
 # Relatório de qualidade (v3, "Balcão técnico")
 
-O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026; a rodada completa após o card #29 passou com 136/136 testes.
+Os números da tabela histórica abaixo foram medidos em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. A auditoria final do card #59, executada em 20/12/2026, está registrada no fim deste arquivo. Nela, lint, typecheck e build passaram; a suíte mock passou duas vezes com 222/222 testes em cada rodada.
 
 ## Testes automatizados
 `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 118/118 testes na rodada final após o card #25.
@@ -16,6 +16,8 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas públicas e 9 rotas/estados da conta em desktop e mobile; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
+
+Na auditoria do card #59, `pnpm test:e2e:api` também foi executado duas vezes. Nas duas execuções, os cinco roteiros da API ficaram `skipped`, com motivo explícito, por falta de URL/chave/região, seed isolado e contratos de homologação. O comando terminou sem falha; isso não equivale a uma aprovação da API real.
 
 ## Acessibilidade
 0 violações do axe nas 29 rotas/estados em desktop e mobile (58 verificações) na rodada final do card #26. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
@@ -102,3 +104,26 @@ Chrome DevTools no build local: `GET /api/conta/carteira?page=1` respondeu `200`
 Skills e resultados: `frontend-design` manteve tokens, cabeçalho e estrutura da conta existentes e organizou saldos, chave, saque e extrato; `impeccable` aplicou Shape/Typeset e Hardening manualmente; a CLI `impeccable` não está disponível nesta sessão, então não foi alegado resultado automático; `image-to-code` usou capturas existentes e gerou `docs/referencias/carteira-vendedor-saque-previa.png`, referenciada no `DESIGN.md`; `shadcn` reutilizou Table, Dialog e campos Base UI, com região de rolagem acessível; `migrate-radix-to-base` confirmou zero imports `@radix-ui/*` nos arquivos alterados; `emil-design-eng` revisou bloqueio, foco e envio de saque com prevenção de repetição; `web-design-guidelines` encontrou e ajudou a corrigir o corte do rótulo móvel e a sobreposição da tabela; `webapp-testing` cobriu os estados e fluxos da carteira no Playwright; `playwright-cli` percorreu e capturou 375, 768 e 1440 px; `chrome-devtools` verificou console, rede local, dimensões da tabela e overflow.
 
 O front propõe os endpoints e estados em `docs/CONTRATO-API.md`. No modo HTTP, carteira, chave Pix, saque e exportação respondem com a pendência correspondente; não há fallback ao mock e nenhuma operação foi testada na API real. A integração aguarda Back #9 e #46. O registro de chave no mock recebe só `{tipo: "cpf"}` do navegador e resolve o CPF aprovado pela sessão no servidor. O mock não representa transferência Pix real.
+
+## Card #59 — verificação final (20/12/2026)
+
+O build de produção foi testado com Playwright. `pnpm test:e2e` passou em duas execuções consecutivas, 222/222 em cada uma. `pnpm test:e2e:api` foi executado duas vezes; os cinco testes planejados ficaram explicitamente `skipped` porque o ambiente não tem URL, chave, região e seed de homologação do Back. Não há aprovação nem declaração de integração real. O conjunto usa seed configurável por `SEBO_E2E_API_SEED_ID` quando o Back disponibilizar o ambiente.
+
+O script `node scripts/capturas.mjs` regenerou 26 estados em 375, 768 e 1440 px (78 capturas) e o vídeo `docs/video/fluxo-de-compra.webm`. O Playwright CLI também percorreu home, listagem, produto e cadastro de anúncio e guardou 12 capturas adicionais `final-*.png` nesses mesmos viewports. As capturas mantiveram os tokens e o layout documentados em `DESIGN.md`.
+
+Lighthouse móvel do Chrome DevTools, em navegação e no servidor local de produção:
+
+| Rota | A11y | Boas práticas | SEO | Agentic Browsing | Resultado relevante |
+|---|---:|---:|---:|---:|---|
+| `/` | 100 | 100 | 100 | 100 | 56 auditorias passaram |
+| `/c/placas-de-video` | 100 | 100 | 100 | 100 | 58 passaram |
+| `/p/samsung-980-500gb-0062` | 100 | 100 | 100 | 100 | 62 passaram |
+| `/checkout` | 100 | 100 | 66 | 100 | 49 passaram; `is-crawlable` falhou porque a rota é `noindex`, como esperado |
+| `/conta/pedidos` | 100 | 100 | 66 | 92 | 52 passaram; `noindex` esperado e CLS 0,12 nesta navegação |
+| `/vender/anunciar` | 100 | 100 | 100 | 67 | 55 passaram; CLS 0,331 nesta navegação |
+
+Traces locais adicionais foram registrados a 1× CPU, sem throttling de rede; não são comparáveis diretamente à tabela antiga, medida com simulação móvel. LCP/CLS observados: home 133 ms/0,00; listagem 125 ms/0,00; produto 212 ms/0,00; checkout 61 ms/0,00; conta 224 ms/0,02; vender 233 ms/0,32. No trace de `/vender/anunciar`, o agrupamento de layout shift afetou o rodapé, com início em 226 ms e pontuação 0,3181; a ferramenta não identificou causa provável. O CLS merece acompanhamento, sem alegar uma correção nesta tarefa.
+
+O Chrome DevTools encontrou console sem mensagens de erro/aviso na inspeção final de `/vender/anunciar`; as requisições observadas foram para o Next local e seus assets. `rg` não encontrou imports `@radix-ui/*` em código ou manifests, nem texto “garantia” nas telas (`app`, `components`, `lib`). `git diff --check` não encontrou erro de whitespace.
+
+Skills e resultados do card #59: `frontend-design` revisou as telas existentes e preservou o “Balcão técnico”; `image-to-code` usou as capturas do projeto como referência, sem gerar tela nova; `impeccable` foi aplicada em revisão manual, `detect --json --changed` retornou `[]` e o subcomando `audit` não existe nesta versão da CLI; `shadcn` teve `info --json` e `docs table` consultados, sem adicionar componentes; `migrate-radix-to-base` confirmou zero imports Radix; `emil-design-eng` conferiu movimento reduzido e estados de interação, sem mudanças de animação; `web-design-guidelines` orientou a revisão de UI/acessibilidade, junto dos testes axe da suíte; `webapp-testing` executou duas rodadas completas do mock e duas execuções com skips explícitos na API; `playwright-cli` percorreu e capturou as telas em 375/768/1440 px; `chrome-devtools` executou seis auditorias Lighthouse móveis, traces de desempenho, conferência de console e rede.

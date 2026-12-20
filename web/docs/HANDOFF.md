@@ -7,10 +7,13 @@ O front roda com dados de demonstração por padrão. Os adaptadores HTTP de cat
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
-pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
+pnpm test:e2e            # Playwright com o projeto mock (precisa do build)
+pnpm test:e2e:api        # roteiros reais; requer homologação e seed do Back
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
+
+O projeto `api` lê `SEBO_API_URL`, `SEBO_API_PUBLISHABLE_KEY`, `SEBO_API_REGION_ID` e `SEBO_E2E_API_SEED_ID` do ambiente. Sem contratos e seed isolado de homologação, os cinco fluxos aparecem como `skipped`; isso não comprova integração real. Consulte a seção do Card #59 em `docs/CONTRATO-API.md`.
 
 ## Arquitetura em uma tela
 - `app/(loja)`: vitrine com cabeçalho, rodapé e navegação. `app/(checkout)`: checkout sem distrações.
@@ -107,3 +110,9 @@ No Back `origin/dev` há endpoints Vendor para criar seller com `professional_de
 O modo vendedor ativo mostra `Minhas vendas`. A lista prioriza prazos de postagem e não carrega PII do comprador. O detalhe mostra etapas de pagamento, envio, entrega, disputa e conclusão com valor em custódia, e só revela o endereço após pagamento. São exigidas três fotos de embalagem antes da postagem; o mock descarta os bytes e guarda apenas metadados em memória. A etiqueta atual é uma folha de endereço local para impressão, sem transportadora integrada.
 
 No modo HTTP, a área falha com `501 contrato-vendas-pendente`, sem simular sucesso. O Back #46 precisa publicar uma leitura de vendas do seller ligada à sessão da conta, fotos de embalagem, mutação de envio e, se desejado, PDF de etiqueta. A rota Vendor de shipment observada no snapshot pode servir de base, mas não foi chamada em homologação. Custódia, entrega e disputa ainda aguardam os contratos Back #6/#8. API real não testada.
+
+## Card #59 — verificação final dos testes
+
+O projeto Playwright `mock` mantém a suíte da loja na porta 4700. O projeto `api`, na porta 4701, existe para os cinco fluxos de homologação, mas aguarda seed e endpoints de teste de Back #33/#37/#43/#45/#47/#35. Não declarar integração real até todos os roteiros executarem e passarem contra a API fornecida. A decisão #55 mantém rascunhos permitidos e publicação desligada por configuração até o modelo de venda ser confirmado.
+
+Na verificação final de 20/12/2026, o mock passou duas vezes (222/222 em cada rodada). A suíte API foi executada duas vezes, com os cinco roteiros explicitamente `skipped` por falta de configuração e contratos de homologação. Lighthouse móvel e traces finais estão em `docs/QUALIDADE.md`; nenhum deles comprova a API real.

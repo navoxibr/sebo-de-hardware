@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { simularViaCep } from "./ajudantes";
 
@@ -127,13 +128,12 @@ test("status pendente, em análise, aprovado e reprovado têm conteúdo e bloque
   await expect(page.getByRole("button", { name: "Enviar novamente para análise" })).toBeVisible();
 });
 
-test("recusa arquivo acima de 10 MB antes do envio", async ({ page }) => {
+test("recusa arquivo acima de 10 MB antes do envio", async ({ page }, testInfo) => {
   await ativarModoVendedor(page);
-  await page.getByLabel("Documento de identidade").setInputFiles({
-    name: "documento.png",
-    mimeType: "image/png",
-    buffer: Buffer.alloc(10 * 1024 * 1024 + 1),
-  });
+  const documentoGrande = testInfo.outputPath("documento-acima-do-limite.png");
+  await mkdir(testInfo.outputDir, { recursive: true });
+  await writeFile(documentoGrande, Buffer.alloc(10 * 1024 * 1024 + 1));
+  await page.getByLabel("Documento de identidade").setInputFiles(documentoGrande);
   await expect(page.getByText("O arquivo precisa ter até 10 MB.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar documentos" })).toBeDisabled();
 });

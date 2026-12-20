@@ -498,6 +498,18 @@ Contrato proposto ao Back #46/#9: `GET /store/customers/me/announcements`, `GET 
 
 O cadastro de chave Pix e a solicitação de saque pertencem ao card #27 e dependem de contrato de payout e estado KYC do Back. A tela de #56 não declara saldo real nem oferece mutações de chave/saque sem esses contratos. O Vendor API atual tem recursos de payout, mas não comprova o vínculo com a sessão da loja nem o bloqueio por disputa; a API real não foi testada.
 
+## Card #59 — E2E separado para mock e API
+
+`pnpm test:e2e` seleciona o projeto `mock`, isolado na porta 4700. `pnpm test:e2e:api` seleciona os roteiros em `tests/e2e/api` e usa a aplicação local na porta 4701, iniciada com `SEBO_API_MODO=http`. `SEBO_API_URL`, `SEBO_API_PUBLISHABLE_KEY`, `SEBO_API_REGION_ID` e `SEBO_E2E_API_SEED_ID` são lidos do ambiente; o último identifica um seed de homologação isolado. Essas variáveis não têm valores no repositório.
+
+Os cinco roteiros planejados são login por código (Back #37), compra com Pix aprovado (Back #33/#43), confirmar recebimento (Back #45), abrir disputa com evidência (Back #47/#10/#11) e publicar anúncio (Back #35). Eles ficam explicitamente `skipped` enquanto não houver contratos de teste, seed e credenciais fornecidos pelo Back; nenhum atalho de produção é usado. Com a configuração disponível, a suíte precisará executar cada fluxo em dados exclusivos por execução, com `run_id`, idempotência e limpeza/reinicialização documentadas pelo serviço de homologação. Hoje os cinco casos não validam a API real.
+
+O seed de Back existente não cria uma conta preparada para OTP, um seller com verificação e vínculo válidos, nem uma oferta ativa e única. Para destravar a suíte, o Back precisa fornecer: (1) seed/API de teste com conta, vendedor, catálogo e estoque por `run_id`; (2) emissão e leitura controladas do código de login sem enviar e-mail real; (3) aprovação de Pix restrita à homologação; (4) transições autorizadas de pedido para recebimento e disputa, com upload de evidência de teste; e (5) publicação de anúncio em modo de homologação com vendedor elegível. Responsáveis atuais: #37, #33/#43, #45, #47/#10/#11 e #35. O front não altera `sebo-backend`.
+
+A decisão de #55 está confirmada: aceitar rascunhos e deixar a publicação desligada por configuração até confirmar o modelo de venda. Por isso, o caso de publicar anúncio permanece bloqueado mesmo que o endpoint geral responda; precisa de um caminho de homologação explicitamente autorizado. Axe e rotas de interface existentes seguem cobertos pelos testes do projeto mock; a API indisponível impede validar os estados de resposta das rotas novas em desktop e celular.
+
+Execução de 20/12/2026: `pnpm test:e2e:api` rodou duas vezes e marcou os cinco casos como `skipped`, com razões explícitas. O ambiente não tinha `SEBO_API_URL`, `SEBO_API_PUBLISHABLE_KEY`, `SEBO_API_REGION_ID` nem `SEBO_E2E_API_SEED_ID`; a rodada não foi apresentada como teste aprovado da API.
+
 ## Card #27 — carteira, chave Pix, saque e exportação
 
 As rotas internas exigem sessão autenticada, modo vendedor e CPF aprovado. `GET /api/conta/carteira?page={n}` retorna apenas a máscara da chave Pix, status do KYC, saldos em centavos e lançamentos. A composição de venda (`preco`, `comissao`, `taxaPix`, `liquido`) e a data prevista de liberação vêm da API selecionada; o browser não calcula comissão, tarifa nem líquido. `previsaoLiberacao` pode ser `null` quando o serviço não souber a data.
