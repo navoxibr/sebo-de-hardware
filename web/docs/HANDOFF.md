@@ -18,7 +18,7 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 - `lib/api`: **único ponto de acesso a dados do catálogo**. `lib/types.ts` define o modelo.
 - `lib/carrinho.ts`: estado local (zustand, `localStorage`): carrinho, salvos, alertas, pedidos, usuário, endereços.
 - `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
-- `lib/config.ts`: regras comerciais provisórias (`REGRAS`), categorias, condições, facetas de filtro.
+- `lib/config.ts`: regras comerciais provisórias (`REGRAS`), categorias, condições, facetas de filtro e o e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` (o link do rodapé fica oculto quando vazio).
 
 ## 1. Catálogo (obrigatório)
 Implemente a interface `Repositorio` de `lib/api/repositorio.ts` e troque a linha em `lib/api/index.ts`:
@@ -59,7 +59,7 @@ Regras para o servidor, porque cada peça é única: reservar a peça ao confirm
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.
 - Regras comerciais em `lib/config.ts` (`REGRAS`): desconto Pix, parcelas sem juros, garantia, prazo de devolução, frete grátis.
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
-- Textos legais (`/termos`, política de privacidade), canal de atendimento e a cor verde de "sucesso".
+- Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
 - Avaliações de clientes: não existem, a aba não foi criada.
 
 ## 4. LGPD

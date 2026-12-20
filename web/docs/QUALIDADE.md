@@ -1,18 +1,21 @@
 # Relatório de qualidade (v2, "Balcão técnico")
 
-Medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 19/12/2026.
 
 ## Testes automatizados
-`pnpm build && pnpm test:e2e`: **66 testes Playwright**, estáveis em execuções seguidas (≈35 s).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **74 testes Playwright passaram** (≈25 s na última execução).
 - Navegação, mega-menu, 404 e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
 - Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
-- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 15 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
+- PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
-0 violações do axe nas rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos.
+0 violações do axe nas 17 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+
+As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
 | Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |

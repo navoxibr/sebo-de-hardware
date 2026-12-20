@@ -4,10 +4,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useLoja } from "@/lib/carrinho";
-import { formatarPreco } from "@/lib/format";
+import { formatarData, formatarPreco } from "@/lib/format";
 import { FRETES, type Pedido } from "@/lib/pedido";
-
-const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" });
 
 export function Status({ pedido }: { pedido: Pedido }) {
   const pago = pedido.status === "pago";
@@ -36,7 +34,7 @@ export function ListaPedidos() {
           <Link href={`/conta/pedidos/${p.id}`} className="flex items-center gap-4 rounded-xl border border-border bg-papel p-4 transition-colors duration-(--dur-rapida) hover:bg-creme-escuro">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-semibold">Pedido #{p.id} <Status pedido={p} /></p>
-              <p className="truncate text-sm text-tinta-suave">{data.format(new Date(p.criadoEm))} · {p.itens.map((i) => i.nome).join(", ")}</p>
+              <p className="truncate text-sm text-tinta-suave">{formatarData(p.criadoEm)} · {p.itens.map((i) => i.nome).join(", ")}</p>
             </div>
             <p className="font-display text-xl font-extrabold tabular-nums">{formatarPreco(p.totais.total)}</p>
             <ChevronRight aria-hidden className="size-4" />
@@ -62,7 +60,7 @@ export function DetalhePedido({ id }: { id: string }) {
       <div>
         <Link href="/conta/pedidos" className="text-sm font-semibold text-cobre-texto underline">Todos os pedidos</Link>
         <h2 className="mt-2 flex flex-wrap items-center gap-3 text-h2">Pedido #{p.id} <Status pedido={p} /></h2>
-        <p className="text-sm text-tinta-suave">Feito em {data.format(new Date(p.criadoEm))}</p>
+        <p className="text-sm text-tinta-suave">Feito em {formatarData(p.criadoEm)}</p>
       </div>
 
       <ol className="flex max-w-xl flex-col gap-3">

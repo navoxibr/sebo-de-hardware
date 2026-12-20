@@ -40,6 +40,8 @@ const PAGINAS = [
   ["conta-pedidos", "/conta/pedidos", { pedidos: [PEDIDO], usuario: { email: "ana@exemplo.com", nome: "Ana Souza" } }],
   ["como-testamos", "/como-testamos"],
   ["garantia", "/garantia"],
+  ["termos", "/termos"],
+  ["privacidade", "/privacidade"],
   ["ajuda", "/ajuda"],
   ["sobre", "/sobre"],
   ["ofertas", "/ofertas"],

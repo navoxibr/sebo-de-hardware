@@ -11,6 +11,9 @@ export const REGRAS = {
   diasParaDevolver: 7,
 } as const;
 
+/** Sem e-mail configurado, o rodapé não exibe um canal de suporte inexistente. */
+export const EMAIL_SUPORTE = process.env.NEXT_PUBLIC_EMAIL_SUPORTE?.trim() ?? "";
+
 export const CATEGORIAS: Categoria[] = [
   { slug: "placas-de-video", nome: "Placas de vídeo", etiquetaChaves: ["Memória", "Consumo", "Slot"] },
   { slug: "processadores", nome: "Processadores", etiquetaChaves: ["Núcleos", "Clock", "Socket"] },
