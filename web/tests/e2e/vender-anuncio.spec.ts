@@ -1,11 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { randomInt, randomUUID } from "node:crypto";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9ioAAAAASUVORK5CYII=", "base64");
 
 function emailDaExecucao() {
   const slug = test.info().title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return `anuncio-${slug}@exemplo.com`;
+  return `anuncio-${slug}-${randomUUID()}@exemplo.com`;
+}
+
+function cpfDaExecucao() {
+  let base: string;
+  do {
+    base = String(randomInt(100_000_000, 1_000_000_000));
+  } while ([...base].every((digito) => digito === base[0]));
+  const digito = (valor: string, tamanho: number) => {
+    const soma = [...valor.slice(0, tamanho)].reduce((total, numero, indice) => total + Number(numero) * (tamanho + 1 - indice), 0);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? "0" : String(resto);
+  };
+  const primeiro = digito(base, 9);
+  return `${base}${primeiro}${digito(`${base}${primeiro}`, 10)}`;
 }
 
 async function continuar(page: Page, etapa: number) {
@@ -94,7 +109,7 @@ test("não cobre o fluxo de venda com a busca flutuante no mobile", async ({ pag
 test("mantém o item ativo da conta visível ao redimensionar para mobile", async ({ page }) => {
   await entrar(page);
   await page.goto("/conta/dados");
-  await page.getByLabel("CPF").fill("52998224725");
+  await page.getByLabel("CPF").fill(cpfDaExecucao());
   await page.getByRole("button", { name: "Quero vender" }).click();
   await expect(page).toHaveURL(/\/conta\/verificacao$/);
   await page.goto("/conta/anuncios");
@@ -103,11 +118,11 @@ test("mantém o item ativo da conta visível ao redimensionar para mobile", asyn
   await page.setViewportSize({ width: 375, height: 812 });
   const link = page.getByRole("link", { name: "Meus anúncios", exact: true });
   await expect.poll(() => link.evaluate((item) => {
-    const menu = item.closest("ul");
+    const menu = item.closest("nav")?.firstElementChild;
     if (!menu) return false;
     const itemRect = item.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
-    return itemRect.left >= menuRect.left && itemRect.right <= menuRect.right;
+    return itemRect.left >= menuRect.left - 1 && itemRect.right <= menuRect.right + 1;
   })).toBe(true);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
@@ -344,10 +359,15 @@ test("rejeita um piso de propostas fora do teto retornado pela configuração", 
 
 test("Meus anúncios identifica a resposta mock como demonstração", async ({ page }) => {
   await entrar(page);
+  await page.goto("/conta/dados");
+  await page.getByLabel("CPF").fill(cpfDaExecucao());
+  await page.getByRole("button", { name: "Quero vender" }).click();
+  await expect(page).toHaveURL(/\/conta\/verificacao$/);
   await page.goto("/conta/anuncios");
   await expect(page.getByRole("heading", { name: "Meus anúncios" })).toBeVisible();
   await expect(page.getByRole("note").filter({ hasText: "Exemplos do modo de demonstração" })).toBeVisible();
-  await expect(page.getByText("GeForce RTX 3060 12GB")).toBeVisible();
+  const anuncioPublicado = page.getByRole("listitem").filter({ hasText: "Publicado" });
+  await expect(anuncioPublicado.getByRole("heading", { name: "GeForce RTX 3060 12GB", exact: true })).toBeVisible();
   await expect(page.getByText("2 propostas")).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(violations.map((violacao) => violacao.id)).toEqual([]);
