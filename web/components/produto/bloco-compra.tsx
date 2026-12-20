@@ -146,7 +146,10 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
           <ShieldCheck aria-hidden className="size-4 text-sucesso" />
-          <Link href="/compra-protegida" className="underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+          <div className="flex min-w-0 flex-col">
+            <Link href="/compra-protegida" className="w-fit underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+            <span className="text-tinta-suave">O pagamento fica retido até você confirmar o recebimento.</span>
+          </div>
         </li>
         <li className="flex items-center gap-2">
           <Truck aria-hidden className="size-4 text-sucesso" />

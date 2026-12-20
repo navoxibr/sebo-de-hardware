@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { randomInt } from "node:crypto";
 import type { Pedido } from "@/lib/api/checkout/contrato";
-import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
+import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 function cpfDeTeste(): string {
   let base: string;
@@ -21,7 +21,7 @@ function cpfDeTeste(): string {
 }
 
 const ROTAS = [
-  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/vender", "/vender/anunciar", "/carrinho", "/checkout",
   "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 

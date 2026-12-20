@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORTA = 4700;
+const PORTA = Number(process.env.PLAYWRIGHT_PORT) || 4700;
 
 /**
  * Suíte e2e sobre o build de produção. Rode `pnpm build` antes.

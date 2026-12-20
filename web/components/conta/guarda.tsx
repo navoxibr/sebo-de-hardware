@@ -24,7 +24,15 @@ export function GuardaConta({ children }: { children: ReactNode }) {
   const modoVendedor = useConta((s) => s.usuario?.modoVendedor === true);
   const carregar = useConta((s) => s.carregar);
   const menu = modoVendedor
-    ? [...MENU.slice(0, 1), ["/conta/vendas", "Minhas vendas"] as const, ...MENU.slice(1, 4), ["/conta/verificacao", "Verificação"] as const, ...MENU.slice(4)]
+    ? [
+        ...MENU.slice(0, 1),
+        ["/conta/anuncios", "Meus anúncios"] as const,
+        ["/conta/vendas", "Minhas vendas"] as const,
+        ["/conta/carteira", "Carteira"] as const,
+        ...MENU.slice(1, 4),
+        ["/conta/verificacao", "Verificação"] as const,
+        ...MENU.slice(4),
+      ]
     : MENU;
 
   useEffect(() => {

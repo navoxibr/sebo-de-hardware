@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, Search } from "lucide-react";
 
 /** Rotas com barras fixas ou formulários de conta que precisam desse espaço. */
-const ESCONDER_EM = ["/p/", "/carrinho", "/conta"];
+const ESCONDER_EM = ["/p/", "/carrinho", "/conta", "/vender"];
 
 /** Atalho de busca flutuante, só no mobile, acima da nav inferior. */
 export function BarraFlutuante() {

@@ -3,11 +3,19 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+type TableProps = React.ComponentProps<"table"> & { scrollRegionLabel?: string }
+
+function Table({ className, scrollRegionLabel, ...props }: TableProps) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      role={scrollRegionLabel ? "region" : undefined}
+      aria-label={scrollRegionLabel}
+      tabIndex={scrollRegionLabel ? 0 : undefined}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        scrollRegionLabel && "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petroleo",
+      )}
     >
       <table
         data-slot="table"

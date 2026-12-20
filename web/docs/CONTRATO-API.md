@@ -59,6 +59,55 @@ Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-r
 - As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
 - O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
 
+## Card #55 — cadastro de anúncio (dependências de Back pendentes)
+
+Leitura de `sebo-backend` em `origin/dev` confirmou `POST /vendor/offers`, mas esse recurso exige sessão de vendedor (`seller_context`), `variant_id`, perfil de envio, preços e vínculo de inventário/localização. Não há no contrato atual um fluxo que crie o contexto de vendedor a partir da conta de cliente do Front, nem um endpoint de armazenamento de fotos ou uma resposta de revisão/publicação adequada ao cadastro deste card. Portanto, a tela não chama `POST /vendor/offers` e não declara integração real.
+
+O Front guarda o rascunho no navegador. As fotos são verificadas pelo conteúdo e guardadas localmente em IndexedDB; quando o serviço de upload não está disponível, não há envio de bytes a uma rota simulada. O rascunho não é persistido no Back e não acompanha o vendedor em outro navegador/dispositivo.
+
+`GET /api/anuncios/config` expõe se a publicação está ativa, regras comerciais disponíveis e disponibilidade do serviço de fotos. `SEBO_ANUNCIOS_PUBLICACAO_ATIVA` fica desligada por padrão (D9). `POST /api/anuncios/publicar` valida origem, sessão e identidade aprovada; em modo HTTP responde `503 contrato-vendedor-pendente`, pois os pré-requisitos acima não estão atendidos. No modo mock, responde `202 em_revisao` com mensagem explícita de que nada foi persistido. O upload em modo HTTP também responde `503` até existir contrato de mídia. Uma API real ainda precisa comprovar criação de variante/estoque, recebimento de imagens, envio para revisão, publicação e retorno de erros recuperáveis.
+
+## Card #22 — catálogo, teste guiado e área de anúncios
+
+O wizard exige um modelo retornado pelo catálogo master. `GET /api/anuncios/modelos?q=` consulta `GET /store/products` no modo HTTP e o catálogo fixture no mock. A seleção guarda o `handle` do produto; um texto digitado livremente não passa da primeira etapa. `POST /api/anuncios/modelos/solicitacoes` responde `202` somente como demonstração e `503` em HTTP: o Back #3 ainda precisa definir o fluxo autenticado de pedido para incluir modelo/categoria no catálogo.
+
+O formulário declara condição, defeitos, reparos, uso em mineração, nota fiscal, caixa e acessórios. Não coleta garantia (decisão D3). Para GPU, coleta o Device ID e a confirmação visual da BIOS; o cronômetro de 10 minutos é um lembrete local, não uma telemetria nem certificação. O fixture RTX 3060 do mock usa `10DE:2503` para demonstrar um aviso de divergência. Um aviso não bloqueia o avanço e não acusa o vendedor.
+
+O rascunho permanece no navegador e exige quatro fotos na ordem recomendada frente, verso, conectores e acessórios. O serial fica somente no estado em memória do formulário e é enviado em campo separado no POST de publicação; ele não faz parte do schema de rascunho, da prévia, da resposta de publicação nem de `GET /api/conta/anuncios`. O piso de propostas também fica somente no estado de memória e não aparece na prévia nem na resposta. O servidor mock não persiste nenhum dos dois. Uma implementação real precisa definir armazenamento restrito e retenção do serial, e confirmar os percentuais de piso.
+
+`GET /api/conta/anuncios` exige sessão. No mock, retorna duas linhas claramente identificadas como exemplos não persistidos; em HTTP, devolve `503` aguardando o contrato de vendedor do Back #4. O endpoint proposto deve retornar anúncio, estado de revisão e contagem de propostas sem incluir serial nem piso. O Back #4 também precisa definir listagem de propostas e controle do piso antes de qualquer integração ser declarada. A referência de preço real segue pendente do Back #2; a tela usa apenas a informação de referência que o catálogo já expõe ou deixa o preço sem sugestão.
+
+O Vendor Portal permanece inalterado. A recomendação D8 é mantê-lo restrito à equipe até existir contrato e fluxo operacional aprovados.
+
+## Card #57 — vendedor e denúncia no anúncio
+
+`GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.
+
+O vendedor público permite `created_at` em `GET /store/sellers/:id`, mas esse campo não está no conjunto permitido para `seller.*` em `GET /store/offers`. O front não usa a data do anúncio como substituta da data de criação da conta. A consulta de perfil público precisa expor `account_created_at` junto da oferta ou permitir resolução em lote antes de preencher o tempo de conta no modo HTTP.
+
+Para cidade/UF, o Back precisa adicionar campos de perfil público com consentimento explícito do vendedor. Não usar `seller.address`, e-mail, CPF, dados de pagamento nem qualquer endereço do cadastro para montar o bloco. O contrato proposto para os campos públicos é:
+
+```json
+{
+  "seller": {
+    "id": "sel_01JB2K8A1B",
+    "name": "Nome público",
+    "handle": "apelido-publico",
+    "public_profile": {
+      "person_type": "pf",
+      "nickname": "Apelido",
+      "city": "Recife",
+      "state": "PE",
+      "account_created_at": "2022-04-11T12:00:00.000Z"
+    }
+  }
+}
+```
+
+O front aceita somente apelido, identificador, cidade, UF, tipo de pessoa e data de criação. Não inclui e-mail, CPF ou endereço em `Produto.vendedor`. Os campos públicos e a disponibilidade da consulta aguardam confirmação dos cards de Back #35 e #48.
+
+O endpoint de denúncia ainda não existe. O contrato a confirmar com o Back (#12 e #48) é `POST /store/offers/{offer_id}/reports` com `reason` e `description`, resposta assíncrona e uma mensagem pública sem dados do denunciante. Enquanto isso, `POST /api/anuncios/denuncia` devolve sucesso somente no modo mock, marcado `persistida: false`; no modo HTTP responde `503`. A simulação não persiste nem encaminha o relato e não declara integração real.
+
 ## Card #32 — identidade e textos PT-BR
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
@@ -87,74 +136,12 @@ O adaptador HTTP abaixo é uma **proposta de contrato**, pois esses recursos nã
 | `GET /store/customers/me/export` | exportação JSON completa dos dados da pessoa | Back #39 |
 | `DELETE /store/customers/me` | excluir conta; `409` inclui código e motivo para pedido/disputa em aberto | Back #39 |
 
-O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expira em 10 minutos, permite 5 tentativas e limita envios por e-mail. Esses limites precisam ser aplicados e confirmados pelo Back; a proteção do mock não substitui rate limit de produção. O legado do navegador só é enviado no primeiro login e é removido após migração confirmada. O carrinho fica no servidor; o browser conserva apenas seu estado transitório em memória e a referência do carrinho em cookie `httpOnly`.
+O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expira em 10 minutos, permite 5 tentativas e limita envios por e-mail. Esses limites precisam ser aplicados e confirmados pelo Back; a proteção do mock não substitui rate limit de produção. O legado do navegador só é enviado no primeiro login, é removido após migração confirmada e não volta ao storage. O carrinho segue local e pedidos não são persistidos no `localStorage` porque contêm dados pessoais.
 
 ### Pendências para comprovar a integração real da conta
 
 - Back #37, #38 e #39: implementar e confirmar o contrato de OTP, sessão, endereços, salvos, alertas, exportação, exclusão e migração idempotente. O modo HTTP já falha com erro explícito quando os endpoints ainda não existem.
 - Fornecer URL e chave de homologação, e validar cookies/sessão e os limites de tentativa no ambiente real. Nenhuma operação de conta foi declarada integrada ou testada contra a API real.
-
-## Card #52 — carrinho, frete e checkout
-
-O browser chama somente as rotas do Next. O identificador do carrinho fica em `sebo_carrinho` (`httpOnly`, `sameSite=lax`, `secure` em produção); produtos, totais e pedidos não são persistidos no `localStorage`. `SEBO_API_REGION_ID` é obrigatório para criar carrinho no modo HTTP. O valor precisa ser o ID de região BR fornecido pelo Back.
-
-No checkout, o mock devolve uma cotação autoritativa por vendedor, opções de frete, cupom, desconto Pix, parcelas e total. O browser apenas apresenta os valores e envia os IDs de frete selecionados. O pedido usa uma chave idempotente opaca do carrinho. Se uma peça ficar indisponível no envio, a rota devolve `409` com `detalhes.slugs`; o front remove os itens indicados e solicita nova cotação. O cartão é bloqueado no servidor até existir gateway hospedado/tokenizado. Pix e boleto no mock são demonstrações e não recebem dinheiro.
-
-### Rotas da loja já encontradas no código de `sebo-backend` `origin/dev`
-
-Estas rotas têm implementação Medusa no snapshot consultado. Isso não significa que foram chamadas com sucesso em homologação: URL, chave e catálogo de teste não foram fornecidos.
-
-| Operação | Contrato Medusa observado | Observação do adaptador |
-|---|---|---|
-| Carrinho | `POST /store/carts`, `GET /store/carts/:id`, `POST /store/carts/:id/line-items`, `DELETE /store/carts/:id/line-items/:line_item_id` | O front manda a referência da oferta em `offer_id`; o Back deve confirmar que `Produto.id` é esse ID. |
-| Endereço | `POST /store/carts/:id` | Atualiza o endereço de entrega e a região BR. |
-| Frete | `GET /store/shipping-options?cart_id=:id`, depois `/store/carts/:id/shipping-methods` | O retorno do snapshot agrupa opções por vendedor. Não foi testado contra serviço de transportadora. |
-| Promoção | campo `promotions` do carrinho | Requer código de cupom confirmado pelo Back. |
-| Conclusão | `POST /store/carts/:id/complete` e recursos `order`/`order_group` | Os recursos base do Medusa existem; reserva, pedido dividido, preço final e vínculo da cobrança precisam ser confirmados no fluxo do Sebo. |
-
-### Contrato proposto, ainda ausente em `sebo-backend origin/dev`
-
-O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem fallback para o mock. As rotas específicas de cotação, status e pagamentos não foram encontradas no snapshot do Back e aguardam os cards #40–44, #7 e #8. O front não declara integração real.
-
-Leitura somente de `sebo-backend` em `origin/dev` (20/12/2026): `GET /store/order-groups` e `GET /store/order-groups/:id` já existem, exigem sessão/token para lista e restringem resultados ao cliente autenticado. A resposta selecionada inclui status de pagamento/fulfillment, pedidos por vendedor, itens, totais e endereço de entrega. Não inclui eventos cronológicos, dados de rastreio, prazo de contestação ou autorização para confirmar recebimento/abrir disputa. O Back também tem `POST /vendor/orders/:id/fulfillments/:fulfillment_id/shipments`, que recebe `tracking_number`, `tracking_url` e `label_url` no contexto do vendedor; a rota de pedido do comprador ainda não expõe esses campos. Nenhuma dessas rotas foi chamada na API real.
-
-| Método e caminho proposto | Entrada / resposta principal | Estado |
-|---|---|---|
-| `POST /store/carts/:id/checkout-quote` | CEP, meio de pagamento, cupom e IDs de frete → produtos disponíveis/indisponíveis, grupos por vendedor, opções, meios ativos, parcelas e totais em centavos | Aguarda Back #40/#41/#44 |
-| `POST /store/carts/:id/checkout` | contato, CPF, endereço, pagamento tokenizado, IDs de frete e `Idempotency-Key` → pedido/grupo, totais e instrução de pagamento | Aguarda Back #40/#42/#43/#44; validar reserva atômica e repetição de chave |
-| `GET /store/order-groups/:id/checkout` | pedido agrupado com status de pagamento, Pix ou boleto | Aguarda Back #43/#44 |
-| `POST /store/order-groups/:id/payments/pix` | renovar Pix vencido → novos dados e `expires_at` | Aguarda Back #42 |
-| `GET /store/order-groups/:id/payments/boleto.pdf` | PDF `application/pdf` | Aguarda Back #42 |
-| `POST /store/carts/:id/merge` | sessão Bearer → carrinho mesclado idempotentemente após login | Aguarda Back #7/#8 |
-| `GET /store/customers/me/orders[/id]` (proposta de view do Front; alternativa: adaptar `/store/order-groups`) | pedido agrupado convertido no contrato `Pedido`, com `acompanhamento` quando disponível | Contrato completo aguarda Back #6/#7/#8; os recursos base de leitura de grupos já existem |
-| `POST /store/customers/me/orders/:id/confirm-receipt` | pedido → pedido concluído e evento de recebimento; exige estado entregue e autorização do cliente | Proposta do Front; aguarda Back #6 |
-| `POST /store/customers/me/orders/:id/disputes/attachments` | multipart `arquivo` → anexo identificado pelo pedido e cliente | Proposta do Front; aguarda Back #45/#47 |
-| `DELETE /store/customers/me/orders/:id/disputes/attachments/:attachment_id` | remove anexo ainda não vinculado a uma disputa | Proposta do Front; aguarda Back #45/#47 |
-| `POST /store/customers/me/orders/:id/disputes` | `reason`, `description`, IDs de anexos → pedido em disputa | Proposta do Front; aguarda Back #6/#45/#47 |
-
-O pedido da conta pode incluir `acompanhamento` com `estado` (string aberta para estados futuros), `historico` (estado, `ocorridoEm` ISO 8601 e motivo, em ordem cronológica), `rastreio` (código, transportadora e URL HTTPS), `prazoContestacaoAte`, `podeConfirmarRecebimento`, `podeAbrirDisputa` e `valorRetido`. Estados conhecidos no front: `aguardando_pagamento`, `pago`, `enviado`, `entregue`, `em_disputa`, `concluido`, `cancelado` e `reembolsado`. Estado desconhecido mantém a tela e recebe rótulo neutro. A autorização, estado e prazo precisam ser revalidados no Back a cada mutação.
-
-O formulário proposto aceita até 5 arquivos JPEG, PNG, WebP ou MP4, com no máximo 50 MB por arquivo, e descrição de 10 a 2.000 caracteres. No mock local, o upload valida e simula o progresso, mas descarta os bytes do arquivo; nenhum anexo ou caso é enviado à API real.
-
-`POST /store/carts/:id/checkout-quote` e os caminhos de pagamento acima são proposta do front, não rotas padrão do Medusa. O Back pode fornecer caminhos equivalentes, desde que preserve validação de estoque no servidor, frete por vendedor, totais autoritativos, idempotência, divisão em `order_group`, autorização de cliente e dados reais de pagamento. Até o gateway e o contrato de cartão existirem, o front rejeita cartão inclusive pela rota Next.
-
-### Rotas internas do Next
-
-| Método e caminho | Operação |
-|---|---|
-| `GET` / `POST /api/carrinho` | Ler snapshot e adicionar/remover/migrar itens para o carrinho de servidor |
-| `POST /api/carrinho/mesclar` | Mesclar o carrinho visitante após login |
-| `POST /api/frete` | Cotar uma peça a partir do CEP |
-| `POST /api/checkout/cotacao` | Cotar checkout sem aceitar total calculado no browser |
-| `POST /api/pedidos` | Criar pedido com validação, chave idempotente e erro `409` para peça indisponível |
-| `GET /api/pedidos/:id` / `POST /api/pedidos/:id/pix` | Ler pedido e renovar Pix |
-| `GET /api/pedidos/:id/boleto.pdf` | Baixar PDF de boleto |
-| `GET /api/conta/pedidos[/id]` | Listar e consultar pedidos da sessão |
-| `POST /api/conta/pedidos/:id/recebimento` | Confirmar recebimento após validar dono e estado |
-| `POST /api/conta/pedidos/:id/disputa/anexos` / `DELETE` | Validar e simular envio ou remoção de anexo |
-| `POST /api/conta/pedidos/:id/disputa` | Abrir disputa dentro do prazo devolvido pela API |
-
-As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
 
 ## Card #18 — CPF, modo vendedor e KYC
 
@@ -179,6 +166,36 @@ Contrato de upload esperado pelo front: documento em PDF/JPG/PNG; selfie em JPG/
 - Back #1/#38: criar os endpoints de CPF, ativação de vendedor, estado KYC, URLs temporárias e envio de revisão; definir política de retenção e eliminação de documentos.
 - Fornecer URL, chave e conta de homologação, incluindo cenários de CPF duplicado, envio expirado, aprovação e reprovação. O contrato acima é uma proposta; a integração real continua não testada.
 
+## Card #20 — página do modelo e preço de referência
+
+`/modelo/{product.handle}` apresenta a ficha do modelo e lista as ofertas retornadas por `GET /store/offers?product_id={product.id}`. O filtro de condição e a ordenação por preço usam somente ofertas ativas recebidas pelo repositório. Cada linha leva a `/p/{product.handle}?oferta={offer.id}`; a rota de unidade resolve esse `offer.id` dentro das ofertas daquele produto. Não existe slug de anúncio no contrato atual.
+
+O Back ainda não fornece agregação de referência por condição nem histórico mensal de seis meses. No modo HTTP, o front deixa esses dados indisponíveis e não deriva preço de referência a partir de `preco_novo` ou do preço de uma oferta. No modo mock, as amostras são determinísticas e a interface marca os números e anúncios como demonstração. O mínimo de cinco amostras é uma regra provisória do mock, a confirmar com o Back.
+
+Proposta a validar com o Back (#2): endpoint de referência por `product_id` e janela de seis meses, com faixas separadas pelos quatro códigos de condição e pontos mensais. Valores monetários devem seguir a resposta existente da API em reais e ser convertidos para centavos no mapeador.
+
+```json
+{
+  "currency_code": "BRL",
+  "minimum_sample_count": 5,
+  "period_start": "2026-07",
+  "period_end": "2026-12",
+  "condition_ranges": [
+    {
+      "condition_code": "good",
+      "sample_count": 11,
+      "minimum_amount": "1250.00",
+      "maximum_amount": "1390.00"
+    }
+  ],
+  "history": [
+    { "month": "2026-07", "sample_count": 8, "average_amount": "1512.00" }
+  ]
+}
+```
+
+Até esse contrato existir, a faixa e o gráfico são demonstração apenas no mock. A integração real não foi testada.
+
 ## Card #25 — custódia e vendas do vendedor
 
 `GET /api/conta/vendas` e `GET /api/conta/vendas/:id` exigem sessão autenticada e `customer.metadata.seller_mode=true`. No mock, a lista é ordenada pelo prazo de postagem mais próximo e não inclui endereço do comprador. O detalhe devolve endereço somente para venda paga. O modo `SEBO_API_MODO=http` responde `501 contrato-vendas-pendente` até o Back publicar as rotas abaixo; não há fallback para o mock e nenhuma chamada foi feita à API real.
@@ -193,11 +210,11 @@ Contrato de upload esperado pelo front: documento em PDF/JPG/PNG; selfie em JPG/
 
 Estados conhecidos: `aguardando_pagamento`, `pago`, `enviado`, `entregue`, `em_disputa`, `concluido` e `cancelado`. Custódia: `pendente`, `retido`, `liberado` ou `reembolsado`. A lista do mock inclui prazos vencidos e cancelamento para explicar que o vendedor não deve postar quando o prazo terminou. No mock, o upload mantém apenas metadados em memória e descarta o conteúdo; envio e etiqueta da transportadora não são integrações reais.
 
-### Rotas internas do Next
+## Card #56 — área do vendedor e carteira
 
-| Método e caminho | Operação |
-|---|---|
-| `GET /api/conta/vendas` | Resumos de vendas do vendedor autenticado, sem endereço |
-| `GET /api/conta/vendas/:id` | Detalhe da venda; endereço apenas após pagamento |
-| `POST /api/conta/vendas/:id/fotos` | Validar tipo, limite e quantidade de fotos no mock |
-| `POST /api/conta/vendas/:id` | Marcar envio após conferir prazo e três fotos |
+`GET /api/conta/carteira?page={n}` é uma rota interna autenticada. No mock, saldos e extrato são dados demonstrativos; no modo HTTP, a rota falha explicitamente até existir contrato de carteira e vínculo da sessão com o vendedor. Nenhum saldo, bloqueio ou lançamento é calculado pelo browser.
+
+Contrato proposto ao Back #46/#9: `GET /store/customers/me/wallet?page={n}` deve devolver valores em BRL, cursor/página e total de páginas, lançamentos com tipo, data, status e valor, e campos separados para saldo disponível, em análise e bloqueado por disputa. Uma disputa ativa deve manter o valor afetado indisponível para saque e ligada ao identificador/estado de disputa, sem expor dados pessoais do comprador.
+
+O cadastro de chave Pix e a solicitação de saque pertencem ao card #27 e dependem de contrato de payout e estado KYC do Back. A tela de #56 não declara saldo real nem oferece mutações de chave/saque sem esses contratos. O Vendor API atual tem recursos de payout, mas não comprova o vínculo com a sessão da loja nem o bloqueio por disputa; a API real não foi testada.
+

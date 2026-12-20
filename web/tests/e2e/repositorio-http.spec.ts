@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { POST as denunciar } from "@/app/api/anuncios/denuncia/route";
 import { POST as revalidar } from "@/app/api/revalidate/route";
 import { mapearOfertaProduto, mapearRegrasApi, reaisParaCentavos } from "@/lib/api/http/mapeador";
 import { respostaRegrasApiSchema, type OfertaApi, type ProdutoApi } from "@/lib/api/http/esquemas";
@@ -28,7 +29,25 @@ const ofertaApi = {
   product_id: "prod_gpu_3070",
   seller_id: "seller_1",
   sku: "SH-000032",
-  seller: { id: "seller_1", name: "Oficina do PC", handle: "oficina-do-pc", logo: null },
+  seller: {
+    id: "seller_1",
+    name: "Oficina do PC",
+    handle: "oficina-do-pc",
+    logo: null,
+    public_profile: {
+      nickname: "Oficina",
+      city: "Recife",
+      state: "pe",
+      person_type: "pf",
+      account_created_at: "2022-04-11T12:00:00.000Z",
+      email: "privado-no-perfil@example.test",
+      cpf: "52998224725",
+      address: { street: "Rua Privada, 123" },
+    },
+    email: "privado@example.test",
+    cpf: "52998224725",
+    address: { city: "Recife", street: "Rua Privada, 123" },
+  },
   condition: { code: "muito-bom", label: "Muito bom" },
   prices: [{ amount: "1299.90", currency_code: "brl" }],
   in_stock: true,
@@ -45,9 +64,56 @@ test("mapeia oferta, produto e vendedor; converte reais em centavos uma vez", ()
   expect(produto.economiaPercentual).toBe(53);
   expect(produto.parcelas).toHaveLength(12);
   expect(produto.parcelas.at(-1)).toEqual({ quantidade: 12, valor: 10_833, taxaJuros: 0 });
-  expect(produto.vendedor).toMatchObject({ id: "seller_1", nome: "Oficina do PC", slug: "oficina-do-pc" });
+  expect(produto.vendedor).toMatchObject({
+    id: "seller_1",
+    nome: "Oficina do PC",
+    apelido: "Oficina",
+    identificador: "oficina-do-pc",
+    slug: "oficina-do-pc",
+    cidade: "Recife",
+    uf: "PE",
+    tipoPessoa: "pf",
+    criadoEm: "2022-04-11T12:00:00.000Z",
+  });
+  expect(JSON.stringify(produto.vendedor)).not.toMatch(/email|cpf|address|Rua Privada/i);
   expect(produto.etiqueta[0]).toEqual({ rotulo: "Memória", valor: "8 GB" });
   expect(produto.status).toBe("disponivel");
+});
+
+test("mapeia selo e faixa de referência apenas quando os metadados explícitos são válidos", () => {
+  const documentado = mapearOfertaProduto(
+    { ...ofertaApi, metadata: { selo_anuncio: "documentado" } },
+    {
+      ...produtoApi,
+      metadata: {
+        ...produtoApi.metadata,
+        faixa_referencia: {
+          minimo_centavos: 110_000,
+          maximo_centavos: 150_000,
+          atualizada_em: "2026-10-01T12:00:00.000Z",
+        },
+      },
+    },
+  );
+  expect(documentado.seloAnuncio).toBe("documentado");
+  expect(documentado.faixaReferencia).toEqual({
+    minimo: 110_000,
+    maximo: 150_000,
+    atualizadaEm: "2026-10-01T12:00:00.000Z",
+  });
+
+  const semEvidencia = mapearOfertaProduto(
+    { ...ofertaApi, metadata: { selo_anuncio: "verificado" } },
+    {
+      ...produtoApi,
+      metadata: {
+        ...produtoApi.metadata,
+        faixa_referencia: { minimo_centavos: 150_000, maximo_centavos: 110_000 },
+      },
+    },
+  );
+  expect(semEvidencia.seloAnuncio).toBeUndefined();
+  expect(semEvidencia.faixaReferencia).toBeUndefined();
 });
 
 test("valida e mapeia regras de preço, pagamentos e prazos da API", () => {
@@ -76,6 +142,29 @@ test("mapeia reserva e não trata status indisponível como peça comprável", (
   const reservada = mapearOfertaProduto({ ...ofertaApi, metadata: { status: "reserved" } }, produtoApi);
   expect(reservada.status).toBe("reservado");
   expect(produtoEstaDisponivel(reservada.status)).toBe(false);
+});
+
+test("denúncia confirma apenas a simulação e responde indisponível no modo HTTP", async () => {
+  const modoOriginal = process.env.SEBO_API_MODO;
+  const request = () => new Request("http://localhost/api/anuncios/denuncia", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ anuncioId: "offer_1", motivo: "outro", descricao: "Teste" }),
+  });
+  try {
+    process.env.SEBO_API_MODO = "mock";
+    const mock = await denunciar(request());
+    expect(mock.status).toBe(202);
+    await expect(mock.json()).resolves.toEqual({ estado: "demonstracao", persistida: false });
+
+    process.env.SEBO_API_MODO = "http";
+    const http = await denunciar(request());
+    expect(http.status).toBe(503);
+    await expect(http.json()).resolves.toEqual({ erro: "O envio de denúncias ainda não está disponível." });
+  } finally {
+    if (modoOriginal === undefined) delete process.env.SEBO_API_MODO;
+    else process.env.SEBO_API_MODO = modoOriginal;
+  }
 });
 
 test("rejeita revalidação com segredo incorreto antes de invalidar tags", async () => {
