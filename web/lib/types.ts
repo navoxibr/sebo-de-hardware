@@ -10,7 +10,14 @@ export type CategoriaSlug =
 
 export type Condicao = "impecavel" | "muito-bom" | "bom" | "com-marcas";
 
-export type StatusProduto = "disponivel" | "vendido";
+export type StatusProduto = "disponivel" | "reservado" | "vendido";
+
+export interface VendedorProduto {
+  id: string;
+  nome: string;
+  slug?: string;
+  logo?: string;
+}
 
 export interface Categoria {
   slug: CategoriaSlug;
@@ -48,6 +55,8 @@ export interface Produto {
   modelo: string;
   condicao: Condicao;
   status: StatusProduto;
+  /** Resumo público do vendedor associado à oferta, quando vem da API. */
+  vendedor?: VendedorProduto;
   /** Preço de lista em centavos (cartão). O Pix é calculado em lib/preco.ts. */
   preco: number;
   /** Preço da mesma peça nova, em centavos, para comparação. */
@@ -64,6 +73,10 @@ export interface Produto {
   /** true enquanto as fotos forem ilustrativas da categoria (não da unidade). */
   fotosIlustrativas: boolean;
   criadoEm: string;
+}
+
+export function produtoEstaDisponivel(status: StatusProduto): boolean {
+  return status === "disponivel";
 }
 
 export type Ordenacao =

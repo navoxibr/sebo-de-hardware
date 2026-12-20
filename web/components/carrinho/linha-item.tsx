@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { useLoja } from "@/lib/carrinho";
 import { formatarPreco } from "@/lib/format";
 import { precoPix } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 export function LinhaItem({ produto, compacto = false }: { produto: Produto; compacto?: boolean }) {
   const remover = useLoja((s) => s.remover);
   const Icone = ICONE_CATEGORIA[produto.categoria];
-  const vendido = produto.status === "vendido";
+  const indisponivel = !produtoEstaDisponivel(produto.status);
+  const reservado = produto.status === "reservado";
 
   return (
     <li className="flex gap-3 py-4">
@@ -34,14 +35,16 @@ export function LinhaItem({ produto, compacto = false }: { produto: Produto; com
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <SeloCondicao condicao={produto.condicao} />
-          {vendido ? (
+          {indisponivel ? (
             <span className="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 text-xs font-semibold text-background">
-              Vendida
+              {reservado ? "Reservada" : "Vendida"}
             </span>
           ) : null}
         </div>
-        {vendido ? (
-          <p className="mt-2 text-sm text-destructive">Essa peça foi vendida e não entra no total. Remova para continuar.</p>
+        {indisponivel ? (
+          <p className="mt-2 text-sm text-destructive">
+            {reservado ? "Essa peça está reservada" : "Essa peça foi vendida"} e não entra no total. Remova para continuar.
+          </p>
         ) : null}
         {compacto ? null : (
           <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => remover(produto.slug)}>
@@ -50,7 +53,7 @@ export function LinhaItem({ produto, compacto = false }: { produto: Produto; com
         )}
       </div>
       <div className="flex flex-col items-end gap-1">
-        <p className={`font-display text-xl leading-none font-extrabold tabular-nums ${vendido ? "text-tinta-suave line-through" : ""}`}>
+        <p className={`font-display text-xl leading-none font-extrabold tabular-nums ${indisponivel ? "text-tinta-suave line-through" : ""}`}>
           {formatarPreco(precoPix(produto))}
         </p>
         <p className="text-xs">no Pix</p>

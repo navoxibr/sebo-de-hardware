@@ -6,6 +6,7 @@ import { CardProduto } from "@/components/produto/card-produto";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
+import { produtoEstaDisponivel } from "@/lib/types";
 
 export function ListaSalvos() {
   const salvos = useLoja((s) => s.salvos);
@@ -31,7 +32,7 @@ export function ListaSalvos() {
         <li key={p.slug} className="flex flex-col gap-2">
           <CardProduto produto={p} className="flex-1" />
           <div className="flex gap-2">
-            {p.status === "disponivel" ? (
+            {produtoEstaDisponivel(p.status) ? (
               <Button
                 size="sm"
                 className="flex-1"

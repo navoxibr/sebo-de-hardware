@@ -3,13 +3,14 @@
 O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 19/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **74 testes Playwright passaram** (≈25 s na última execução).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **78 testes Playwright passaram** (≈26 s na última execução).
 - Navegação, mega-menu, 404 e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
 - Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
+- Catálogo HTTP: mapeamento de produto/oferta/vendedor, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
@@ -28,6 +29,8 @@ As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluind
 \* SEO 63 no carrinho é intencional: a página é `noindex`.
 
 **Meta do plano: LCP < 2,5 s. Home (2,8 s) e listagem (2,6 s) ficam um pouco acima no teste móvel simulado.** A imagem principal já tem `priority` e preload; o hero pesa 64 KB. Ao trocar as fotos ilustrativas por fotos reais, medir de novo e, se preciso, reduzir a dimensão do hero e usar `fetchPriority="high"` na primeira foto da listagem.
+
+Conferência adicional do Chrome DevTools em 19/12/2026, build local em viewport móvel (375 × 812), CPU 4×, Slow 4G e cache ignorado. Este trace usa perfil diferente do Lighthouse acima e não é comparação direta: `/` LCP 2,66 s / CLS 0,01; `/c/placas-de-video` 2,19 s / CLS 0; `/p/samsung-980-500gb-0062` 2,30 s / CLS 0. Console sem avisos ou erros. As requisições do navegador ficaram no próprio Next; nenhuma chamada direta à API Medusa apareceu. A API real não foi verificada por falta de URL, chave e catálogo de homologação.
 
 ## Revisão de interface
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect` sobre todo o código (exceto `components/ui`): 0 achados. Zero `@radix-ui/*`.

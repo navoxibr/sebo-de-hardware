@@ -15,7 +15,7 @@ import { useLoja } from "@/lib/carrinho";
 import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { precoPix } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
@@ -27,7 +27,8 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
   const adicionar = useLoja((s) => s.adicionar);
   const abrirMini = useLoja((s) => s.abrirMini);
   const alternarSalvo = useLoja((s) => s.alternarSalvo);
-  const vendido = produto.status === "vendido";
+  const indisponivel = !produtoEstaDisponivel(produto.status);
+  const reservado = produto.status === "reservado";
 
   function aoAdicionar() {
     setFase("pendente");
@@ -86,10 +87,12 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
         <ComparaNovo produto={produto} />
       </div>
 
-      {vendido ? (
+      {indisponivel ? (
         <div className="flex flex-col gap-3">
           <p className="rounded-xl bg-foreground p-4 text-sm font-medium text-background">
-            Essa peça já foi vendida. Cada peça é única, mas outras iguais podem chegar.
+            {reservado
+              ? "Essa peça está reservada e não pode ser comprada agora."
+              : "Essa peça já foi vendida. Cada peça é única, mas outras iguais podem chegar."}
           </p>
           <AviseMe slug={produto.slug} modelo={`${produto.marca} ${produto.modelo}`} />
         </div>
@@ -133,7 +136,7 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       </div>
 
       {/* Barra de compra fixa no mobile */}
-      {vendido ? null : (
+      {indisponivel ? null : (
         <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
           <div className="min-w-0">
             <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
