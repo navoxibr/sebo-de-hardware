@@ -50,3 +50,16 @@ Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e camp
 - Fotos: as 61 do Unsplash são ilustrativas da categoria. Antes do lançamento, trocar por fotos reais de cada peça. Categorias com poucas fotos (armazenamento 3, fontes 2, headsets 2, webcams 1) repetem imagem.
 - Rotas de produto ou categoria inexistentes mostram a página de "não encontrada" com status 200 (limitação do Cache Components do Next 16).
 - Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. Cidade/UF e data de conta do vendedor aguardam perfil público no Back (#35 e #48). O endpoint de denúncia aguarda Back #12 e #48; o modo mock não persiste relatos. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
+
+## Card #20 — página do modelo com referência
+
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: 97 testes passaram. Os testes cobrem modelo com dados, condição com menos de cinco amostras, modelo sem anúncios, rota inexistente, filtro, ordenação, tooltip por teclado e navegação do anúncio à unidade. Axe passou sem violações em 17 rotas no desktop e no mobile.
+
+Capturas da rota `/modelo/nvidia-geforce-rtx-3060-12gb-0007`: [375 px](docs/screenshots/modelo-375.png), [768 px](docs/screenshots/modelo-768.png) e [1440 px](docs/screenshots/modelo-1440.png). No mobile, a tabela informa que pode ser deslizada; os valores mês a mês continuam disponíveis na tabela sob o gráfico.
+
+Chrome DevTools no build de produção, 375 × 812, CPU 4×, Slow 4G e cache ignorado: LCP 2,26 s, CLS 0, sem overflow horizontal e console sem mensagens. A rota carregou 306,7 kB de JavaScript codificado em 26 recursos Next (296,3 kB transferidos); o gráfico usa SVG inline, sem biblioteca nem bundle de gráfico.
+
+Skills e resultados: `frontend-design` definiu uma página técnica dentro da identidade existente; `impeccable` aplicou as referências Shape e Typeset, mas o carregador CLI falhou ao ser iniciado de `web`, então o contexto e as referências foram lidos manualmente e não houve nova tentativa; `image-to-code` gerou a prévia de estrutura em `docs/referencias/pagina-modelo-previa.png`; `shadcn` confirmou a tabela, tabs e tooltip existentes e que chart não está instalado, portanto foi usado SVG; `migrate-radix-to-base` confirmou Base UI e nenhum import Radix novo; `emil-design-eng` guiou tooltip instantâneo ao focar e passar o ponteiro, com teclado; `web-design-guidelines` revisou todos os arquivos de interface, corrigiu legibilidade e indicação de rolagem mobile e confirmou os estados por axe; `webapp-testing` cobriu os quatro estados e os comportamentos do modelo; `playwright-cli` percorreu e capturou a rota nos três tamanhos acima; `chrome-devtools` mediu JavaScript, LCP, CLS, overflow e console.
+
+O modo HTTP carrega modelo e anúncios, mas não recebeu faixas nem histórico porque a API ainda não expõe esses dados. Nenhum preço de referência da API foi inventado; as amostras do mock estão identificadas como demonstração. A proposta do contrato e a dependência Back #2 constam em `docs/CONTRATO-API.md`; não houve teste na API real.
+

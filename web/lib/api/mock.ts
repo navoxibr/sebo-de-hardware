@@ -1,7 +1,9 @@
 import { CATEGORIAS, FACETAS_SPEC } from "../config";
+import { correspondeFaceta, valorFaceta } from "../gpu";
 import { PRODUTOS } from "../mocks/catalogo";
+import { precificarProduto } from "./precificar";
 import { REGRAS_MOCK } from "./regras";
-import type { Condicao, FiltrosListagem, Produto, ResultadoListagem } from "../types";
+import type { Condicao, FiltrosListagem, ModeloHardware, Produto, ReferenciaModelo, ResultadoListagem } from "../types";
 import type { Repositorio } from "./repositorio";
 
 const normalizar = (s: string) =>
@@ -26,7 +28,7 @@ function filtrar(base: Produto[], f: FiltrosListagem): Produto[] {
     if (f.marcas?.length && !f.marcas.includes(p.marca)) return false;
     if (f.specs) {
       for (const [chave, valores] of Object.entries(f.specs)) {
-        if (valores.length && !valores.includes(p.especificacoes[chave] ?? "")) return false;
+        if (!correspondeFaceta(p, chave, valores)) return false;
       }
     }
     if (f.precoMin !== undefined && p.precoPix < f.precoMin) return false;
@@ -37,6 +39,72 @@ function filtrar(base: Produto[], f: FiltrosListagem): Produto[] {
     }
     return true;
   });
+}
+
+const MODELO_DEMONSTRACAO_SLUG = "nvidia-geforce-rtx-3060-12gb-0007";
+const referenciaDemonstracao: ReferenciaModelo = {
+  origem: "demonstracao" as const,
+  minimoAmostras: 5,
+  condicoes: [
+    { condicao: "impecavel", amostras: 6, inicio: "2026-07", fim: "2026-12", minimo: 1_550_00, maximo: 1_720_00 },
+    { condicao: "muito-bom", amostras: 9, inicio: "2026-07", fim: "2026-12", minimo: 1_400_00, maximo: 1_540_00 },
+    { condicao: "bom", amostras: 11, inicio: "2026-07", fim: "2026-12", minimo: 1_250_00, maximo: 1_390_00 },
+    { condicao: "com-marcas", amostras: 3, inicio: "2026-07", fim: "2026-12", minimo: null, maximo: null },
+  ],
+  historico: [
+    { mes: "2026-07", valorMedio: 1_512_00, amostras: 8 },
+    { mes: "2026-08", valorMedio: 1_498_00, amostras: 9 },
+    { mes: "2026-09", valorMedio: 1_485_00, amostras: 7 },
+    { mes: "2026-10", valorMedio: 1_462_00, amostras: 11 },
+    { mes: "2026-11", valorMedio: 1_449_00, amostras: 12 },
+    { mes: "2026-12", valorMedio: 1_438_00, amostras: 10 },
+  ],
+};
+
+const ofertasDemo = [
+  { sufixo: "com-marcas", condicao: "com-marcas", precoPix: 1_190_00, seloAnuncio: "declarado", data: "2026-12-17" },
+  { sufixo: "bom", condicao: "bom", precoPix: 1_390_00, seloAnuncio: "documentado", data: "2026-12-16" },
+  { sufixo: "muito-bom", condicao: "muito-bom", precoPix: 1_490_00, seloAnuncio: "declarado", data: "2026-12-15" },
+  { sufixo: "impecavel", condicao: "impecavel", precoPix: 1_670_00, seloAnuncio: "documentado", data: "2026-12-14" },
+] as const;
+
+function ofertasDoModelo(base: Produto): Produto[] {
+  if (base.slug !== MODELO_DEMONSTRACAO_SLUG) {
+    return base.status === "disponivel" ? [base] : [];
+  }
+
+  return ofertasDemo.map((oferta) => {
+    const preco = Math.round(oferta.precoPix / (1 - REGRAS_MOCK.descontoPix));
+    return {
+      ...base,
+      id: `${base.id}-demo-${oferta.sufixo}`,
+      condicao: oferta.condicao,
+      status: "disponivel",
+      seloAnuncio: oferta.seloAnuncio,
+      preco,
+      ...precificarProduto(preco, base.precoNovo, REGRAS_MOCK),
+      ficha: { ...base.ficha, lote: `DEMO-${oferta.sufixo.toUpperCase()}` },
+      criadoEm: `${oferta.data}T12:00:00.000Z`,
+    };
+  });
+}
+
+function modeloPorSlug(slug: string): ModeloHardware | null {
+  const base = PRODUTOS.find((produto) => produto.slug === slug);
+  if (!base) return null;
+  return {
+    id: base.id,
+    slug: base.slug,
+    categoria: base.categoria,
+    marca: base.marca,
+    modelo: base.modelo,
+    especificacoes: base.especificacoes,
+    imagens: base.imagens,
+    fotosIlustrativas: base.fotosIlustrativas,
+    origem: "demonstracao",
+    referencia: base.slug === MODELO_DEMONSTRACAO_SLUG ? referenciaDemonstracao : null,
+    ofertas: ofertasDoModelo(base),
+  };
 }
 
 function ordenar(lista: Produto[], modo: FiltrosListagem["ordenar"]) {
@@ -88,7 +156,7 @@ export const repositorioMock: Repositorio = {
     if (filtros.categoria) {
       for (const chave of FACETAS_SPEC[filtros.categoria]) {
         const base = filtrar(PRODUTOS, { ...filtros, specs: { ...filtros.specs, [chave]: [] } });
-        specs[chave] = contar(base.map((p) => p.especificacoes[chave]).filter(Boolean));
+        specs[chave] = contar(base.map((p) => valorFaceta(p, chave)).filter(Boolean));
       }
     }
     const pix = filtrados.map((produto) => produto.precoPix);
@@ -105,8 +173,19 @@ export const repositorioMock: Repositorio = {
     };
   },
 
+  async buscarModeloPorSlug(slug) {
+    return modeloPorSlug(slug);
+  },
+
   async buscarPorSlug(slug) {
     return PRODUTOS.find((p) => p.slug === slug) ?? null;
+  },
+
+  async buscarOfertaPorId(slug, ofertaId) {
+    const base = PRODUTOS.find((produto) => produto.slug === slug);
+    if (!base) return null;
+    if (base.id === ofertaId) return base;
+    return modeloPorSlug(slug)?.ofertas.find((oferta) => oferta.id === ofertaId) ?? null;
   },
 
   async relacionados(produto, quantidade = 6) {

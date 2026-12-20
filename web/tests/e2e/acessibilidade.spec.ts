@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
+import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
-  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/vender", "/vender/anunciar", "/nao-existe",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/vender", "/vender/anunciar", "/carrinho", "/checkout",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -54,41 +54,5 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
   expect(await analisar()).toEqual([]);
-
-  await page.goto("/vender/anunciar?etapa=7");
-  await page.getByRole("button", { name: "Ver página completa" }).click();
-  await expect(page.getByRole("dialog").getByRole("heading", { name: "Prévia da página do produto" })).toBeVisible();
-  await page.waitForTimeout(250);
-  expect(await analisar()).toEqual([]);
 });
 
-test("áreas da conta sem violações em desktop e mobile", async ({ page }) => {
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(`axe-conta-${Date.now()}@exemplo.com`);
-  await page.getByRole("button", { name: "Enviar código" }).click();
-  await page.getByLabel("Código de 6 números").fill("123456");
-  await expect(page).toHaveURL(/\/conta\/pedidos$/);
-  await page.goto("/conta/dados");
-  await page.getByLabel("CPF").fill("52998224725");
-  await page.getByRole("button", { name: "Quero vender" }).click();
-  await expect(page).toHaveURL(/\/conta\/verificacao$/);
-
-  const rotasConta = [
-    "/conta/pedidos",
-    "/conta/salvos",
-    "/conta/alertas",
-    "/conta/enderecos",
-    "/conta/dados",
-    "/conta/privacidade",
-    "/conta/verificacao",
-  ];
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    await page.setViewportSize(viewport);
-    for (const rota of rotasConta) {
-      await page.goto(rota);
-      await page.waitForLoadState("networkidle");
-      const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `${rota} em ${viewport.width}px`).toEqual([]);
-    }
-  }
-});

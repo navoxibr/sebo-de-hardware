@@ -14,6 +14,49 @@ export type StatusProduto = "disponivel" | "reservado" | "vendido";
 
 export type SeloAnuncio = "declarado" | "documentado";
 
+export interface FaixaReferencia {
+  /** Valores em centavos de real. */
+  minimo: number;
+  maximo: number;
+  atualizadaEm?: string;
+}
+
+export interface AmostraCondicaoReferencia {
+  condicao: Condicao;
+  amostras: number;
+  inicio: string;
+  fim: string;
+  minimo: number | null;
+  maximo: number | null;
+}
+
+export interface PontoHistoricoReferencia {
+  mes: string;
+  valorMedio: number;
+  amostras: number;
+}
+
+export interface ReferenciaModelo {
+  origem: "demonstracao" | "api";
+  minimoAmostras: number;
+  condicoes: AmostraCondicaoReferencia[];
+  historico: PontoHistoricoReferencia[];
+}
+
+export interface ModeloHardware {
+  id: string;
+  slug: string;
+  categoria: CategoriaSlug;
+  marca: string;
+  modelo: string;
+  especificacoes: Record<string, string>;
+  imagens: string[];
+  fotosIlustrativas: boolean;
+  origem: "demonstracao" | "api";
+  referencia: ReferenciaModelo | null;
+  ofertas: Produto[];
+}
+
 export interface VendedorProduto {
   id: string;
   nome: string;
@@ -71,8 +114,10 @@ export interface Produto {
   status: StatusProduto;
   /** Resumo público do vendedor associado à oferta, quando vem da API. */
   vendedor?: VendedorProduto;
-  /** Selo opcional reservado para a verificação declarada/documentada do card #21. */
+  /** Evidência da ficha do anúncio, quando declarada pela fonte dos dados. */
   seloAnuncio?: SeloAnuncio;
+  /** Faixa de preço de referência confirmada pela fonte; nunca derivada do preço novo. */
+  faixaReferencia?: FaixaReferencia;
   /** Preço de lista em centavos (cartão). */
   preco: number;
   /** Preço Pix já calculado pelo repositório. */
