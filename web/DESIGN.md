@@ -195,3 +195,9 @@ As referências mantêm o cabeçalho e a navegação da conta. Na lista, cada ve
 
 A prévia demonstra a ordem de leitura da carteira: saldo e bloqueios antes do extrato paginado, dentro da estrutura atual da conta. Os valores e linhas são fictícios e não são contrato nem dados financeiros; a implementação usa exclusivamente valores devolvidos pela API selecionada. Cadastro de chave Pix e saque ficam para o card #27.
 
+## Prévia do card #27 — Chave Pix e saque
+
+![Prévia de referência da carteira com chave Pix e saque](docs/referencias/carteira-vendedor-saque-previa.png)
+
+A prévia mantém o cabeçalho e a navegação atuais. Ela sugere os quatro saldos, a chave parcialmente mascarada, uma ação de saque e a composição de cada repasse. Os valores são ilustrativos; preço, comissão, taxa Pix e líquido precisam vir da API sem cálculo ou percentual fixo no front. No celular, os saldos e a chave se reorganizam em uma coluna e a composição aparece em linhas roláveis sem rolagem horizontal da página.
+
