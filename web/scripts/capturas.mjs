@@ -48,7 +48,12 @@ async function preencherCheckout(page) {
   await page.getByLabel("CEP").fill("01310100");
   await page.getByLabel("Número").fill("100");
   const grupos = page.getByRole("radiogroup", { name: /Entrega de/ });
-  await grupos.first().waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const envioDireto = [...document.querySelectorAll("span")].some((elemento) => elemento.textContent?.trim() === "Envio direto");
+    const grupoFrete = document.querySelector('[role="radiogroup"][aria-label^="Entrega de"]');
+    const botao = [...document.querySelectorAll("button")].find((elemento) => elemento.textContent?.includes("Finalizar compra · R$"));
+    return Boolean(envioDireto || grupoFrete || botao);
+  });
   for (let indice = 0; indice < await grupos.count(); indice += 1) {
     const resposta = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
     await grupos.nth(indice).getByRole("radio").first().click();
@@ -63,6 +68,7 @@ for (const [largura, altura] of TAMANHOS) {
   const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, reducedMotion: "reduce" });
   for (const [nome, rota, loja] of PAGINAS) {
     const page = await ctx.newPage();
+    await viacep(page);
     await page.addInitScript((v) => localStorage.setItem("sh-loja", v), estado(loja));
     await page.goto(BASE + rota, { waitUntil: "networkidle" });
     if (rota === "/checkout") await preencherCheckout(page);
@@ -78,6 +84,22 @@ for (const [largura, altura] of TAMANHOS) {
     }
     await page.close();
   }
+
+  const direto = await ctx.newPage();
+  await viacep(direto);
+  await direto.addInitScript((v) => localStorage.setItem("sh-loja", v), estado());
+  await direto.goto(BASE + `/p/${DISP}`, { waitUntil: "networkidle" });
+  await direto.locator("button:visible").filter({ hasText: "Comprar agora" }).click();
+  await direto.waitForURL(/\/checkout\/direto$/);
+  await preencherCheckout(direto);
+  await direto.waitForTimeout(500);
+  await direto.screenshot({ path: `docs/screenshots/checkout-direto-${largura}.png`, fullPage: true });
+  await direto.getByRole("button", { name: /Finalizar compra · R\$/ }).click();
+  await direto.waitForURL(/\/pedido\/.+\/obrigado$/);
+  await direto.getByRole("heading", { name: "Pague com Pix" }).waitFor({ state: "visible" });
+  await direto.waitForTimeout(300);
+  await direto.screenshot({ path: `docs/screenshots/obrigado-direto-${largura}.png`, fullPage: true });
+  await direto.close();
 
   const conta = await ctx.newPage();
   const email = `captura-${largura}@exemplo.com`;
@@ -100,42 +122,6 @@ for (const [largura, altura] of TAMANHOS) {
   await conta.getByLabel("Código de 6 números").fill("123456");
   await conta.waitForURL(/\/conta\/pedidos$/);
   await conta.waitForTimeout(300);
-  await conta.screenshot({ path: `docs/screenshots/conta-pedidos-${largura}.png`, fullPage: true });
-
-  const idPedidoCaptura = "pedido-captura-54";
-  const pedidoCaptura = {
-    id: idPedidoCaptura,
-    criadoEm: "2026-12-18T12:00:00.000Z",
-    demonstracao: true,
-    pagamento: "pix",
-    statusPagamento: "pago",
-    itens: [{ slug: DISP, nome: "Samsung 980 500GB", valor: 17790, vendedorId: "vendedor-captura", vendedorNome: "Vendedor de demonstração" }],
-    grupos: [{ id: "vendedor-captura", vendedorId: "vendedor-captura", vendedorNome: "Vendedor de demonstração", itens: [{ slug: DISP, nome: "Samsung 980 500GB", valor: 17790, vendedorId: "vendedor-captura", vendedorNome: "Vendedor de demonstração" }], frete: 1500, prazoFrete: "2 a 4 dias úteis" }],
-    totais: { subtotal: 17790, frete: 1500, desconto: 0, total: 19290 },
-    email: email,
-    nome: "Ana Souza",
-    endereco: { cep: "01310100", rua: "Avenida Paulista", numero: "100", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" },
-    acompanhamento: {
-      estado: "entregue",
-      historico: [
-        { estado: "aguardando_pagamento", ocorridoEm: "2026-12-18T12:00:00.000Z" },
-        { estado: "pago", ocorridoEm: "2026-12-18T12:10:00.000Z" },
-        { estado: "enviado", ocorridoEm: "2026-12-19T08:30:00.000Z", motivo: "A transportadora recebeu a peça." },
-        { estado: "entregue", ocorridoEm: "2026-12-20T10:15:00.000Z" },
-      ],
-      rastreio: { codigo: "BR123456789", transportadora: "Correios", url: "https://rastreamento.example/pedido" },
-      prazoContestacaoAte: "2027-01-03T23:59:00.000Z",
-      podeConfirmarRecebimento: true,
-      podeAbrirDisputa: true,
-    },
-  };
-  await conta.route(`**/api/conta/pedidos/${idPedidoCaptura}`, (route) => route.fulfill({ json: pedidoCaptura }));
-  await conta.goto(`${BASE}/conta/pedidos/${idPedidoCaptura}`, { waitUntil: "networkidle" });
-  await conta.waitForSelector("text=Rastreio");
-  await conta.screenshot({ path: `docs/screenshots/pedido-detalhe-${largura}.png`, fullPage: true });
-  await conta.goto(`${BASE}/conta/pedidos/${idPedidoCaptura}/disputa`, { waitUntil: "networkidle" });
-  await conta.waitForSelector("text=Abrir disputa");
-  await conta.screenshot({ path: `docs/screenshots/pedido-disputa-${largura}.png`, fullPage: true });
   for (const [nome, rota] of [
     ["conta-dados", "/conta/dados"],
     ["conta-enderecos", "/conta/enderecos"],
@@ -149,7 +135,7 @@ for (const [largura, altura] of TAMANHOS) {
   }
   await conta.close();
   await ctx.close();
-  console.log(`screenshots ${largura}px: ${PAGINAS.length + 10}`);
+  console.log(`screenshots ${largura}px: ${PAGINAS.length + 9}`);
 }
 
 // Vídeo do fluxo de compra completo

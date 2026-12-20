@@ -43,7 +43,7 @@ export const CONDICOES: Record<
 
 /** Chaves de `especificacoes` que viram filtro em cada categoria. */
 export const FACETAS_SPEC: Record<CategoriaSlug, string[]> = {
-  "placas-de-video": ["Memória"],
+  "placas-de-video": ["Modelo", "Série", "Memória"],
   processadores: ["Socket", "Núcleos"],
   memorias: ["Tipo", "Capacidade", "Formato"],
   armazenamento: ["Interface", "Capacidade"],

@@ -219,6 +219,7 @@ const cotacaoSchema = z.object({
   indisponiveis: z.array(z.unknown()),
   grupos: z.array(z.unknown()),
   pagamento: z.enum(["pix", "cartao", "boleto"]),
+  promocoesAtivas: z.boolean(),
   meiosDisponiveis: z.array(z.enum(["pix", "cartao", "boleto"])),
   cartaoDisponivel: z.boolean(),
   totais: z.object({ subtotal: z.number().int().nonnegative(), frete: z.number().int().nonnegative().nullable(), desconto: z.number().int().nonnegative(), total: z.number().int().nonnegative().nullable() }),
@@ -244,7 +245,7 @@ export async function cotarCheckoutHttp(
     itens: parsed.data.itens as Produto[],
     indisponiveis: parsed.data.indisponiveis as Produto[],
     grupos: parsed.data.grupos as CotacaoCheckout["grupos"],
-    meiosDisponiveis: parsed.data.meiosDisponiveis.filter((meio) => meio !== "cartao"),
+    meiosDisponiveis: parsed.data.meiosDisponiveis,
     cartaoDisponivel: false,
   };
 }

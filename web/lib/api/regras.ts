@@ -3,6 +3,17 @@ export interface ParcelaRegra {
   taxaJuros: number;
 }
 
+export interface RegrasAnuncio {
+  /** Fração da venda retida pela plataforma, quando definida pela equipe. */
+  comissaoPercentual?: number;
+  prazoRevisaoDias?: number;
+  prazoEnvioDias?: number;
+  prazoRepasseDias?: number;
+  pisoPropostasMinimoPercentual?: number;
+  pisoPropostasMaximoPercentual?: number;
+  pisoPropostasPadraoPercentual?: number;
+}
+
 export interface Regras {
   descontoPix: number;
   parcelas: ParcelaRegra[];
@@ -10,6 +21,7 @@ export interface Regras {
   meiosPagamento: ("pix" | "cartao" | "boleto")[];
   expiracaoPixHoras: number;
   vencimentoBoletoDiasUteis: number;
+  anuncios?: RegrasAnuncio;
 }
 
 /** Valores de demonstração conforme as decisões padrão do plano. */
@@ -20,4 +32,5 @@ export const REGRAS_MOCK: Regras = {
   meiosPagamento: ["pix", "cartao", "boleto"],
   expiracaoPixHoras: 2,
   vencimentoBoletoDiasUteis: 3,
+  anuncios: { pisoPropostasMinimoPercentual: 50, pisoPropostasMaximoPercentual: 95, pisoPropostasPadraoPercentual: 70 },
 };

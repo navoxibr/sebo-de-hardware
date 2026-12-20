@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
 import { Frete } from "./frete";
 import { ComparaNovo } from "@/components/marca/compara-novo";
+import { ComparaReferencia } from "@/components/produto/compara-referencia";
 import { Preco } from "@/components/marca/preco";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -16,11 +17,11 @@ import { adicionarCarrinhoCliente, ErroCarrinhoCliente } from "@/lib/carrinho-cl
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
 import { formatarPreco } from "@/lib/format";
-import { produtoEstaDisponivel, type Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produto; prazoContestacaoDias: number }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: { produto: Produto; prazoContestacaoDias: number; referencia?: ReferenciaModelo | null; mensagensAtivas?: boolean }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -29,6 +30,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
   const contaCarregada = useConta((s) => s.carregado);
   const abrirMini = useLoja((s) => s.abrirMini);
   const [salvando, setSalvando] = useState(false);
+  const [comprandoDireto, setComprandoDireto] = useState(false);
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
 
@@ -47,14 +49,21 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
   }
 
   async function aoComprarAgora() {
-    if (fase === "pendente") return;
-    setFase("pendente");
+    if (fase === "pendente" || comprandoDireto) return;
+    setComprandoDireto(true);
     try {
-      await adicionarCarrinhoCliente(produto.slug);
-      router.push("/checkout");
+      const resposta = await fetch("/api/checkout/compra-direta", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ slug: produto.slug }),
+      });
+      const dados = await resposta.json() as { erro?: string };
+      if (!resposta.ok) throw new Error(dados.erro ?? "Não foi possível preparar o checkout.");
+      router.push("/checkout/direto");
     } catch (erro) {
-      setFase("parado");
-      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível preparar o checkout.");
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível preparar o checkout.");
+    } finally {
+      setComprandoDireto(false);
     }
   }
 
@@ -118,6 +127,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       <div className="flex flex-col gap-2">
         <Preco produto={produto} tamanho="lg" />
         <ComparaNovo produto={produto} />
+        <ComparaReferencia produto={produto} referencia={referencia} />
       </div>
 
       {indisponivel ? (
@@ -133,11 +143,33 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
         <>
           <div className="hidden gap-3 md:flex">
             {botaoAdicionar}
-            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoComprarAgora()}>
-              {fase === "pendente" ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          {mensagensAtivas && produto.vendedor?.id ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}
+            >
+              Perguntar ao vendedor
+            </Link>
+          ) : null}
+          {mensagensAtivas && produto.aceitaProposta ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}
+            >
+              Fazer proposta
+            </Link>
+          ) : null}
+          <div className="md:hidden">
+            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            </Button>
+            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
+          </div>
         </>
       )}
 
