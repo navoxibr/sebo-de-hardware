@@ -43,3 +43,13 @@ Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e camp
 - Fotos: as 61 do Unsplash são ilustrativas da categoria. Antes do lançamento, trocar por fotos reais de cada peça. Categorias com poucas fotos (armazenamento 3, fontes 2, headsets 2, webcams 1) repetem imagem.
 - Rotas de produto ou categoria inexistentes mostram a página de "não encontrada" com status 200 (limitação do Cache Components do Next 16).
 - Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. Cidade/UF e data de conta do vendedor aguardam perfil público no Back (#35 e #48). O endpoint de denúncia aguarda Back #12 e #48; o modo mock não persiste relatos. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
+
+## Card #19 — home e busca de GPUs
+
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: 89 testes passaram. Os testes cobrem atalhos baseados em anúncios disponíveis, sugestões de modelo, facetas Modelo/Série/VRAM, URL antiga de memória e navegação voltar.
+
+Capturas atualizadas para `/`, `/c/placas-de-video` e `/busca?q=rtx` em 375, 768 e 1440 px. A revisão axe das duas páginas de busca e home passou em desktop e mobile; os controles do carrossel mantêm pausa e movimento reduzido.
+
+Chrome DevTools, viewport 375 × 812, CPU 4×, Slow 4G e cache limpo: home LCP 1,22 s / CLS 0; categoria LCP 1,18 s / CLS 0; busca LCP 1,12 s / CLS 0. Console sem erros ou avisos. Medições locais do build de produção; API real não testada.
+
+As skills `frontend-design`, `impeccable`, `image-to-code`, `shadcn`, `migrate-radix-to-base`, `emil-design-eng`, `web-design-guidelines`, `webapp-testing`, `playwright-cli` e `chrome-devtools` foram aplicadas. O detector Impeccable final retornou 0 achados. A versão instalada do CLI não oferece os subcomandos `layout` e `distill`; as duas revisões foram feitas manualmente conforme as referências lidas.

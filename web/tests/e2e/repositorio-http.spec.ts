@@ -80,6 +80,42 @@ test("mapeia oferta, produto e vendedor; converte reais em centavos uma vez", ()
   expect(produto.status).toBe("disponivel");
 });
 
+test("mapeia selo e faixa de referência apenas quando os metadados explícitos são válidos", () => {
+  const documentado = mapearOfertaProduto(
+    { ...ofertaApi, metadata: { selo_anuncio: "documentado" } },
+    {
+      ...produtoApi,
+      metadata: {
+        ...produtoApi.metadata,
+        faixa_referencia: {
+          minimo_centavos: 110_000,
+          maximo_centavos: 150_000,
+          atualizada_em: "2026-10-01T12:00:00.000Z",
+        },
+      },
+    },
+  );
+  expect(documentado.seloAnuncio).toBe("documentado");
+  expect(documentado.faixaReferencia).toEqual({
+    minimo: 110_000,
+    maximo: 150_000,
+    atualizadaEm: "2026-10-01T12:00:00.000Z",
+  });
+
+  const semEvidencia = mapearOfertaProduto(
+    { ...ofertaApi, metadata: { selo_anuncio: "verificado" } },
+    {
+      ...produtoApi,
+      metadata: {
+        ...produtoApi.metadata,
+        faixa_referencia: { minimo_centavos: 150_000, maximo_centavos: 110_000 },
+      },
+    },
+  );
+  expect(semEvidencia.seloAnuncio).toBeUndefined();
+  expect(semEvidencia.faixaReferencia).toBeUndefined();
+});
+
 test("valida e mapeia regras de preço, pagamentos e prazos da API", () => {
   const resposta = respostaRegrasApiSchema.parse({
     rules: {

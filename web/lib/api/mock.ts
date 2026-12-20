@@ -1,4 +1,5 @@
 import { CATEGORIAS, FACETAS_SPEC } from "../config";
+import { correspondeFaceta, valorFaceta } from "../gpu";
 import { PRODUTOS } from "../mocks/catalogo";
 import { REGRAS_MOCK } from "./regras";
 import type { Condicao, FiltrosListagem, Produto, ResultadoListagem } from "../types";
@@ -26,7 +27,7 @@ function filtrar(base: Produto[], f: FiltrosListagem): Produto[] {
     if (f.marcas?.length && !f.marcas.includes(p.marca)) return false;
     if (f.specs) {
       for (const [chave, valores] of Object.entries(f.specs)) {
-        if (valores.length && !valores.includes(p.especificacoes[chave] ?? "")) return false;
+        if (!correspondeFaceta(p, chave, valores)) return false;
       }
     }
     if (f.precoMin !== undefined && p.precoPix < f.precoMin) return false;
@@ -88,7 +89,7 @@ export const repositorioMock: Repositorio = {
     if (filtros.categoria) {
       for (const chave of FACETAS_SPEC[filtros.categoria]) {
         const base = filtrar(PRODUTOS, { ...filtros, specs: { ...filtros.specs, [chave]: [] } });
-        specs[chave] = contar(base.map((p) => p.especificacoes[chave]).filter(Boolean));
+        specs[chave] = contar(base.map((p) => valorFaceta(p, chave)).filter(Boolean));
       }
     }
     const pix = filtrados.map((produto) => produto.precoPix);

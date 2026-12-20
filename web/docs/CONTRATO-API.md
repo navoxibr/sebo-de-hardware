@@ -88,6 +88,31 @@ O front aceita somente apelido, identificador, cidade, UF, tipo de pessoa e data
 
 O endpoint de denúncia ainda não existe. O contrato a confirmar com o Back (#12 e #48) é `POST /store/offers/{offer_id}/reports` com `reason` e `description`, resposta assíncrona e uma mensagem pública sem dados do denunciante. Enquanto isso, `POST /api/anuncios/denuncia` devolve sucesso somente no modo mock, marcado `persistida: false`; no modo HTTP responde `503`. A simulação não persiste nem encaminha o relato e não declara integração real.
 
+## Card #19 — home, busca e facetas de GPU
+
+A home usa o catálogo do repositório para mostrar atalhos apenas a modelos de GPU com oferta disponível. A busca segue para `/busca?q=...`; os atalhos filtram `/c/placas-de-video` por `spec_Modelo`. As facetas `Modelo`, `Série` e `Memória` são calculadas localmente a partir do modelo e das especificações. `Série` é uma classificação derivada do nome do modelo, e `Memória` usa a capacidade em GB. A leitura do filtro também aceita URLs antigas com o valor completo de memória, como `12GB GDDR6`.
+
+Na home em modo mock, os diferenciais de custódia e prazo de contestação estão identificados como demonstração. Em modo HTTP, a faixa usa texto genérico até a equipe validar as regras reais; não se declara custódia ou prazo de disputa integrado.
+
+A referência visual de hierarquia e espaçamento está em `docs/referencias/home-busca-gpu.png`; as capturas verificadas estão em `docs/screenshots/home-{375,768,1440}.png`, `listagem-placas-de-video-{375,768,1440}.png` e `busca-rtx-{375,768,1440}.png`.
+
+O Back ainda não oferece filtros/facetas de catálogo nem preço de referência. Se um anúncio tiver dados explícitos, o front pode ler os campos abaixo de `metadata` da oferta ou do produto; metadados ausentes ou inválidos não geram selo nem faixa. A faixa é expressa em centavos e não pode ser inferida de `preco_novo`.
+
+```json
+{
+  "metadata": {
+    "selo_anuncio": "declarado",
+    "faixa_referencia": {
+      "minimo_centavos": 85000,
+      "maximo_centavos": 112000,
+      "atualizada_em": "2026-10-01T12:00:00.000Z"
+    }
+  }
+}
+```
+
+`SeloAnuncio` aceita somente `declarado` ou `documentado`. O intervalo aceita somente inteiros não negativos com `maximo_centavos >= minimo_centavos`. O suporte e a origem pública desses metadados aguardam validação do Back (#34); a integração real não foi testada.
+
 ## Card #32 — identidade e textos PT-BR
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
