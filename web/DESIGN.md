@@ -152,3 +152,9 @@ Curva `cubic-bezier(0.23, 1, 0.32, 1)`; 120 / 200 / 320 ms. Só `transform`, `op
 A página de compra protegida mantém a estrutura de leitura e os tokens existentes. Esta prévia gerada serviu para orientar a hierarquia e o conteúdo, sem alterar a identidade visual:
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
+
+## Referência do card #54
+
+![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
+
+A prévia parte da tela de pedidos existente e mostra a hierarquia da conta, do resumo do pedido e do formulário. Ela não altera os tokens de cor, fonte, raio ou layout definidos acima.

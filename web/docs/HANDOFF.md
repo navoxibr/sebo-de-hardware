@@ -56,7 +56,7 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Frete por vendedor e no produto | mock local no modo mock; `store/shipping-options` e opções de frete existem no código do Back, mas a integração não foi exercitada em homologação |
 | Cupom `BEMVINDO` no modo mock | código de teste confinado a `lib/api/checkout/mock.ts`; validação HTTP aguarda o contrato de cotação do Back |
 | Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
-| Status do pedido | status do mock em memória; consulta de pedido, webhook e atualização real aguardam Back #42/#43 |
+| Acompanhamento do pedido | estados, timeline, rastreio, confirmação e disputa no mock; consultas completas e mutações reais aguardam Back #6/#7/#8/#15/#40/#45/#47 |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
 As regras de item único precisam ser aplicadas no Back no próprio checkout: validar e reservar a unidade atomicamente, recusar a segunda compra e devolver os slugs indisponíveis. O front mostra o `409`, remove essas peças e pede nova cotação. O mock exercita esse caminho localmente; não prova reserva real.
@@ -68,6 +68,7 @@ As regras de item único precisam ser aplicadas no Back no próprio checkout: va
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
 - Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
 - Os textos de compra protegida descrevem o fluxo planejado. Confirmar com o Back a custódia do pagamento, a confirmação de recebimento e o fluxo de contestação antes de chamar a integração de real.
+- #54: `GET /store/order-groups` e `GET /store/order-groups/:id` existem em `origin/dev`, com escopo por cliente, mas não retornam timeline, rastreio, prazo de contestação ou autorização para receber/disputar. O endpoint de shipment do vendedor recebe dados de rastreio sem expô-los na resposta do comprador. O mock exercita os estados, rastreio, prazo, confirmação e disputa; upload local simula progresso e guarda só metadados. Contrato completo e mutações aguardam Back #6/#7/#8/#15/#45/#47; API real não testada.
 - Avaliações de clientes: não existem, a aba não foi criada.
 
 ## 4. LGPD
