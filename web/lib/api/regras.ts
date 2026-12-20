@@ -3,6 +3,14 @@ export interface ParcelaRegra {
   taxaJuros: number;
 }
 
+export interface RegrasAnuncio {
+  /** Fração da venda retida pela plataforma, quando definida pela equipe. */
+  comissaoPercentual?: number;
+  prazoRevisaoDias?: number;
+  prazoEnvioDias?: number;
+  prazoRepasseDias?: number;
+}
+
 export interface Regras {
   descontoPix: number;
   parcelas: ParcelaRegra[];
@@ -10,6 +18,7 @@ export interface Regras {
   meiosPagamento: ("pix" | "cartao" | "boleto")[];
   expiracaoPixHoras: number;
   vencimentoBoletoDiasUteis: number;
+  anuncios?: RegrasAnuncio;
 }
 
 /** Valores de demonstração conforme as decisões padrão do plano. */

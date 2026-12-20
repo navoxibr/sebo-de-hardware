@@ -4,7 +4,7 @@ import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/vender", "/vender/anunciar", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -53,6 +53,12 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await page.locator('[data-slot="vendedor"]').getByRole("button", { name: "Denunciar anúncio" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
+  expect(await analisar()).toEqual([]);
+
+  await page.goto("/vender/anunciar?etapa=7");
+  await page.getByRole("button", { name: "Ver página completa" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Prévia da página do produto" })).toBeVisible();
+  await page.waitForTimeout(250);
   expect(await analisar()).toEqual([]);
 });
 

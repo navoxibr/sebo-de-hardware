@@ -59,6 +59,14 @@ Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-r
 - As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
 - O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
 
+## Card #55 — cadastro de anúncio (dependências de Back pendentes)
+
+Leitura de `sebo-backend` em `origin/dev` confirmou `POST /vendor/offers`, mas esse recurso exige sessão de vendedor (`seller_context`), `variant_id`, perfil de envio, preços e vínculo de inventário/localização. Não há no contrato atual um fluxo que crie o contexto de vendedor a partir da conta de cliente do Front, nem um endpoint de armazenamento de fotos ou uma resposta de revisão/publicação adequada ao cadastro deste card. Portanto, a tela não chama `POST /vendor/offers` e não declara integração real.
+
+O Front guarda o rascunho no navegador. As fotos são verificadas pelo conteúdo e guardadas localmente em IndexedDB; quando o serviço de upload não está disponível, não há envio de bytes a uma rota simulada. O rascunho não é persistido no Back e não acompanha o vendedor em outro navegador/dispositivo.
+
+`GET /api/anuncios/config` expõe se a publicação está ativa, regras comerciais disponíveis e disponibilidade do serviço de fotos. `SEBO_ANUNCIOS_PUBLICACAO_ATIVA` fica desligada por padrão (D9). `POST /api/anuncios/publicar` valida origem, sessão e identidade aprovada; em modo HTTP responde `503 contrato-vendedor-pendente`, pois os pré-requisitos acima não estão atendidos. No modo mock, responde `202 em_revisao` com mensagem explícita de que nada foi persistido. O upload em modo HTTP também responde `503` até existir contrato de mídia. Uma API real ainda precisa comprovar criação de variante/estoque, recebimento de imagens, envio para revisão, publicação e retorno de erros recuperáveis.
+
 ## Card #57 — vendedor e denúncia no anúncio
 
 `GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.

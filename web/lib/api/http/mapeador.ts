@@ -31,6 +31,16 @@ export function mapearRegrasApi(resposta: RespostaRegrasApi): Regras {
     meiosPagamento: resposta.rules.payment_methods,
     expiracaoPixHoras: resposta.rules.pix_expiration_hours,
     vencimentoBoletoDiasUteis: resposta.rules.boleto_due_days,
+    ...(resposta.rules.seller_commission_rate !== undefined || resposta.rules.listing_review_days !== undefined || resposta.rules.seller_shipping_days !== undefined || resposta.rules.payout_release_days !== undefined
+      ? {
+          anuncios: {
+            ...(resposta.rules.seller_commission_rate !== undefined ? { comissaoPercentual: resposta.rules.seller_commission_rate } : {}),
+            ...(resposta.rules.listing_review_days !== undefined ? { prazoRevisaoDias: resposta.rules.listing_review_days } : {}),
+            ...(resposta.rules.seller_shipping_days !== undefined ? { prazoEnvioDias: resposta.rules.seller_shipping_days } : {}),
+            ...(resposta.rules.payout_release_days !== undefined ? { prazoRepasseDias: resposta.rules.payout_release_days } : {}),
+          },
+        }
+      : {}),
   };
 }
 
