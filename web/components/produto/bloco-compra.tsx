@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, Share2, ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { Check, Heart, Share2, ShieldCheck, Truck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
@@ -11,37 +11,51 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { Preco } from "@/components/marca/preco";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { requisitarContaCliente } from "@/lib/api/conta/cliente";
+import { adicionarCarrinhoCliente, ErroCarrinhoCliente } from "@/lib/carrinho-cliente";
 import { useLoja } from "@/lib/carrinho";
-import { REGRAS } from "@/lib/config";
+import { useConta } from "@/lib/conta-cliente";
 import { formatarPreco } from "@/lib/format";
-import { precoPix } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto }: { produto: Produto }) {
+export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produto; prazoContestacaoDias: number }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
-  const salvo = useLoja((s) => s.salvos.includes(produto.slug));
-  const adicionar = useLoja((s) => s.adicionar);
+  const salvo = useConta((s) => s.salvos.includes(produto.slug));
+  const usuarioConta = useConta((s) => s.usuario);
+  const contaCarregada = useConta((s) => s.carregado);
   const abrirMini = useLoja((s) => s.abrirMini);
-  const alternarSalvo = useLoja((s) => s.alternarSalvo);
-  const vendido = produto.status === "vendido";
+  const [salvando, setSalvando] = useState(false);
+  const indisponivel = !produtoEstaDisponivel(produto.status);
+  const reservado = produto.status === "reservado";
 
-  function aoAdicionar() {
+  async function aoAdicionar() {
+    if (fase === "pendente") return;
     setFase("pendente");
-    setTimeout(() => {
-      adicionar(produto.slug);
+    try {
+      await adicionarCarrinhoCliente(produto.slug);
       setFase("feito");
       abrirMini(true);
       setTimeout(() => setFase("parado"), 2000);
-    }, 350);
+    } catch (erro) {
+      setFase("parado");
+      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível adicionar essa peça.");
+    }
   }
 
-  function aoComprarAgora() {
-    adicionar(produto.slug);
-    router.push("/checkout");
+  async function aoComprarAgora() {
+    if (fase === "pendente") return;
+    setFase("pendente");
+    try {
+      await adicionarCarrinhoCliente(produto.slug);
+      router.push("/checkout");
+    } catch (erro) {
+      setFase("parado");
+      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível preparar o checkout.");
+    }
   }
 
   async function aoCompartilhar() {
@@ -58,13 +72,33 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
     }
   }
 
+  async function aoAlternarSalvo() {
+    if (!usuarioConta) {
+      router.push(`/entrar?volta=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    setSalvando(true);
+    try {
+      const resposta = await requisitarContaCliente<{ salvos: string[] }>("/api/conta/salvos", {
+        metodo: "POST",
+        corpo: { slug: produto.slug, salvo: !salvo },
+      });
+      useConta.setState({ salvos: resposta.salvos });
+      toast.success(salvo ? "Peça removida dos salvos." : "Peça salva na sua conta.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível atualizar seus salvos.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   const botaoAdicionar =
     noCarrinho && fase === "parado" ? (
       <Link href="/carrinho" className={buttonVariants({ size: "lg", variant: "default", className: "flex-1" })}>
         <Check aria-hidden /> Ver no carrinho
       </Link>
     ) : (
-      <Button size="lg" className="flex-1" disabled={fase === "pendente"} onClick={aoAdicionar}>
+      <Button size="lg" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoAdicionar()}>
         {fase === "pendente" ? (
           <>
             <Spinner data-icon="inline-start" /> Adicionando…
@@ -86,10 +120,12 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
         <ComparaNovo produto={produto} />
       </div>
 
-      {vendido ? (
+      {indisponivel ? (
         <div className="flex flex-col gap-3">
           <p className="rounded-xl bg-foreground p-4 text-sm font-medium text-background">
-            Essa peça já foi vendida. Cada peça é única, mas outras iguais podem chegar.
+            {reservado
+              ? "Essa peça está reservada e não pode ser comprada agora."
+              : "Essa peça já foi vendida. Cada peça é única, mas outras iguais podem chegar."}
           </p>
           <AviseMe slug={produto.slug} modelo={`${produto.marca} ${produto.modelo}`} />
         </div>
@@ -97,24 +133,20 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
         <>
           <div className="hidden gap-3 md:flex">
             {botaoAdicionar}
-            <Button size="lg" variant="outline" className="flex-1" onClick={aoComprarAgora}>
-              Comprar agora
+            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoComprarAgora()}>
+              {fase === "pendente" ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
         </>
       )}
 
-      <Frete />
+      <Frete slug={produto.slug} />
 
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
           <ShieldCheck aria-hidden className="size-4 text-sucesso" />
-          {produto.garantiaDias} dias de garantia
-        </li>
-        <li className="flex items-center gap-2">
-          <Undo2 aria-hidden className="size-4 text-sucesso" />
-          {REGRAS.diasParaDevolver} dias para devolver
+          <Link href="/compra-protegida" className="underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
         </li>
         <li className="flex items-center gap-2">
           <Truck aria-hidden className="size-4 text-sucesso" />
@@ -123,9 +155,9 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       </ul>
 
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" aria-pressed={salvo} onClick={() => alternarSalvo(produto.slug)}>
+        <Button variant="outline" size="sm" aria-pressed={salvo} disabled={!contaCarregada || salvando} onClick={() => void aoAlternarSalvo()}>
           <Heart aria-hidden className={salvo ? "fill-current text-destructive" : ""} />
-          {salvo ? "Salva" : "Salvar"}
+          {salvando ? "Salvando…" : salvo ? "Salva" : usuarioConta ? "Salvar" : "Entre para salvar"}
         </Button>
         <Button variant="outline" size="sm" onClick={aoCompartilhar}>
           <Share2 aria-hidden /> Compartilhar
@@ -133,10 +165,10 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       </div>
 
       {/* Barra de compra fixa no mobile */}
-      {vendido ? null : (
+      {indisponivel ? null : (
         <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
           <div className="min-w-0">
-            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
+            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(produto.precoPix)}</p>
             <p className="text-xs">no Pix</p>
           </div>
           {botaoAdicionar}

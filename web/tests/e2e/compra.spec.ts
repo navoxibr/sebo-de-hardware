@@ -9,19 +9,28 @@ test.describe("página de produto", () => {
   test("adiciona ao carrinho, abre o painel e mantém depois de recarregar", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
-    await expect(page.getByRole("button", { name: /Adicionando/ })).toBeVisible();
     await expect(page.getByRole("dialog").getByText("Seu carrinho")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("link", { name: "Carrinho, 1 item" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("link", { name: "Carrinho, 1 item" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Ver no carrinho" }).first()).toBeVisible();
+    const cookie = (await page.context().cookies()).find((item) => item.name === "sebo_carrinho");
+    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax" });
+    const estado = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{}").state);
+    expect(estado.itens).toBeUndefined();
+    expect(estado.pedidos).toBeUndefined();
   });
 
   test("salva, copia o link e explica a condição", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("salvos-card-51@exemplo.com");
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    await page.getByLabel("Código de 6 números").fill("123456");
+    await expect(page).toHaveURL(/\/conta\/pedidos$/);
     await page.goto(PECA_DISPONIVEL);
-    await page.getByRole("button", { name: /^Salvar/ }).click();
+    await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByRole("button", { name: /^Salva/ })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Compartilhar" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(PECA_DISPONIVEL);
@@ -37,7 +46,8 @@ test.describe("página de produto", () => {
     await page.getByLabel("Calcule o frete").fill("01310100");
     await page.getByRole("button", { name: "Calcular" }).click();
     await expect(page.getByText("Entrega para São Paulo, SP")).toBeVisible();
-    await expect(page.getByText(/SEDEX/)).toBeVisible();
+    await expect(page.getByText("Econômico")).toBeVisible();
+    await expect(page.getByText("Expresso")).toBeVisible();
   });
 
   test("peça vendida não tem compra e cria aviso", async ({ page }) => {
@@ -115,6 +125,7 @@ test.describe("carrinho e checkout", () => {
   test("cupom inválido e válido", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
     await page.getByLabel("Cupom de desconto").fill("xx");
     await page.getByRole("button", { name: "Aplicar" }).click();
     await expect(page.getByText(/não existe ou já venceu/)).toBeVisible();
@@ -137,33 +148,172 @@ test.describe("carrinho e checkout", () => {
     await expect(page.getByText("Valeu pela resposta!")).toBeVisible();
     await page.reload();
     await expect(visivel(page, "h1")).toHaveText("Obrigado, Ana!");
+    const estado = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{}").state);
+    expect(estado.itens).toBeUndefined();
+    expect(estado.pedidos).toBeUndefined();
   });
 
-  test("cartão inválido é recusado e cartão válido aprova", async ({ page }) => {
+  test("cartão fica indisponível sem gateway e a loja não pede PAN nem CVV", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
     await preencherEntrega(page);
-    await page.getByText("Cartão de crédito").click();
-    await page.getByLabel("Número do cartão").fill("1234 5678 9012 3456");
+    await expect(page.getByRole("radio", { name: /Cartão de crédito/ })).toBeDisabled();
+    await expect(page.getByLabel(/Número do cartão|Validade|Código de segurança|Nome no cartão/)).toHaveCount(0);
+    await expect(page.getByText(/gateway seguro não estiver configurado/)).toBeVisible();
+    const resposta = await page.evaluate(async () => {
+      const retorno = await fetch("/api/pedidos", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "ana@exemplo.com", nome: "Ana Souza", cpf: "52998224725",
+          endereco: { cep: "01310100", rua: "Avenida Paulista", numero: "100", complemento: "", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" },
+          pagamento: "cartao", fretes: {},
+        }),
+      });
+      return { status: retorno.status, corpo: await retorno.json() };
+    });
+    expect(resposta).toMatchObject({ status: 409, corpo: { codigo: "gateway-indisponivel" } });
+  });
+
+  test("duplo envio usa a mesma chave e abre um único pedido", async ({ page }) => {
+    const ids: string[] = [];
+    page.on("response", async (resposta) => {
+      if (resposta.url().endsWith("/api/pedidos") && resposta.request().method() === "POST") {
+        const corpo = await resposta.json() as { pedido?: { id: string } };
+        if (corpo.pedido?.id) ids.push(corpo.pedido.id);
+      }
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await page.locator('form[aria-label="Finalizar compra"]').evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    await expect.poll(() => ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(1);
+  });
+
+  test("cotação agrupa dois vendedores e exige um frete por grupo", async ({ page }) => {
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
+    await page.goto("/p/kingston-a400-240gb-0049");
+    await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
+    await page.goto("/checkout");
+    await preencherEntrega(page);
+    await expect(page.getByRole("radiogroup", { name: /Entrega de/ })).toHaveCount(2);
+    await expect(page.getByText(/Os vendedores enviam separadamente/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Finalizar compra · R\$/ })).toBeEnabled();
+  });
+
+  test("boleto gera linha digitável e PDF de demonstração", async ({ page }) => {
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    const respostaCotacao = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
+    await page.getByRole("radio", { name: /Boleto/ }).click();
+    await respostaCotacao;
     await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
-    await expect(page.getByText("Número do cartão inválido.")).toBeVisible();
-    await page.getByLabel("Número do cartão").fill("4242 4242 4242 4242");
-    await page.getByLabel("Validade").fill("12/30");
-    await page.getByLabel("Código de segurança").fill("123");
-    await page.getByLabel("Nome no cartão").fill("ANA SOUZA");
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    await expect(page.getByText("Boleto de demonstração. Não pague este documento.")).toBeVisible();
+    await expect(page.locator("section[aria-labelledby='boleto'] p.font-mono")).toContainText("00000.00000");
+    const baixar = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Baixar boleto em PDF" }).click();
+    expect(await (await baixar).failure()).toBeNull();
+  });
+
+  test("Pix pausa em aba oculta e para quando a API confirma pagamento", async ({ page }) => {
+    let consultas = 0;
+    await page.route("**/api/pedidos/*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      consultas += 1;
+      const resposta = await route.fetch();
+      const pedido = await resposta.json() as { statusPagamento: string };
+      if (consultas >= 2) pedido.statusPagamento = "pago";
+      await route.fulfill({ response: resposta, json: pedido });
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
     await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
-    await expect(page).toHaveURL(/obrigado$/);
-    await expect(page.getByText(/Pagamento aprovado/)).toBeVisible();
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    await expect.poll(() => consultas).toBe(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(5200);
+    expect(consultas).toBe(1);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.getByText("O pagamento foi confirmado pela API.")).toBeVisible();
+    await page.waitForTimeout(5200);
+    expect(consultas).toBe(2);
+  });
+
+  test("Pix vencido pode ser regenerado", async ({ page }) => {
+    await page.route("**/api/pedidos/*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const resposta = await route.fetch();
+      const pedido = await resposta.json() as { statusPagamento: string };
+      pedido.statusPagamento = "expirado";
+      await route.fulfill({ response: resposta, json: pedido });
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    await expect(page.getByText("Este Pix venceu.")).toBeVisible();
+    await page.getByRole("button", { name: "Gerar outro Pix" }).click();
+    await expect(page.getByText(/Pague em até/)).toBeVisible();
+    await expect(page.locator("svg title")).toHaveCount(1);
+  });
+
+  test("peça que some ao confirmar o pedido é removida e o total se atualiza", async ({ page }) => {
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await page.route("**/api/pedidos", (route) => route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ erro: "Uma ou mais peças ficaram indisponíveis.", codigo: "itens-indisponiveis", detalhes: { slugs: ["samsung-980-500gb-0062"] } }),
+    }));
+    await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
+    await expect(page.getByRole("heading", { name: "Seu carrinho está vazio." })).toBeVisible();
+    const carrinho = await page.evaluate(async () => (await (await fetch("/api/carrinho", { cache: "no-store" })).json()).itens);
+    expect(carrinho).toEqual([]);
   });
 
   test("peça vendida no carrinho fica fora do total e do checkout", async ({ page }) => {
-    await page.goto("/");
-    await page.evaluate(() => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("__legacy_cart_seeded")) return;
+      sessionStorage.setItem("__legacy_cart_seeded", "1");
       localStorage.setItem("sh-loja", JSON.stringify({ state: { itens: ["samsung-980-500gb-0062", "fortrek-ps-500w-0079"], salvos: [], alertas: {}, pedidos: [], enderecos: [], usuario: null }, version: 0 }));
     });
     await page.goto("/carrinho");
     await expect(page.getByText(/foi vendida/).first()).toBeVisible();
     await page.goto("/checkout");
+    await preencherEntrega(page);
     await expect(page.locator("aside:visible li")).toHaveCount(1);
+    await expect(page.getByText(/ficaram reservada\(s\) ou foram vendidas/)).toBeVisible();
+    await page.getByRole("button", { name: "Remover indisponíveis" }).click();
+    await expect(page.getByText(/ficaram reservada\(s\) ou foram vendidas/)).toHaveCount(0);
+    await expect(page.locator("aside:visible li")).toHaveCount(1);
+  });
+
+  test("sem opção de frete para o CEP, o checkout explica o bloqueio", async ({ page }) => {
+    await page.route("https://viacep.com.br/**", (route) => route.fulfill({ json: { logradouro: "Avenida Paulista", bairro: "Bela Vista", localidade: "São Paulo", uf: "SP" } }));
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Nome completo").fill("Ana Souza");
+    await page.getByLabel("CPF").fill("52998224725");
+    await page.getByLabel("CEP").fill("99999999");
+    await expect(page.getByText(/Não há opções de entrega para esse CEP/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Finalizar compra · frete pendente/ })).toBeEnabled();
   });
 });

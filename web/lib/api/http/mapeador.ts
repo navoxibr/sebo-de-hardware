@@ -1,0 +1,187 @@
+import { CATEGORIAS } from "@/lib/config";
+import { REGRAS_MOCK, type Regras } from "@/lib/api/regras";
+import { precificarProduto } from "@/lib/api/precificar";
+import type { CategoriaSlug, Condicao, Produto, VendedorProduto } from "@/lib/types";
+import { ErroApi } from "./erro";
+import type { OfertaApi, ProdutoApi, RespostaRegrasApi } from "./esquemas";
+
+const paraTexto = (valor: unknown): string | undefined => {
+  if (typeof valor === "string" && valor.trim()) return valor.trim();
+  if (typeof valor === "number" && Number.isFinite(valor)) return String(valor);
+  return undefined;
+};
+
+/** Medusa envia os valores monetários em reais; o domínio do front guarda centavos. */
+export function reaisParaCentavos(valor: number | string): number {
+  const reais = Number(valor);
+  if (!Number.isFinite(reais) || reais < 0) {
+    throw new ErroApi("A loja enviou um preço inválido.", "resposta-invalida");
+  }
+  return Math.round(reais * 100);
+}
+
+export function mapearRegrasApi(resposta: RespostaRegrasApi): Regras {
+  return {
+    descontoPix: resposta.rules.pix_discount_rate,
+    parcelas: resposta.rules.installments.map((parcela) => ({
+      quantidade: parcela.count,
+      taxaJuros: parcela.interest_rate,
+    })).sort((a, b) => a.quantidade - b.quantidade),
+    prazoContestacaoDias: resposta.rules.receiving_dispute_window_days,
+    meiosPagamento: resposta.rules.payment_methods,
+    expiracaoPixHoras: resposta.rules.pix_expiration_hours,
+    vencimentoBoletoDiasUteis: resposta.rules.boleto_due_days,
+  };
+}
+
+function normalizar(valor: string): string {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[_\s]+/g, "-");
+}
+
+function mapearCategoria(produto: ProdutoApi): CategoriaSlug {
+  const handle = produto.categories?.find((categoria) => categoria.handle)?.handle
+    ?? paraTexto(produto.metadata?.categoria);
+  const categoria = CATEGORIAS.find((item) => item.slug === handle);
+  if (!categoria) {
+    throw new ErroApi("A loja enviou uma categoria que ainda não existe no catálogo do Sebo.", "resposta-invalida");
+  }
+  return categoria.slug;
+}
+
+function mapaEspecificacoes(produto: ProdutoApi): Record<string, string> {
+  const especificacoes: Record<string, string> = {};
+  for (const atributo of produto.product_attribute_values ?? []) {
+    const nome = atributo.attribute?.name ?? atributo.attribute?.handle;
+    const valor = paraTexto(atributo.name ?? atributo.value);
+    if (nome && valor) especificacoes[nome] = valor;
+  }
+  for (const atributo of produto.scoped_attributes ?? []) {
+    const nome = atributo.name ?? atributo.handle;
+    const valores = atributo.values?.map((valor) => valor.name ?? valor.handle).filter((v): v is string => !!v);
+    if (nome && valores?.length) especificacoes[nome] = valores.join(", ");
+  }
+  const extras = produto.metadata?.especificacoes;
+  if (extras && typeof extras === "object" && !Array.isArray(extras)) {
+    for (const [chave, valor] of Object.entries(extras)) {
+      const texto = paraTexto(valor);
+      if (texto) especificacoes[chave] = texto;
+    }
+  }
+  return especificacoes;
+}
+
+function mapearCondicao(oferta: OfertaApi, produto: ProdutoApi): Condicao {
+  const valor = normalizar(oferta.condition?.code ?? oferta.condition?.label ?? paraTexto(produto.metadata?.condicao) ?? "");
+  if (["impecavel", "excellent", "like-new", "new"].includes(valor)) return "impecavel";
+  if (["muito-bom", "very-good", "verygood"].includes(valor)) return "muito-bom";
+  if (["bom", "good", "used", "fair"].includes(valor)) return "bom";
+  if (["com-marcas", "with-marks", "marked", "poor"].includes(valor)) return "com-marcas";
+  throw new ErroApi("A loja enviou uma condição que ainda não foi mapeada.", "resposta-invalida");
+}
+
+function mapearPreco(oferta: OfertaApi): number {
+  const calculado = oferta.calculated_price;
+  if (calculado?.currency_code?.toLowerCase() === "brl") {
+    const valor = calculado.calculated_amount_without_tax ?? calculado.calculated_amount;
+    if (valor !== undefined) return reaisParaCentavos(valor);
+  }
+  const preco = oferta.prices?.find((item) => item.currency_code.toLowerCase() === "brl");
+  if (!preco) throw new ErroApi("A oferta não tem preço em reais.", "resposta-invalida");
+  return reaisParaCentavos(preco.amount);
+}
+
+function mapearVendedor(oferta: OfertaApi): VendedorProduto | undefined {
+  const nome = oferta.seller?.name?.trim();
+  const id = oferta.seller?.id ?? oferta.seller_id;
+  if (!nome || !id) return undefined;
+  return {
+    id,
+    nome,
+    ...(oferta.seller?.handle ? { slug: oferta.seller.handle } : {}),
+    ...(oferta.seller?.logo ? { logo: oferta.seller.logo } : {}),
+  };
+}
+
+function mapearStatus(oferta: OfertaApi): Produto["status"] {
+  const statusMetadata = normalizar(paraTexto(oferta.metadata?.status) ?? "");
+  const quantidadeReservada = oferta.inventory_item_link?.flatMap((link) =>
+    link.inventory_item?.location_levels ?? [],
+  ).reduce((total, nivel) => total + (nivel.reserved_quantity ?? 0), 0) ?? 0;
+  const quantidadeEstocada = oferta.inventory_item_link?.flatMap((link) =>
+    link.inventory_item?.location_levels ?? [],
+  ).reduce((total, nivel) => total + (nivel.stocked_quantity ?? 0), 0) ?? 0;
+  if (oferta.metadata?.reservado === true || ["reservado", "reserved"].includes(statusMetadata)) return "reservado";
+  if (["vendido", "sold"].includes(statusMetadata)) return "vendido";
+  if (quantidadeReservada > 0 && quantidadeEstocada <= quantidadeReservada) return "reservado";
+  if ((oferta.in_stock === false || oferta.inventory_quantity === 0) && quantidadeReservada > 0) return "reservado";
+  if (oferta.in_stock === false || oferta.inventory_quantity === 0) return "vendido";
+  return "disponivel";
+}
+
+export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi, regras: Regras = REGRAS_MOCK): Produto {
+  if (oferta.product_id !== produto.id) {
+    throw new ErroApi("A oferta recebida não corresponde ao produto.", "resposta-invalida");
+  }
+  const categoriaSlug = mapearCategoria(produto);
+  const categoria = CATEGORIAS.find((item) => item.slug === categoriaSlug)!;
+  const especificacoes = mapaEspecificacoes(produto);
+  const titulo = produto.title.trim();
+  const marca = paraTexto(produto.metadata?.marca ?? produto.metadata?.brand) ?? titulo.split(/\s+/)[0] ?? titulo;
+  const modelo = paraTexto(produto.metadata?.modelo ?? produto.metadata?.model ?? produto.subtitle)
+    ?? (titulo.slice(marca.length).trim() || titulo);
+  const metadata = produto.metadata ?? {};
+  const imagens = [...new Set([
+    ...(produto.images ?? []).map((imagem) => imagem.url),
+    ...(produto.thumbnail ? [produto.thumbnail] : []),
+  ])];
+  const status = mapearStatus(oferta);
+  const novoReais = metadata.preco_novo ?? metadata.precoNovo;
+  const precoNovo = novoReais === undefined ? undefined : reaisParaCentavos(String(novoReais));
+  const preco = mapearPreco(oferta);
+  const precoNovoFinal = precoNovo ?? preco;
+  const data = oferta.created_at ?? produto.created_at ?? new Date(0).toISOString();
+  const ficha = metadata.ficha && typeof metadata.ficha === "object" ? metadata.ficha as Record<string, unknown> : {};
+  const testesMetadata = Array.isArray(metadata.testes) ? metadata.testes : [];
+  const testes = testesMetadata.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const registro = item as Record<string, unknown>;
+    const nomeTeste = paraTexto(registro.nome);
+    const resultado: "aprovado" | "atencao" | undefined = registro.resultado === "aprovado"
+      ? "aprovado"
+      : registro.resultado === "atencao"
+        ? "atencao"
+        : undefined;
+    const detalhe = paraTexto(registro.detalhe);
+    return nomeTeste && resultado && detalhe ? [{ nome: nomeTeste, resultado, detalhe }] : [];
+  });
+
+  return {
+    id: oferta.id,
+    slug: produto.handle,
+    categoria: categoriaSlug,
+    marca,
+    modelo,
+    condicao: mapearCondicao(oferta, produto),
+    status,
+    ...(mapearVendedor(oferta) ? { vendedor: mapearVendedor(oferta) } : {}),
+    preco,
+    ...precificarProduto(preco, precoNovoFinal, regras),
+    precoNovo: precoNovoFinal,
+    etiqueta: categoria.etiquetaChaves.map((rotulo) => ({
+      rotulo,
+      valor: especificacoes[rotulo] ?? "Não informado",
+    })) as Produto["etiqueta"],
+    codigo: oferta.sku ?? oferta.product_variant?.sku ?? oferta.id,
+    especificacoes,
+    testes,
+    ficha: {
+      lote: paraTexto(ficha.lote) ?? oferta.sku ?? oferta.id,
+      origem: paraTexto(ficha.origem) ?? oferta.seller?.name ?? "Vendedor da oferta",
+      usoEstimado: paraTexto(ficha.usoEstimado ?? ficha.uso_estimado) ?? "Não informado",
+      recebidoEm: paraTexto(ficha.recebidoEm ?? ficha.recebido_em) ?? data,
+    },
+    imagens,
+    fotosIlustrativas: metadata.fotos_ilustrativas === true || imagens.length === 0,
+    criadoEm: data,
+  };
+}

@@ -104,6 +104,10 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
+## Prévia de verificação de identidade
+
+`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
+
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |
@@ -143,6 +147,46 @@ Curva `cubic-bezier(0.23, 1, 0.32, 1)`; 120 / 200 / 320 ms. Só `transform`, `op
 
 ## Do's and Don'ts
 
-**Faça:** fundo branco; foto em todo card; condição, garantia e comparação com o novo perto do preço; texto técnico e direto.
+**Faça:** fundo branco; foto em todo card; condição, informação de compra protegida e comparação com o novo perto do preço; texto técnico e direto. Identifique claramente quando os testes são informados pelo vendedor.
 
 **Não faça:** blocos de cor saturada como fundo; mascote ou toupeira desenhada; título gigante; pílula em tudo; marquee; texto brincalhão; sombra em todo card; selo colorido repetido em cada card.
+
+## Referência do card #53
+
+A página de compra protegida mantém a estrutura de leitura e os tokens existentes. Esta prévia gerada serviu para orientar a hierarquia e o conteúdo, sem alterar a identidade visual:
+
+![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
+
+## Referência do card #54
+
+![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
+
+A prévia parte da tela de pedidos existente e mostra a hierarquia da conta, do resumo do pedido e do formulário. Ela não altera os tokens de cor, fonte, raio ou layout definidos acima.
+
+## Referências do card #25
+
+![Prévia da lista Minhas vendas](docs/referencias/minhas-vendas-lista.png)
+
+![Prévia do detalhe de uma venda](docs/referencias/minhas-vendas-detalhe.png)
+
+As referências mantêm o cabeçalho e a navegação da conta. Na lista, cada venda é uma linha com produto, estado, próximo passo e prazo, ordenada pela postagem que vence primeiro. No detalhe, o resumo do produto vem antes da custódia; etiqueta, endereço e fotos ficam em seções abertas, com as fotos exigidas antes de marcar o envio. A ramificação “Em disputa” é uma alternativa após “Entregue”, separada de “Concluído”. Endereço e dados do comprador só aparecem depois do pagamento. Os tokens existentes continuam iguais.
+
+## Referências do card #26
+
+![Prévia do status da disputa no pedido](docs/referencias/disputa-status.png)
+
+![Prévia do repasse bloqueado para o vendedor](docs/referencias/disputa-repasse-bloqueado.png)
+
+As prévias usam somente cores, fontes e raios existentes. O status mostra as quatro etapas da disputa; no mobile, a lista quebra em duas colunas para manter rótulos legíveis. A seção do vendedor destaca bloqueio, motivo e próximo passo; o valor mostrado é o registro de demonstração do mock. Resultado e valores de uma disputa real vêm da API.
+
+## Referência do card #58
+
+![Prévia da fila de revisão do painel da equipe](docs/referencias/equipe-revisao-previa.png)
+
+A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e navegação lateral no ritmo da área da conta. A fila mostra o motivo da revisão e leva a decisão para a tela do anúncio, onde a equipe informa o motivo. Os registros ilustrados são fictícios; conteúdo e decisões reais dependem dos contratos do Back.
+
+## Referência do card #28
+
+![Prévia ilustrativa da fila de riscos](docs/previews/admin-riscos-conceito.png)
+
+A prévia foi gerada a partir da captura do painel do card #58. Mantém o cabeçalho interno, as cores, a tipografia e os raios existentes. Os sinais usam prioridade e explicação em texto; são indícios para revisão, nunca acusações. Os dados são fictícios.

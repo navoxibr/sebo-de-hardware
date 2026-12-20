@@ -4,21 +4,22 @@ import Link from "next/link";
 import { LinhaItem } from "./linha-item";
 import { CardProduto } from "@/components/produto/card-produto";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
-import { precoPix, valorParcela } from "@/lib/preco";
-import type { Produto } from "@/lib/types";
+import { removerCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { produtoEstaDisponivel, type Produto } from "@/lib/types";
+import { toast } from "sonner";
 
 export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
   const slugs = useLoja((s) => s.itens);
-  const remover = useLoja((s) => s.remover);
-  const { produtos, carregando } = useProdutos(slugs);
-  const disponiveis = produtos.filter((p) => p.status === "disponivel");
-  const vendidos = produtos.filter((p) => p.status === "vendido");
-  const totalPix = disponiveis.reduce((n, p) => n + precoPix(p), 0);
-  const totalLista = disponiveis.reduce((n, p) => n + p.preco, 0);
+  const produtos = useLoja((s) => s.produtosCarrinho);
+  const subtotal = useLoja((s) => s.subtotalCarrinho);
+  const vendedores = useLoja((s) => s.vendedoresCarrinho);
+  const carregado = useLoja((s) => s.carrinhoCarregado);
+  const disponiveis = produtos.filter((p) => produtoEstaDisponivel(p.status));
+  const indisponiveis = produtos.filter((p) => !produtoEstaDisponivel(p.status));
+
+  if (!carregado) return <p role="status">Carregando carrinho…</p>;
 
   if (slugs.length === 0) {
     return (
@@ -47,39 +48,30 @@ export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-12">
       <div>
-        {carregando ? (
-          <p role="status" className="py-8">Carregando…</p>
-        ) : (
-          <ul className="divide-y divide-border border-y border-border">
-            {produtos.map((p) => (
-              <LinhaItem key={p.slug} produto={p} />
-            ))}
-          </ul>
-        )}
+        <ul className="divide-y divide-border border-y border-border">
+          {produtos.map((p) => (
+            <LinhaItem key={p.slug} produto={p} />
+          ))}
+        </ul>
         <p className="mt-4 text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho até o pagamento.</p>
+        {vendedores.length > 1 ? <p className="mt-2 rounded-xl bg-creme-escuro p-3 text-sm">Seu carrinho reúne {vendedores.length} vendedores. No checkout, cada vendedor terá um grupo de entrega e a loja criará um pedido por vendedor.</p> : null}
       </div>
 
       <aside aria-label="Resumo" className="h-fit rounded-bloco border border-border bg-papel p-6 lg:sticky lg:top-40">
         <h2 className="font-sans! text-lg font-semibold">Resumo</h2>
         <dl className="mt-4 flex flex-col gap-2 text-sm">
           <div className="flex justify-between">
-            <dt>{disponiveis.length} {disponiveis.length === 1 ? "peça" : "peças"}</dt>
-            <dd className="tabular-nums">{formatarPreco(totalPix)} no Pix</dd>
+            <dt>Subtotal de {disponiveis.length} {disponiveis.length === 1 ? "peça" : "peças"}</dt>
+            <dd className="tabular-nums">{formatarPreco(subtotal)}</dd>
           </div>
-          <div className="flex justify-between text-tinta-suave">
-            <dt>No cartão</dt>
-            <dd className="tabular-nums">
-              {REGRAS.parcelasMax}× de {formatarPreco(valorParcela(totalLista, REGRAS.parcelasMax))}
-            </dd>
-          </div>
-          <p className="text-tinta-suave">Frete calculado no checkout.</p>
+          <p className="text-tinta-suave">Frete, descontos e total confirmados pela loja no checkout.</p>
         </dl>
 
-        {vendidos.length > 0 ? (
+        {indisponiveis.length > 0 ? (
           <div className="mt-4 rounded-xl bg-creme-escuro p-3 text-sm">
-            <p>{vendidos.length} {vendidos.length === 1 ? "peça foi vendida" : "peças foram vendidas"} e não entra no total.</p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => vendidos.forEach((p) => remover(p.slug))}>
-              Remover vendidas
+            <p>{indisponiveis.length} {indisponiveis.length === 1 ? "peça está indisponível" : "peças estão indisponíveis"} e não entram no total.</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => void Promise.all(indisponiveis.map((p) => removerCarrinhoCliente(p.slug))).catch((erro: unknown) => toast.error(erro instanceof Error ? erro.message : "Não foi possível remover as peças."))}>
+              Remover indisponíveis
             </Button>
           </div>
         ) : null}

@@ -93,7 +93,7 @@
 :root {
   --creme: #f5e8e2; /* uso raro: faixa institucional */
   --brand-ink: #3f5a63;
-  --banner: #e0693f; /* laranja do banner do hero e da faixa de garantias (texto escuro: 4,7:1) */
+  --banner: #e0693f; /* laranja do banner do hero e da faixa superior (texto escuro: 4,7:1) */
   --creme-escuro: #f5f6f6; /* superfície alternativa (cinza muito claro) */
   --papel: #ffffff;
   --tinta: #17252a;
@@ -205,6 +205,25 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #etiqueta-envio,
+  #etiqueta-envio * {
+    visibility: visible !important;
+  }
+
+  #etiqueta-envio {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border: 0;
   }
 }
 

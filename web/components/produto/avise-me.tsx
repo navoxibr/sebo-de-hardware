@@ -7,33 +7,44 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useLoja } from "@/lib/carrinho";
+import { requisitarContaCliente } from "@/lib/api/conta/cliente";
+import { useConta } from "@/lib/conta-cliente";
 
 /** Peça vendida: cadastra e-mail para avisar quando aparecer outra igual. */
 export function AviseMe({ slug, modelo }: { slug: string; modelo: string }) {
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const emailSalvo = useLoja((s) => s.alertas[slug]);
-  const criarAlerta = useLoja((s) => s.criarAlerta);
+  const emailSalvo = useConta((s) => s.alertas[slug]);
+  const [emailConfirmado, setEmailConfirmado] = useState<string>();
+  const [ocupado, setOcupado] = useState(false);
 
-  function enviar(e: React.FormEvent<HTMLFormElement>) {
+  async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const email = String(new FormData(e.currentTarget).get("email") ?? "").trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) {
       setErro("Digite um e-mail válido, como nome@exemplo.com.");
       return;
     }
-    criarAlerta(slug, email);
+    setOcupado(true);
     setErro(null);
-    setAberto(false);
-    toast.success(`Combinado. Avisamos em ${email} quando chegar outra igual.`);
+    try {
+      await requisitarContaCliente<{ ok: true }>("/api/alertas", { metodo: "POST", corpo: { slug, email } });
+      setEmailConfirmado(email);
+      setAberto(false);
+      toast.success("Aviso criado. Vamos escrever quando chegar outra peça.");
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : "Não foi possível criar o aviso. Tente novamente.");
+    } finally {
+      setOcupado(false);
+    }
   }
 
-  if (emailSalvo) {
+  if (emailSalvo || emailConfirmado) {
+    const emailAviso = emailSalvo || emailConfirmado;
     return (
       <p className="flex items-center gap-2 rounded-xl bg-sucesso-fundo p-4 text-sm font-medium text-sucesso">
         <Check aria-hidden className="size-4" />
-        Vamos avisar em {emailSalvo} quando chegar outra igual.
+        Vamos avisar em {emailAviso} quando chegar outra igual.
       </p>
     );
   }
@@ -50,7 +61,7 @@ export function AviseMe({ slug, modelo }: { slug: string; modelo: string }) {
             Deixe seu e-mail e avisamos quando chegar outra {modelo} no estoque.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={enviar} className="flex flex-col gap-4" noValidate>
+        <form onSubmit={(evento) => void enviar(evento)} className="flex flex-col gap-4" noValidate>
           <Field data-invalid={erro ? true : undefined}>
             <FieldLabel htmlFor="email-aviso">E-mail</FieldLabel>
             <Input
@@ -65,7 +76,7 @@ export function AviseMe({ slug, modelo }: { slug: string; modelo: string }) {
             />
             {erro ? <FieldError>{erro}</FieldError> : null}
           </Field>
-          <Button type="submit" size="lg">Criar aviso</Button>
+          <Button type="submit" size="lg" disabled={ocupado}>{ocupado ? "Criando aviso…" : "Criar aviso"}</Button>
         </form>
       </DialogContent>
     </Dialog>
