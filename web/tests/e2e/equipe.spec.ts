@@ -176,6 +176,66 @@ test.describe("painel da equipe", () => {
     await expect(page.getByRole("status")).toContainText("Nenhuma regra foi enviada à API real");
   });
 
+  test("edita configurações operacionais, rejeita limite inválido e registra autor e data", async ({ page }) => {
+    await entrarEquipe(page);
+    await page.goto("/admin/configuracoes");
+    await expect(page.getByRole("heading", { name: "Configurações de negócio" })).toBeVisible();
+    await expect(page.getByLabel("Publicação paga de destaques")).not.toBeChecked();
+    await expect(page.getByLabel("Publicação paga de destaques")).toBeDisabled();
+    await expect(page.getByLabel("Prazo da reserva")).toHaveValue("");
+
+    await page.getByLabel("Prazo da reserva").fill("30");
+    await page.getByLabel("Motivo da alteração").fill("Valor de demonstração para conferir o histórico operacional.");
+    await page.getByRole("button", { name: "Revisar configurações" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Sem configuração");
+    await expect(page.getByRole("dialog")).toContainText("30 min");
+    await page.getByRole("button", { name: "Confirmar mudanças" }).click();
+    await expect(page.getByRole("status")).toContainText("Nenhuma regra foi enviada à API real");
+    await expect(page.getByRole("dialog")).not.toBeVisible();
+    await expect(page.getByRole("table").getByText("Prazo da reserva")).toBeVisible();
+    await expect(page.getByRole("row", { name: /Prazo da reserva/ }).getByText("Equipe E2E")).toBeVisible();
+
+    const resposta = await page.evaluate(async () => {
+      const atual = await fetch("/api/equipe/configuracoes").then((item) => item.json()) as { versao: number; configuracoesNegocio: Record<string, number | null> };
+      const invalida = await fetch("/api/equipe/configuracoes", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          versaoEsperada: atual.versao,
+          configuracoesNegocio: { ...atual.configuracoesNegocio, reservaMinutos: 10_081 },
+          motivo: "Tentativa de ultrapassar o limite de reserva do painel.",
+        }),
+      });
+      return invalida.status;
+    });
+    expect(resposta).toBe(400);
+  });
+
+  test("mostra métricas sem dados para o período e não calcula comparação", async ({ page }) => {
+    await entrarEquipe(page);
+    await page.goto("/admin/metricas?periodo=7d");
+    await expect(page.getByRole("heading", { name: "Métricas do Sebo" })).toBeVisible();
+    await expect(page.getByLabel("Período")).toHaveValue("7d");
+    await expect(page.getByRole("rowheader", { name: "Pedidos concluídos" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Conversão" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Tempo até a venda" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Taxa de disputa" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Margem por pedido" })).toBeVisible();
+    await expect(page.getByRole("table").getByText("Sem dados")).toHaveCount(5);
+    await expect(page.getByText("Comparação com período anterior indisponível")).toBeVisible();
+  });
+
+  test("mantém publicação paga desativada e explica os estados de destaque", async ({ page }) => {
+    await entrarEquipe(page);
+    await page.goto("/admin/destaques");
+    await expect(page.getByRole("heading", { name: "Destaques e espaços" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Criar destaque" })).toBeDisabled();
+    await expect(page.getByRole("table").getByText("Agendado")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Ativo")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Encerrado")).toBeVisible();
+    await expect(page.getByText("Nenhuma campanha cadastrada")).toBeVisible();
+  });
+
   test("passa axe e não cria overflow nas três larguras", async ({ page }) => {
     test.setTimeout(120_000);
     await entrarEquipe(page);
@@ -189,6 +249,9 @@ test.describe("painel da equipe", () => {
       "/admin/disputas",
       "/admin/disputas/dp-901",
       "/admin/regras",
+      "/admin/configuracoes",
+      "/admin/metricas",
+      "/admin/destaques",
     ];
     for (const width of [375, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -229,6 +292,12 @@ test.describe("painel da equipe", () => {
     await expect(page.getByRole("link", { name: "Disputas" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Riscos" })).toHaveCount(0);
     await page.goto("/admin/riscos");
+    await expect(page).toHaveURL(/\/admin\/sem-permissao$/);
+    await page.goto("/admin/configuracoes");
+    await expect(page).toHaveURL(/\/admin\/sem-permissao$/);
+    await page.goto("/admin/metricas");
+    await expect(page).toHaveURL(/\/admin\/sem-permissao$/);
+    await page.goto("/admin/destaques");
     await expect(page).toHaveURL(/\/admin\/sem-permissao$/);
     const suporteSemAcao = await page.evaluate(async () => {
       const resposta = await fetch("/api/equipe/disputas/dp-902/decisao", {

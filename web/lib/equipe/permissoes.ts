@@ -14,6 +14,10 @@ export const PERMISSOES_EQUIPE = [
   "disputas:decidir",
   "regras:ler",
   "regras:editar",
+  "configuracoes:ler",
+  "configuracoes:editar",
+  "metricas:ler",
+  "destaques:ler",
   "equipe:sair",
 ] as const;
 
@@ -44,6 +48,9 @@ export const ROTAS_EQUIPE = [
   { href: "/admin/tickets", rotulo: "Chamados", permissao: "tickets:ler" },
   { href: "/admin/disputas", rotulo: "Disputas", permissao: "disputas:ler" },
   { href: "/admin/regras", rotulo: "Regras e cupons", permissao: "regras:ler" },
+  { href: "/admin/configuracoes", rotulo: "Configurações", permissao: "configuracoes:ler" },
+  { href: "/admin/metricas", rotulo: "Métricas", permissao: "metricas:ler" },
+  { href: "/admin/destaques", rotulo: "Destaques", permissao: "destaques:ler" },
 ] as const satisfies readonly { href: string; rotulo: string; permissao: PermissaoEquipe }[];
 
 export const ROTULOS_PAPEL_EQUIPE: Record<PapelEquipe, string> = {

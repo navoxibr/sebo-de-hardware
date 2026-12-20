@@ -190,3 +190,9 @@ A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e 
 ![Prévia ilustrativa da fila de riscos](docs/previews/admin-riscos-conceito.png)
 
 A prévia foi gerada a partir da captura do painel do card #58. Mantém o cabeçalho interno, as cores, a tipografia e os raios existentes. Os sinais usam prioridade e explicação em texto; são indícios para revisão, nunca acusações. Os dados são fictícios.
+
+## Referência do card #29
+
+![Prévia da tabela de métricas do painel da equipe](docs/previews/admin-metricas-conceito.png)
+
+A referência conserva o cabeçalho e a navegação do painel. Números e definições vêm em tabela; os valores ficam como “Sem dados” porque não existe uma base verificada para vendas e visitas. Não há gráfico sem evolução mensurável. A implementação usa os tokens atuais e não trata a imagem como dado real.

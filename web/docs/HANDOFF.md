@@ -85,6 +85,14 @@ O front mock permite salvar CPF, apontar CPF duplicado, ativar o modo vendedor n
 
 No Back `origin/dev` há endpoints Vendor para criar seller com `professional_details.tax_id` e endpoints de payout com estado KYC e onboarding. Falta confirmar como a conta da loja por e-mail se associa a `seller_context`; não foi encontrada rota de envio de documento e selfie para esta interface. O contrato HTTP proposto está em `docs/CONTRATO-API.md`, aguarda Back #1/#38 e não foi testado contra API real.
 
+## Card #29 — configurações, métricas e destaques
+
+O Admin oferece edição versionada de configurações operacionais com justificativa e histórico, métricas com estado vazio explícito e a lista de espaços de destaque. Campos de negócio ainda não confirmados começam sem valor. O desconto Pix continua na página de regras existente para evitar duas fontes; publicação paga permanece desligada conforme a decisão de #55.
+
+14 testes próprios passaram; suíte completa 136/136. Axe sem violações e sem overflow em 12 rotas do painel nos viewports 375, 768 e 1440 px. Nove capturas novas estão em `docs/screenshots/admin-{configuracoes,metricas,destaques}-{375,768,1440}.png`. Chrome DevTools encontrou console limpo, resposta 200 do mock local de métricas e nenhum recurso de gráfico carregado enquanto não há dados. Isso não comprova integração real.
+
+O snapshot de leitura do Back `origin/dev` não oferece contratos completos para configurações do marketplace, métricas administrativas ou campanhas de destaque. As propostas e perguntas de validação estão em `docs/CONTRATO-API.md`. Faltam definição comercial dos parâmetros, fontes e denominadores das métricas, contratos do Back e seed de teste. Nenhuma chamada foi feita a uma API real.
+
 ## Card #25 — custódia e minhas vendas
 
 O modo vendedor ativo mostra `Minhas vendas`. A lista prioriza prazos de postagem e não carrega PII do comprador. O detalhe mostra etapas de pagamento, envio, entrega, disputa e conclusão com valor em custódia, e só revela o endereço após pagamento. São exigidas três fotos de embalagem antes da postagem; o mock descarta os bytes e guarda apenas metadados em memória. A etiqueta atual é uma folha de endereço local para impressão, sem transportadora integrada.

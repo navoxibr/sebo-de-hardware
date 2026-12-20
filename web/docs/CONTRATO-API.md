@@ -291,3 +291,30 @@ Uma única matriz em `lib/equipe/permissoes.ts` filtra o menu e protege páginas
 | `POST /admin/disputes/:id/decisions` | resultado, reembolso em centavos, motivo e chave idempotente → decisão e valores autoritativos | Back #10/#11/#47 e custódia de #36 |
 
 Leitura somente de `sebo-backend` em `origin/dev` (commit `5acfc2b`, 20/12/2026): não encontrei rotas de equipe para sinais de risco, tickets de suporte ou decisões de moderação. Esses contratos precisam de implementação e confirmação do Back antes de declarar integração. As rotas Next e os testes deste card exercitam só o mock local; nenhuma chamada à API real foi feita. E-mails aparecem como texto simples para evitar execução de HTML.
+
+## Card #29 — configurações, métricas e destaques
+
+Na leitura somente de `sebo-backend` em `origin/dev` (commit `5acfc2b`, 20/12/2026), não encontrei rotas de configurações operacionais do marketplace, métricas de vendas/visitas nem campanhas de destaque. As rotas administrativas de comissão existentes não fornecem esse contrato completo. O Front usa apenas o mock de equipe; nenhuma chamada à API real foi feita.
+
+### Rotas Next implementadas
+
+| Método e caminho | Permissão | Operação no mock |
+|---|---|---|
+| `GET /api/equipe/configuracoes` | `configuracoes:ler` | Regras Pix atuais, limites operacionais, publicação paga desligada e histórico |
+| `PATCH /api/equipe/configuracoes` | `configuracoes:editar` | Atualização versionada com motivo; registra antes/depois, ator e data. Admin é o único papel com permissão |
+| `GET /api/equipe/metricas?periodo=7d\|30d\|90d` | `metricas:ler` | Cinco indicadores tipados com valor `null`; comparação indisponível sem base |
+| `GET /api/equipe/destaques` | `destaques:ler` | Espaços previstos, estados da veiculação e nenhuma campanha; `publicacaoPagaHabilitada` permanece `false` |
+
+Configurações operacionais sem confirmação começam `null` e aparecem como “Sem configuração”. A faixa aceita pelo formulário é validação técnica do mock, não valor comercial aprovado. O desconto Pix continua vindo de `Regras.descontoPix` e só pode ser editado em `/admin/regras`, evitando duas fontes. A publicação paga não pode ser ligada pela interface. Os estados `agendado`, `ativo` e `encerrado` são definições do ciclo, não campanhas reais.
+
+### Contratos propostos para o Back
+
+| Método e caminho proposto | Resposta / entrada | Pendência |
+|---|---|---|
+| `GET /admin/marketplace-settings` | regras comerciais, reserva, propostas, postagem, liberação, custo de disputa, versão e trilha de auditoria | Back #15/#16; confirmar limites e nomes com produto |
+| `PATCH /admin/marketplace-settings` | `version`, campos editáveis, motivo → configuração e eventos auditáveis | Back #15/#16; autorização de Admin e conflito por versão |
+| `GET /admin/marketplace-metrics?period=7d\|30d\|90d` | pedidos concluídos, visitas elegíveis, conversão, tempo até venda, disputas e custos/margem, com denominadores e base temporal | Back precisa fornecer dados e definições consistentes; não há base verificada |
+| `GET /admin/highlight-placements` | espaços e campanhas com estado, janela, criativo e histórico | Back #16 e confirmação do modelo de venda pela equipe |
+| `POST /admin/highlight-campaigns` | espaço, anúncio, janela, preço e chave idempotente → campanha agendada | Desligado até confirmar D9; não implementado no Front |
+
+Os valores de comissão/custo, denominadores de conversão, eventos de publicação e janelas de veiculação precisam vir de fonte autoritativa. Até que isso exista, métricas ficam “Sem dados”, não há comparações e nenhum anúncio pago é criado ou apresentado como ativo.
