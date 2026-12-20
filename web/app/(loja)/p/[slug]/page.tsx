@@ -7,6 +7,8 @@ import { EtiquetaGarimpo } from "@/components/marca/etiqueta-garimpo";
 import { SeloTestado } from "@/components/marca/selo-testado";
 import { BlocoCompra } from "@/components/produto/bloco-compra";
 import { CardProduto } from "@/components/produto/card-produto";
+import { Checador } from "@/components/produto/checador";
+import { DetalhesAnuncio } from "@/components/produto/detalhes-anuncio";
 import { VendidoPor } from "@/components/produto/vendido-por";
 import { Galeria } from "@/components/produto/galeria";
 import { GuiaCondicao } from "@/components/produto/guia-condicao";
@@ -58,7 +60,11 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
   const p = ofertaId ? await api.buscarOfertaPorId(slug, ofertaId) : await api.buscarPorSlug(slug);
   if (!p) notFound();
   const categoria = CATEGORIAS.find((c) => c.slug === p.categoria)!;
-  const [relacionados, regras] = await Promise.all([api.relacionados(p, 4), api.regras()]);
+  const [relacionados, regras, modelo] = await Promise.all([
+    api.relacionados(p, 4),
+    api.regras(),
+    api.buscarModeloPorSlug(p.slug),
+  ]);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -106,7 +112,7 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
             <GuiaCondicao condicao={p.condicao} />
             {p.testes.length > 0 ? <SeloTestado /> : null}
           </div>
-          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} />
+          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} referencia={modelo?.referencia} />
           <VendidoPor vendedor={p.vendedor} anuncioId={p.id} selo={p.seloAnuncio} />
         </div>
       </div>
@@ -125,7 +131,9 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
           <TabsTrigger value="ficha" className="flex-none px-4">Ficha da peça</TabsTrigger>
           <TabsTrigger value="specs" className="flex-none px-4">Especificações</TabsTrigger>
           <TabsTrigger value="testes" className="flex-none px-4">Testes</TabsTrigger>
-          <TabsTrigger value="compat" className="flex-none px-4">Compatibilidade</TabsTrigger>
+          {p.categoria === "placas-de-video" ? (
+            <TabsTrigger value="compat" className="flex-none px-4">Compatibilidade</TabsTrigger>
+          ) : null}
         </TabsList>
         <TabsContent value="ficha" className="pt-6">
           <p className="mb-4 max-w-[60ch] text-sm text-tinta-suave">
@@ -139,6 +147,7 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
               ["Anunciado em", formatarData(p.ficha.recebidoEm)],
             ]}
           />
+          <DetalhesAnuncio detalhes={p.detalhesAnuncio} demonstracao={modelo?.origem === "demonstracao"} />
         </TabsContent>
         <TabsContent value="specs" className="pt-6">
           <Lista itens={Object.entries(p.especificacoes)} />
@@ -170,11 +179,14 @@ export default async function Produto({ params, searchParams }: PageProps<"/p/[s
             )}
           </div>
         </TabsContent>
-        <TabsContent value="compat" className="pt-6">
-          <p className="max-w-[60ch]">
-            O verificador “vai funcionar no meu PC?” chega na próxima fase. Por enquanto, confira socket, fonte mínima e conectores na aba Especificações.
-          </p>
-        </TabsContent>
+        {p.categoria === "placas-de-video" ? (
+          <TabsContent value="compat" className="pt-6">
+            <Checador
+              requisitos={modelo?.compatibilidadeGpu ?? p.compatibilidadeGpu}
+              demonstracao={modelo?.origem === "demonstracao" && !!modelo?.compatibilidadeGpu}
+            />
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       {relacionados.length > 0 ? (

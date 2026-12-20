@@ -103,6 +103,13 @@ function modeloPorSlug(slug: string): ModeloHardware | null {
     fotosIlustrativas: base.fotosIlustrativas,
     origem: "demonstracao",
     referencia: base.slug === MODELO_DEMONSTRACAO_SLUG ? referenciaDemonstracao : null,
+    compatibilidadeGpu: base.slug === MODELO_DEMONSTRACAO_SLUG
+      ? {
+          potenciaMinimaFonteW: 550,
+          conectoresRequeridos: ["8 pinos"],
+          comprimentoMm: 242,
+        }
+      : null,
     ofertas: ofertasDoModelo(base),
   };
 }

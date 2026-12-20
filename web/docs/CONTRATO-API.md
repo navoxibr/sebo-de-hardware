@@ -158,3 +158,39 @@ Proposta a validar com o Back (#2): endpoint de referência por `product_id` e j
 ```
 
 Até esse contrato existir, a faixa e o gráfico são demonstração apenas no mock. A integração real não foi testada.
+
+## Card #21 — detalhes do anúncio e compatibilidade de GPU
+
+O front aceita dados declarados em `metadata` da oferta (ou, como fallback, do produto). O mapeador usa allowlists, limita textos e listas e remove entradas com padrões de e-mail, CPF ou endereço antes de expor detalhes ao navegador. Campos ausentes ou inválidos continuam como “Não informado”; o front não inventa medidas nem conectores.
+
+Formato proposto a confirmar com o Back:
+
+```json
+{
+  "metadata": {
+    "detalhes_anuncio": {
+      "defeitos": ["Marcas no backplate"],
+      "reparos": [],
+      "acessorios": ["Caixa original"],
+      "nota_fiscal": "sim"
+    },
+    "selo_anuncio": "declarado",
+    "faixa_referencia": {
+      "minimo_centavos": 125000,
+      "maximo_centavos": 139000
+    },
+    "aceita_proposta": false,
+    "compatibilidade_gpu": {
+      "potencia_minima_fonte_w": 550,
+      "conectores_requeridos": ["8 pinos"],
+      "comprimento_mm": 242
+    }
+  }
+}
+```
+
+`compatibilidade_gpu` é lido apenas em produtos da categoria `placas-de-video`. Valores inteiros precisam ser positivos; conectores aceitos são `6 pinos`, `8 pinos`, `2× 8 pinos`, `12VHPWR` e `12V-2x6`. Um valor ausente ou inválido vira atenção no checador. Dados do mock ficam identificados como demonstração. O resultado não é laudo nem confirmação de compatibilidade do computador completo.
+
+Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta ficam desligados em `FUNCIONALIDADES` até o fluxo do card #23 e os contratos de Back #4/#5.
+
+Garantia não faz parte do payload nem da interface, conforme decisão D3. “Documentado” informa somente que o vendedor declarou haver documentação anexada; não equivale a laudo técnico.
