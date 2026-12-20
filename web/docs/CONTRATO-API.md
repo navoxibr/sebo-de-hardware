@@ -130,11 +130,11 @@ Leitura somente de `sebo-backend` em `origin/dev` (20/12/2026): `GET /store/orde
 | `POST /store/customers/me/orders/:id/confirm-receipt` | pedido → pedido concluído e evento de recebimento; exige estado entregue e autorização do cliente | Proposta do Front; aguarda Back #6 |
 | `POST /store/customers/me/orders/:id/disputes/attachments` | multipart `arquivo` → anexo identificado pelo pedido e cliente | Proposta do Front; aguarda Back #45/#47 |
 | `DELETE /store/customers/me/orders/:id/disputes/attachments/:attachment_id` | remove anexo ainda não vinculado a uma disputa | Proposta do Front; aguarda Back #45/#47 |
-| `POST /store/customers/me/orders/:id/disputes` | `reason`, `description`, IDs de anexos → pedido em disputa | Proposta do Front; aguarda Back #6/#45/#47 |
+| `POST /store/customers/me/orders/:id/disputes` | `reason`, `description`, `attachment_ids`, `notices_acknowledged: true` → pedido em disputa | Proposta do Front; aguarda Back #6/#10/#11/#47 |
 
 O pedido da conta pode incluir `acompanhamento` com `estado` (string aberta para estados futuros), `historico` (estado, `ocorridoEm` ISO 8601 e motivo, em ordem cronológica), `rastreio` (código, transportadora e URL HTTPS), `prazoContestacaoAte`, `podeConfirmarRecebimento`, `podeAbrirDisputa` e `valorRetido`. Estados conhecidos no front: `aguardando_pagamento`, `pago`, `enviado`, `entregue`, `em_disputa`, `concluido`, `cancelado` e `reembolsado`. Estado desconhecido mantém a tela e recebe rótulo neutro. A autorização, estado e prazo precisam ser revalidados no Back a cada mutação.
 
-O formulário proposto aceita até 5 arquivos JPEG, PNG, WebP ou MP4, com no máximo 50 MB por arquivo, e descrição de 10 a 2.000 caracteres. No mock local, o upload valida e simula o progresso, mas descarta os bytes do arquivo; nenhum anexo ou caso é enviado à API real.
+O formulário aceita até 5 arquivos JPEG, PNG, WebP ou MP4, com no máximo 50 MB por arquivo, e descrição de 10 a 2.000 caracteres. No mock local, a rota valida assinatura e tamanho, simula o progresso e descarta os bytes; nenhum anexo ou caso é enviado à API real.
 
 `POST /store/carts/:id/checkout-quote` e os caminhos de pagamento acima são proposta do front, não rotas padrão do Medusa. O Back pode fornecer caminhos equivalentes, desde que preserve validação de estoque no servidor, frete por vendedor, totais autoritativos, idempotência, divisão em `order_group`, autorização de cliente e dados reais de pagamento. Até o gateway e o contrato de cartão existirem, o front rejeita cartão inclusive pela rota Next.
 
@@ -155,6 +155,28 @@ O formulário proposto aceita até 5 arquivos JPEG, PNG, WebP ou MP4, com no má
 | `POST /api/conta/pedidos/:id/disputa` | Abrir disputa dentro do prazo devolvido pela API |
 
 As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
+
+## Card #26 — motivos, evidências e resultado da disputa
+
+Leitura somente de `sebo-backend origin/dev` em 20/12/2026: a busca nas rotas de cliente e vendedor não encontrou endpoints de disputa. As rotas padrão de `returns` do Medusa/Mercur não foram tratadas como o contrato do Sebo. O Front usa o mock no modo `SEBO_API_MODO=mock`; no modo HTTP depende das operações propostas acima. A API real não foi chamada.
+
+`reason` aceita `item_diferente`, `defeito_nao_declarado`, `item_faltando`, `avaria_no_transporte` ou `nao_recebido`. `attachment_ids` aponta para arquivos previamente enviados e pertencentes ao pedido e à sessão. `notices_acknowledged` precisa ser `true`. O Back deve revalidar dono do pedido, estado, prazo, confirmação dos avisos, limite e identidade dos anexos a cada mutação, sem confiar em MIME ou IDs enviados pelo browser.
+
+| Motivo | Evidência mínima exigida no Front e no Back |
+|---|---|
+| `item_diferente` | Um único vídeo MP4 da abertura da embalagem; fotos adicionais são opcionais |
+| `defeito_nao_declarado` | Uma foto ou um vídeo |
+| `item_faltando` | Duas fotos: embalagem e conteúdo recebido |
+| `avaria_no_transporte` | Duas fotos: embalagem e item avariado |
+| `nao_recebido` | Nenhum arquivo obrigatório; a equipe analisa entrega e rastreio |
+
+O upload valida a assinatura real de JPEG, PNG, WebP e MP4 no servidor, além do tipo declarado e do limite de 50 MB. Para `item_diferente`, tanto o Front quanto a API exigem exatamente um arquivo MP4. Um arquivo único não prova que a gravação foi contínua e sem cortes; a instrução é explícita e a análise do conteúdo cabe ao suporte. O Back precisa repetir as validações sobre os anexos armazenados.
+
+`acompanhamento.disputa` pode retornar `estado` (`aberta`, `em_analise`, `aguardando_resposta` ou `decidida`), `criadaEm`, `motivo`, `descricao`, `anexos`, `proximoPasso` e, após a decisão, `resultado`. O resultado contém `decisao` (`reembolso_integral`, `reembolso_parcial` ou `sem_reembolso`), resumo, data e `valores` em centavos: `reembolsoComprador`, `freteRetorno`, `custoAnalise` e `repasseVendedor`. O Front só exibe os valores que vierem na resposta da API; não calcula rateio nem atribui um resultado local.
+
+No detalhe da venda, `disputa` traz o mesmo estado e motivo. `repasse` informa `estado` (`bloqueado`, `liberado` ou `reembolsado`), `motivo`, `proximoPasso` e `valorRetido`, todos fornecidos pela API. O valor retido não é inferido do preço bruto da venda.
+
+O aviso de custos informa que frete de volta e análise saem do valor retido do comprador conforme a decisão. Esse texto e a aplicação da regra precisam de revisão jurídica antes de produção. A tela esclarece que a disputa da plataforma não substitui direitos previstos em lei.
 
 ## Card #18 — CPF, modo vendedor e KYC
 

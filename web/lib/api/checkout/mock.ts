@@ -11,6 +11,7 @@ import {
   podeAbrirDisputa,
   podeConfirmarRecebimento,
   validarAnexoDisputa,
+  validarEvidenciasPorMotivo,
   type AnexoDisputa,
   type MotivoDisputa,
 } from "@/lib/pedido";
@@ -461,7 +462,7 @@ export async function removerAnexoDisputaPedidoMock(id: string, clienteId: strin
 export async function abrirDisputaPedidoMock(
   id: string,
   clienteId: string,
-  entrada: { motivo: MotivoDisputa; descricao: string; anexos: string[] },
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
 ): Promise<Pedido> {
   const registro = pedidoDoCliente(id, clienteId);
   const pedido = await obterPedidoContaMock(id, clienteId);
@@ -470,16 +471,19 @@ export async function abrirDisputaPedidoMock(
   if (descricao.length < 10 || descricao.length > LIMITES_DISPUTA.maxDescricao) {
     return erro("Descreva o problema em 10 a 2.000 caracteres.", "descricao-invalida", 400);
   }
-  if (entrada.anexos.length > LIMITES_DISPUTA.maxArquivos || new Set(entrada.anexos).size !== entrada.anexos.length) {
+  if (entrada.anexos.length > LIMITES_DISPUTA.maxArquivos || new Set(entrada.anexos.map((anexo) => anexo.id)).size !== entrada.anexos.length) {
     return erro("A disputa aceita até 5 arquivos diferentes.", "limite-anexos", 400);
   }
-  const anexos = entrada.anexos.map((anexoId) => {
-    const salvo = banco.anexosDisputa.get(anexoId);
+  const anexos = entrada.anexos.map((anexoEntrada) => {
+    const salvo = banco.anexosDisputa.get(anexoEntrada.id);
     if (!salvo || salvo.pedidoId !== id || salvo.clienteId !== clienteId) {
       return erro("Um dos anexos não pertence a este pedido.", "anexo-nao-encontrado", 404);
     }
+    if (salvo.anexo.tipo !== anexoEntrada.tipo) return erro("Um dos anexos mudou de formato. Envie o arquivo novamente.", "anexo-invalido", 400);
     return salvo.anexo;
   });
+  const erroEvidencias = validarEvidenciasPorMotivo(entrada.motivo, anexos);
+  if (erroEvidencias) return erro(erroEvidencias, "evidencia-incompleta", 400);
   const agora = new Date().toISOString();
   const acompanhamento = pedido.acompanhamento!;
   const atualizado: Pedido = {
@@ -490,10 +494,10 @@ export async function abrirDisputaPedidoMock(
       historico: [...acompanhamento.historico, { estado: "em_disputa", ocorridoEm: agora, motivo: "A disputa foi enviada." }],
       podeConfirmarRecebimento: false,
       podeAbrirDisputa: false,
-      disputa: { criadaEm: agora, motivo: entrada.motivo, descricao, anexos },
+      disputa: { estado: "aberta", criadaEm: agora, motivo: entrada.motivo, descricao, anexos },
     },
   };
-  for (const anexoId of entrada.anexos) banco.anexosDisputa.delete(anexoId);
+  for (const anexo of entrada.anexos) banco.anexosDisputa.delete(anexo.id);
   banco.pedidos.set(id, { ...atualizado, clienteId: registro.clienteId });
   return atualizado;
 }

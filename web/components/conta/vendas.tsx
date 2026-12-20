@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Printer, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StatusDisputa } from "@/components/pedido/status-disputa";
 import { useConta } from "@/lib/conta-cliente";
 import { formatarData, formatarPreco } from "@/lib/format";
 import type { EstadoCustodia, EstadoVenda, ResumoVenda, VendaDetalhe } from "@/lib/api/vendas/contrato";
@@ -244,7 +245,13 @@ export function DetalheVenda({ id }: { id: string }) {
       {venda.estado === "aguardando_pagamento" ? <p className="rounded-xl border border-border bg-papel p-4 text-sm">O pagamento ainda não foi confirmado. O endereço do comprador e as ações de envio só aparecem depois da aprovação.</p> : null}
 
       {venda.estado === "entregue" && venda.prazoRecebimentoAte ? <p className="rounded-xl border border-border bg-papel p-4 text-sm">O comprador pode confirmar o recebimento ou abrir uma disputa dentro do prazo de 7 dias. A custódia só termina depois desse prazo.</p> : null}
-      {venda.estado === "em_disputa" ? <p className="rounded-xl border border-aviso/30 bg-aviso-fundo p-4 text-sm">Uma disputa está em análise. A custódia permanece retida até a decisão. A contestação é tratada pela plataforma, não como devolução automática.</p> : null}
+      {venda.estado === "em_disputa" ? (
+        venda.disputa ? (
+          <StatusDisputa disputa={venda.disputa} repasse={venda.repasse} vendedor demonstracao={venda.demonstracao} />
+        ) : (
+          <p role="status" className="max-w-2xl rounded-xl border border-border bg-papel p-4 text-sm">O repasse está bloqueado enquanto a disputa é analisada. Acompanhe as atualizações pelo e-mail do ticket de suporte.</p>
+        )
+      ) : null}
       {venda.estado === "cancelado" && venda.explicacao ? <p className="rounded-xl border border-border bg-papel p-4 text-sm">{venda.explicacao}</p> : null}
       {venda.motivoCancelamento ? <p className="rounded-xl border border-border bg-papel p-4 text-sm"><strong>Motivo do cancelamento:</strong> {venda.motivoCancelamento} Não envie este pacote.</p> : null}
 

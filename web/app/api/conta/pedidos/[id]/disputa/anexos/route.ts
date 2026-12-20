@@ -4,7 +4,7 @@ import { lerJsonCheckout, respostaErroCheckout } from "@/lib/api/checkout/rotas"
 import { enviarAnexoDisputaPedido, obterPedidoConta, removerAnexoDisputaPedido } from "@/lib/api/checkout/servidor";
 import { respostaErroConta, validarOrigem } from "@/lib/api/conta/rotas";
 import { tokenSessaoObrigatorio } from "@/lib/api/conta/servidor";
-import { LIMITES_DISPUTA, podeAbrirDisputa, validarAnexoDisputa } from "@/lib/pedido";
+import { LIMITES_DISPUTA, podeAbrirDisputa, validarAnexoDisputa, validarConteudoAnexoDisputa } from "@/lib/pedido";
 
 const entradaRemocao = z.object({ anexoId: z.string().min(1).max(160) }).strict();
 
@@ -34,6 +34,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     const erroArquivo = validarAnexoDisputa(arquivo);
     if (erroArquivo) return Response.json({ erro: erroArquivo, codigo: "anexo-invalido" }, { status: 400 });
+    const erroConteudo = await validarConteudoAnexoDisputa(arquivo);
+    if (erroConteudo) return Response.json({ erro: erroConteudo, codigo: "arquivo-invalido" }, { status: 400 });
     const anexo = await enviarAnexoDisputaPedido(id, token, arquivo);
     return Response.json({ anexo }, { headers: { "Cache-Control": "no-store" } });
   } catch (erro) {
