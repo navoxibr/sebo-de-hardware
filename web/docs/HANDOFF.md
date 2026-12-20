@@ -1,6 +1,6 @@
 # Handoff: trocar o mock por backend real
 
-O front roda com dados de demonstração por padrão. O adaptador HTTP do catálogo está implementado, mas ainda precisa de configuração e teste contra uma API real antes de ser considerado integrado. Este guia registra o estado atual e o que o Back precisa entregar.
+O front roda com dados de demonstração por padrão. Os adaptadores HTTP de catálogo, conta e checkout ainda precisam de configuração e teste contra uma API real antes de serem considerados integrados. Este guia registra o estado atual e o que o Back precisa entregar.
 
 ## Como rodar
 ```bash
@@ -15,10 +15,9 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 ## Arquitetura em uma tela
 - `app/(loja)`: vitrine com cabeçalho, rodapé e navegação. `app/(checkout)`: checkout sem distrações.
 - `components/ui`: shadcn sobre Base UI (zero Radix). `components/marca`: Etiqueta de Garimpo, selos, preço, logo.
-- `lib/api`: **único ponto de acesso a dados do catálogo**. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` usa a API no servidor. `lib/types.ts` define o modelo.
-- `lib/carrinho.ts`: estado local (zustand, `localStorage`): carrinho, salvos, alertas, pedidos, usuário, endereços.
-- `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
-- `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
+- `lib/api`: adaptadores de catálogo, conta e checkout. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
+- `lib/carrinho.ts`: estado em memória no cliente; conteúdo, disponibilidade e totais vêm do servidor. O identificador do carrinho fica no cookie `sebo_carrinho` `httpOnly`; a compra direta usa outro cookie e não altera o carrinho.
+- `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.- `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
 
 ## 1. Catálogo
 A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers`, `GET /store/product-categories` e o contrato pendente `GET /store/marketplace-rules`, valida respostas com Zod e mantém a chave publicável no servidor.
@@ -34,7 +33,6 @@ A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. 
 | `recentes(n)` | home, carrinho vazio |
 | `sugestoesBusca(termo, n)` | API `/api/sugestoes` |
 | `regras()` | preços, parcelas, textos comerciais e prazo para contestar o recebimento |
-| `anunciosDoVendedor(id)` | perfil público do vendedor |
 
 `listar` também devolve facetas: `marcas`, `condicoes`, `specs` por categoria (chaves em `FACETAS_SPEC`) e `faixaPix`. Como a API atual não filtra por preço nem oferece facetas, o adaptador calcula esses valores no servidor sobre o catálogo paginado e cacheado. Para catálogo grande, o Back precisa fornecer filtros/facetas próprios.
 
@@ -72,6 +70,9 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 
 Regras para o servidor, porque cada peça é única: reservar a peça ao confirmar o pagamento, recusar a segunda compra e devolver erro claro. O front já confere a disponibilidade antes de finalizar e remove do carrinho o que foi vendido.
 
+## Card #52/#24 — carrinho, checkout e compra direta
+
+O navegador usa rotas Next para carrinho, cotação e pedido. O carrinho de servidor é identificado por cookie `httpOnly`; compra direta tem outro cookie isolado e envia ao checkout só a peça do anúncio, preservando o carrinho original. O servidor devolve totais, frete e meios de pagamento autoritativos. Em HTTP, contratos de cotação, checkout e pagamento aguardam os endpoints do Back; o mock não comprova integração real. Cartão fica indisponível até existir gateway hospedado ou tokenizado.
 ## 3. Conteúdo e assets que dependem do cliente
 - Fotos reais das peças: hoje são fotos ilustrativas do Unsplash (`public/fotos`, créditos em `public/fotos/CREDITOS.md`; campo `fotosIlustrativas` no modelo).
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.

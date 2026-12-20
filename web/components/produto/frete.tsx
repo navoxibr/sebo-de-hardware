@@ -1,49 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useCep } from "@/hooks/use-cep";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { OpcaoFrete } from "@/lib/api/checkout/contrato";
 import { formatarCep, formatarPreco } from "@/lib/format";
 
 type Resultado =
-  | { tipo: "ok"; local: string; opcoes: { nome: string; prazo: string; valor: number }[] }
+  | { tipo: "ok"; local: string; opcoes: OpcaoFrete[] }
   | { tipo: "erro"; mensagem: string };
 
-/** Frete por CEP. Cidade vem do ViaCEP; valores e prazos são mock até haver transportadora. */
-export function Frete() {
+export function Frete({ slug }: { slug: string }) {
   const [cep, setCep] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
-  const { consultar: buscarCep, estado: cepEstado } = useCep();
-  const pendente = cepEstado === "buscando";
+  const [pendente, setPendente] = useState(false);
+  const { consultar: buscarCep } = useCep();
 
-  async function calcular(e: React.FormEvent) {
-    e.preventDefault();
+  async function calcular(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
     const digitos = cep.replace(/\D/g, "");
     if (digitos.length !== 8) {
       setResultado({ tipo: "erro", mensagem: "Digite os 8 números do CEP." });
       return;
     }
-    const endereco = await buscarCep(digitos);
-    if (!endereco) {
-      setResultado({ tipo: "erro", mensagem: "Não achamos esse CEP ou não deu para consultar. Confira os números e tente de novo." });
-      return;
+    setPendente(true);
+    try {
+      const endereco = await buscarCep(digitos);
+      if (!endereco?.cidade || !endereco.uf) {
+        setResultado({ tipo: "erro", mensagem: "Não achamos esse CEP. Confira os números." });
+        return;
+      }
+      const resposta = await fetch("/api/frete", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ slug, cep: digitos, cidade: endereco.cidade, uf: endereco.uf }),
+      });
+      const dados = await resposta.json() as {
+        grupos?: { opcoes: OpcaoFrete[] }[];
+        erro?: string;
+      };
+      if (!resposta.ok) {
+        setResultado({ tipo: "erro", mensagem: dados.erro ?? "Não foi possível cotar o frete agora." });
+        return;
+      }
+      const opcoes = dados.grupos?.flatMap((grupo) => grupo.opcoes) ?? [];
+      if (opcoes.length === 0) {
+        setResultado({ tipo: "erro", mensagem: "Não há opções de entrega para esse CEP. Confira o endereço ou tente outro CEP." });
+        return;
+      }
+      setResultado({ tipo: "ok", local: `${endereco.cidade}, ${endereco.uf}`, opcoes });
+    } catch {
+      setResultado({ tipo: "erro", mensagem: "Não deu para consultar o frete agora. Tente de novo." });
+    } finally {
+      setPendente(false);
     }
-    setResultado({
-      tipo: "ok",
-      local: `${endereco.cidade}, ${endereco.uf}`,
-      opcoes: [
-        { nome: "PAC", prazo: "7 a 10 dias úteis", valor: 2890 },
-        { nome: "SEDEX", prazo: "2 a 4 dias úteis", valor: 4590 },
-      ],
-    });
   }
 
   return (
-    <form onSubmit={calcular} className="flex flex-col gap-2 rounded-xl border border-border bg-papel p-4">
-      <label htmlFor="cep-pdp" className="text-sm font-semibold">
-        Calcule o frete
-      </label>
+    <form onSubmit={(evento) => void calcular(evento)} className="flex flex-col gap-2 rounded-xl border border-border bg-papel p-4">
+      <label htmlFor="cep-pdp" className="text-sm font-semibold">Calcule o frete</label>
       <div className="flex gap-2">
         <Input
           id="cep-pdp"
@@ -52,13 +68,13 @@ export function Frete() {
           autoComplete="postal-code"
           placeholder="00000-000"
           value={cep}
-          onChange={(e) => setCep(formatarCep(e.target.value))}
+          onChange={(evento) => setCep(formatarCep(evento.target.value))}
           aria-invalid={resultado?.tipo === "erro"}
           aria-describedby="frete-resultado"
           className="h-10 flex-1 rounded-md px-4"
         />
         <Button type="submit" variant="outline" disabled={pendente}>
-          {pendente ? "Calculando…" : "Calcular"}
+          {pendente ? "Consultando…" : "Calcular"}
         </Button>
       </div>
       <div id="frete-resultado" aria-live="polite">
@@ -67,12 +83,10 @@ export function Frete() {
           <div className="flex flex-col gap-1 pt-1 text-sm">
             <p className="text-tinta-suave">Entrega para {resultado.local}</p>
             <ul>
-              {resultado.opcoes.map((o) => (
-                <li key={o.nome} className="flex justify-between gap-4 py-0.5">
-                  <span>
-                    <span className="font-semibold">{o.nome}</span> · {o.prazo}
-                  </span>
-                  <span className="font-semibold tabular-nums">{formatarPreco(o.valor)}</span>
+              {resultado.opcoes.map((opcao) => (
+                <li key={opcao.id} className="flex justify-between gap-4 py-0.5">
+                  <span><span className="font-semibold">{opcao.nome}</span> · {opcao.prazo}</span>
+                  <span className="font-semibold tabular-nums">{formatarPreco(opcao.valor)}</span>
                 </li>
               ))}
             </ul>

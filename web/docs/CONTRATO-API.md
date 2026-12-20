@@ -214,3 +214,61 @@ O rascunho permanece no navegador e exige quatro fotos na ordem recomendada fren
 `GET /api/conta/anuncios` exige sessão. No mock, retorna duas linhas claramente identificadas como exemplos não persistidos; em HTTP, devolve `503` aguardando o contrato de vendedor do Back #4. O endpoint proposto deve retornar anúncio, estado de revisão e contagem de propostas sem incluir serial nem piso. O Back #4 também precisa definir listagem de propostas e controle do piso antes de qualquer integração ser declarada. A referência de preço real segue pendente do Back #2; a tela usa apenas a informação de referência que o catálogo já expõe ou deixa o preço sem sugestão.
 
 O Vendor Portal permanece inalterado. A recomendação D8 é mantê-lo restrito à equipe até existir contrato e fluxo operacional aprovados.
+
+## Card #52 — carrinho, frete e checkout
+
+O browser chama somente as rotas do Next. O identificador do carrinho fica em `sebo_carrinho` (`httpOnly`, `sameSite=lax`, `secure` em produção); produtos, totais e pedidos não são persistidos no `localStorage`. `SEBO_API_REGION_ID` é obrigatório para criar carrinho no modo HTTP. O valor precisa ser o ID de região BR fornecido pelo Back. O card #24 também mantém uma compra direta isolada em `sebo_compra_direta`, cookie `httpOnly` com caminho `/api` e validade de 30 minutos; começar ou concluir essa compra não altera `sebo_carrinho`.
+
+No checkout, o mock devolve uma cotação autoritativa por vendedor, opções de frete, cupom, desconto Pix, parcelas e total. O browser apenas apresenta os valores e envia os IDs de frete selecionados. O pedido usa uma chave idempotente opaca do carrinho. Se uma peça ficar indisponível no envio, a rota devolve `409` com `detalhes.slugs`; o front remove os itens indicados e solicita nova cotação. O cartão é bloqueado no servidor até existir gateway hospedado/tokenizado. Pix e boleto no mock são demonstrações e não recebem dinheiro.
+
+### Rotas da loja já encontradas no código de `sebo-backend` `origin/dev`
+
+Estas rotas têm implementação Medusa no snapshot consultado. Isso não significa que foram chamadas com sucesso em homologação: URL, chave e catálogo de teste não foram fornecidos.
+
+| Operação | Contrato Medusa observado | Observação do adaptador |
+|---|---|---|
+| Carrinho | `POST /store/carts`, `GET /store/carts/:id`, `POST /store/carts/:id/line-items`, `DELETE /store/carts/:id/line-items/:line_item_id` | O front manda a referência da oferta em `offer_id`; o Back deve confirmar que `Produto.id` é esse ID. |
+| Endereço | `POST /store/carts/:id` | Atualiza o endereço de entrega e a região BR. |
+| Frete | `GET /store/shipping-options?cart_id=:id`, depois `/store/carts/:id/shipping-methods` | O retorno do snapshot agrupa opções por vendedor. Não foi testado contra serviço de transportadora. |
+| Promoção | campo `promotions` do carrinho | Requer código de cupom confirmado pelo Back. |
+| Conclusão | `POST /store/carts/:id/complete` e recursos `order`/`order_group` | Os recursos base do Medusa existem; reserva, pedido dividido, preço final e vínculo da cobrança precisam ser confirmados no fluxo do Sebo. |
+
+### Contrato proposto, ainda ausente em `sebo-backend origin/dev`
+
+O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem fallback para o mock. As rotas específicas de cotação, status e pagamentos não foram encontradas no snapshot do Back e aguardam os cards #40–44, #7 e #8. O front não declara integração real.
+
+| Método e caminho proposto | Entrada / resposta principal | Estado |
+|---|---|---|
+| `POST /store/carts/:id/checkout-quote` | CEP, meio de pagamento, cupom e IDs de frete → produtos disponíveis/indisponíveis, grupos por vendedor, opções, meios ativos, flag `promocoesAtivas`, parcelas e totais em centavos | Aguarda Back #40/#41/#44 |
+| `POST /store/carts/:id/checkout` | contato, CPF, endereço, pagamento tokenizado, IDs de frete e `Idempotency-Key` → pedido/grupo, totais e instrução de pagamento | Aguarda Back #40/#42/#43/#44; validar reserva atômica e repetição de chave |
+| `GET /store/order-groups/:id/checkout` | pedido agrupado com status de pagamento, Pix ou boleto | Aguarda Back #43/#44 |
+| `POST /store/order-groups/:id/payments/pix` | renovar Pix vencido → novos dados e `expires_at` | Aguarda Back #42 |
+| `GET /store/order-groups/:id/payments/boleto.pdf` | PDF `application/pdf` | Aguarda Back #42 |
+| `POST /store/carts/:id/merge` | sessão Bearer → carrinho mesclado idempotentemente após login | Aguarda Back #7/#8 |
+| `GET /store/customers/me/orders[/id]` | pedidos pertencentes ao cliente da sessão | Aguarda Back #7/#8 |
+
+`POST /store/carts/:id/checkout-quote` e os caminhos de pagamento acima são proposta do front, não rotas padrão do Medusa. O Back pode fornecer caminhos equivalentes, desde que preserve validação de estoque no servidor, frete por vendedor, totais autoritativos, idempotência, divisão em `order_group`, autorização de cliente e dados reais de pagamento. Até o gateway e o contrato de cartão existirem, o front rejeita cartão inclusive pela rota Next.
+
+### Rotas internas do Next
+
+| Método e caminho | Operação |
+|---|---|
+| `GET` / `POST /api/carrinho` | Ler snapshot e adicionar/remover/migrar itens para o carrinho de servidor |
+| `POST /api/carrinho/mesclar` | Mesclar o carrinho visitante após login |
+| `POST`, `GET` e `DELETE /api/checkout/compra-direta` | Preparar, ler e encerrar o carrinho isolado de uma peça |
+| `POST /api/frete` | Cotar uma peça a partir do CEP |
+| `POST /api/checkout/cotacao` | Cotar checkout sem aceitar total calculado no browser; `modo: "direto"` seleciona o carrinho isolado |
+| `POST /api/pedidos` | Criar pedido com validação, chave idempotente, erro `409` para peça indisponível e `modo: "direto"` opcional |
+| `GET /api/pedidos/:id` / `POST /api/pedidos/:id/pix` | Ler pedido e renovar Pix |
+| `GET /api/pedidos/:id/boleto.pdf` | Baixar PDF de boleto |
+| `GET /api/conta/pedidos[/id]` | Listar e consultar pedidos da sessão |
+
+As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
+
+### Card #24 — compra direta
+
+`POST /api/checkout/compra-direta` recebe `{ slug }`, valida disponibilidade e prepara um carrinho de servidor com apenas aquele anúncio. `GET` devolve o snapshot associado a `sebo_compra_direta`; `DELETE` encerra a referência. As rotas Next de cotação e pedido recebem `modo: "direto"` para usar esse cookie. Sem o modo, continuam no carrinho normal. O cookie isolado vence em 30 minutos e nunca é gravado no estado do carrinho do cliente.
+
+Na cotação, `promocoesAtivas: boolean` informa se a interface deve mostrar o campo de cupom. A interface mostra `Envio direto` sem seletor quando o vendedor retorna uma única opção e usa exclusivamente os meios que a cotação devolve; Pix é selecionado por padrão quando disponível. A contagem do Pix usa `expiraEm` fornecido pelo pedido e pausa as consultas de status em aba oculta; ao voltar, recalcula a duração pela data de expiração.
+
+O mock cobre o isolamento da compra, frete, meios e pagamentos de demonstração. Custódia, confirmação de recebimento, disputa e custo descontado do valor retido continuam sendo o fluxo previsto e dependem de Back #6 e da confirmação dos contratos de checkout/pagamento #40–44/#42. Nenhuma operação de #24 foi testada contra API real; o texto de checkout informa essa limitação.

@@ -6,12 +6,12 @@ import { Trash2 } from "lucide-react";
 import { ICONE_CATEGORIA } from "@/components/produto/card-produto";
 import { SeloCondicao } from "@/components/marca/selo-condicao";
 import { Button } from "@/components/ui/button";
-import { useLoja } from "@/lib/carrinho";
+import { removerCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { toast } from "sonner";
 import { formatarPreco } from "@/lib/format";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 export function LinhaItem({ produto, compacto = false }: { produto: Produto; compacto?: boolean }) {
-  const remover = useLoja((s) => s.remover);
   const Icone = ICONE_CATEGORIA[produto.categoria];
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
@@ -46,7 +46,7 @@ export function LinhaItem({ produto, compacto = false }: { produto: Produto; com
           </p>
         ) : null}
         {compacto ? null : (
-          <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => remover(produto.slug)}>
+          <Button variant="ghost" size="sm" className="mt-1 -ml-3" onClick={() => void removerCarrinhoCliente(produto.slug).catch((erro: unknown) => toast.error(erro instanceof Error ? erro.message : "Não foi possível remover a peça."))}>
             <Trash2 aria-hidden /> Remover
           </Button>
         )}
@@ -57,7 +57,7 @@ export function LinhaItem({ produto, compacto = false }: { produto: Produto; com
         </p>
         <p className="text-xs">no Pix</p>
         {compacto ? (
-          <Button variant="ghost" size="icon-sm" aria-label={`Remover ${produto.marca} ${produto.modelo}`} onClick={() => remover(produto.slug)}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Remover ${produto.marca} ${produto.modelo}`} onClick={() => void removerCarrinhoCliente(produto.slug).catch((erro: unknown) => toast.error(erro instanceof Error ? erro.message : "Não foi possível remover a peça."))}>
             <Trash2 aria-hidden />
           </Button>
         ) : null}

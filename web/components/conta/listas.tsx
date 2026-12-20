@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CardProduto } from "@/components/produto/card-produto";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
+import { adicionarCarrinhoCliente } from "@/lib/carrinho-cliente";
 import { useConta } from "@/lib/conta-cliente";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
@@ -17,7 +18,6 @@ export function ListaSalvos() {
   const carregandoConta = useConta((s) => s.carregando);
   const erroConta = useConta((s) => s.erro);
   const carregarConta = useConta((s) => s.carregar);
-  const adicionar = useLoja((s) => s.adicionar);
   const abrirMini = useLoja((s) => s.abrirMini);
   const noCarrinho = useLoja((s) => s.itens);
   const { produtos, carregando } = useProdutos(salvos);
@@ -58,10 +58,7 @@ export function ListaSalvos() {
                 size="sm"
                 className="flex-1"
                 disabled={noCarrinho.includes(p.slug)}
-                onClick={() => {
-                  adicionar(p.slug);
-                  abrirMini(true);
-                }}
+                onClick={() => void adicionarCarrinhoCliente(p.slug).then(() => abrirMini(true)).catch((erro: unknown) => toast.error(erro instanceof Error ? erro.message : "Não foi possível adicionar essa peça."))}
               >
                 {noCarrinho.includes(p.slug) ? "No carrinho" : "Adicionar"}
               </Button>
