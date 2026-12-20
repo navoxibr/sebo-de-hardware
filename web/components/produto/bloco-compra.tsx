@@ -29,6 +29,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
   const contaCarregada = useConta((s) => s.carregado);
   const abrirMini = useLoja((s) => s.abrirMini);
   const [salvando, setSalvando] = useState(false);
+  const [comprandoDireto, setComprandoDireto] = useState(false);
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
 
@@ -47,14 +48,21 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
   }
 
   async function aoComprarAgora() {
-    if (fase === "pendente") return;
-    setFase("pendente");
+    if (fase === "pendente" || comprandoDireto) return;
+    setComprandoDireto(true);
     try {
-      await adicionarCarrinhoCliente(produto.slug);
-      router.push("/checkout");
+      const resposta = await fetch("/api/checkout/compra-direta", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ slug: produto.slug }),
+      });
+      const dados = await resposta.json() as { erro?: string };
+      if (!resposta.ok) throw new Error(dados.erro ?? "Não foi possível preparar o checkout.");
+      router.push("/checkout/direto");
     } catch (erro) {
-      setFase("parado");
-      toast.error(erro instanceof ErroCarrinhoCliente ? erro.message : "Não foi possível preparar o checkout.");
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível preparar o checkout.");
+    } finally {
+      setComprandoDireto(false);
     }
   }
 
@@ -133,11 +141,17 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
         <>
           <div className="hidden gap-3 md:flex">
             {botaoAdicionar}
-            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente"} onClick={() => void aoComprarAgora()}>
-              {fase === "pendente" ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            <Button size="lg" variant="outline" className="flex-1" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          <div className="md:hidden">
+            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            </Button>
+            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
+          </div>
         </>
       )}
 

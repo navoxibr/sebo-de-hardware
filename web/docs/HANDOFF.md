@@ -49,14 +49,17 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Conta usa adaptador mock padrão; o código de teste fica só no módulo mock | OTP e sessão reais do Back #37; token apenas em cookie `httpOnly`, `secure`, `sameSite=lax` |
 | Dados antigos de conta podem existir em `localStorage` antes do login | migrar uma vez para API e limpar após confirmação; sessão atual em memória |
 | Carrinho e pedido em estado persistido no browser | carrinho do servidor e cookie `sebo_carrinho` `httpOnly`; sem carrinho/pedidos no `localStorage` |
+| Botão “Comprar agora” levava ao checkout com o carrinho inteiro | rota `/checkout/direto` com carrinho de servidor separado em `sebo_compra_direta` (`httpOnly`, caminho `/api`, 30 min); a compra usa apenas a peça do anúncio e preserva `sebo_carrinho` |
 | Totais, cupom, desconto Pix e frete | cotação devolvida pelo servidor; contrato proposto `POST /store/carts/:id/checkout-quote` aguardando Back #40/#41/#44 |
 | Criação e idempotência do pedido | rota Next `POST /api/pedidos`, com chave idempotente e resposta `409` para peça indisponível; endpoint de checkout e reserva atômica aguardam Back #40/#43/#44 |
 | Pix e boleto no modo mock | QR, copia-e-cola, status, regeneração, linha digitável e PDF só de demonstração; APIs reais de pagamento aguardam Back #42 |
 | Cartão | fica indisponível enquanto não houver gateway hospedado/tokenizado; a loja não coleta PAN nem CVV. Gateway e parcelas reais aguardam Back #42 |
 | Frete por vendedor e no produto | mock local no modo mock; `store/shipping-options` e opções de frete existem no código do Back, mas a integração não foi exercitada em homologação |
 | Cupom `BEMVINDO` no modo mock | código de teste confinado a `lib/api/checkout/mock.ts`; validação HTTP aguarda o contrato de cotação do Back |
+| Campo de cupom no checkout | exibido quando a cotação informa `promocoesAtivas: true`; sem promoção ativa, o campo não aparece |
 | Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
 | Status do pedido | status do mock em memória; consulta de pedido, webhook e atualização real aguardam Back #42/#43 |
+| Frete de uma opção na compra direta | linha estática `Envio direto`; cotação e serviço Melhor Envio seguem sem confirmação em homologação |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
 As regras de item único precisam ser aplicadas no Back no próprio checkout: validar e reservar a unidade atomicamente, recusar a segunda compra e devolver os slugs indisponíveis. O front mostra o `409`, remove essas peças e pede nova cotação. O mock exercita esse caminho localmente; não prova reserva real.

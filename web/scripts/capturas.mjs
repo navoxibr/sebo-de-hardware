@@ -48,7 +48,12 @@ async function preencherCheckout(page) {
   await page.getByLabel("CEP").fill("01310100");
   await page.getByLabel("Número").fill("100");
   const grupos = page.getByRole("radiogroup", { name: /Entrega de/ });
-  await grupos.first().waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const envioDireto = [...document.querySelectorAll("span")].some((elemento) => elemento.textContent?.trim() === "Envio direto");
+    const grupoFrete = document.querySelector('[role="radiogroup"][aria-label^="Entrega de"]');
+    const botao = [...document.querySelectorAll("button")].find((elemento) => elemento.textContent?.includes("Finalizar compra · R$"));
+    return Boolean(envioDireto || grupoFrete || botao);
+  });
   for (let indice = 0; indice < await grupos.count(); indice += 1) {
     const resposta = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
     await grupos.nth(indice).getByRole("radio").first().click();
@@ -63,6 +68,7 @@ for (const [largura, altura] of TAMANHOS) {
   const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, reducedMotion: "reduce" });
   for (const [nome, rota, loja] of PAGINAS) {
     const page = await ctx.newPage();
+    await viacep(page);
     await page.addInitScript((v) => localStorage.setItem("sh-loja", v), estado(loja));
     await page.goto(BASE + rota, { waitUntil: "networkidle" });
     if (rota === "/checkout") await preencherCheckout(page);
@@ -78,6 +84,22 @@ for (const [largura, altura] of TAMANHOS) {
     }
     await page.close();
   }
+
+  const direto = await ctx.newPage();
+  await viacep(direto);
+  await direto.addInitScript((v) => localStorage.setItem("sh-loja", v), estado());
+  await direto.goto(BASE + `/p/${DISP}`, { waitUntil: "networkidle" });
+  await direto.locator("button:visible").filter({ hasText: "Comprar agora" }).click();
+  await direto.waitForURL(/\/checkout\/direto$/);
+  await preencherCheckout(direto);
+  await direto.waitForTimeout(500);
+  await direto.screenshot({ path: `docs/screenshots/checkout-direto-${largura}.png`, fullPage: true });
+  await direto.getByRole("button", { name: /Finalizar compra · R\$/ }).click();
+  await direto.waitForURL(/\/pedido\/.+\/obrigado$/);
+  await direto.getByRole("heading", { name: "Pague com Pix" }).waitFor({ state: "visible" });
+  await direto.waitForTimeout(300);
+  await direto.screenshot({ path: `docs/screenshots/obrigado-direto-${largura}.png`, fullPage: true });
+  await direto.close();
 
   const conta = await ctx.newPage();
   const email = `captura-${largura}@exemplo.com`;
@@ -113,7 +135,7 @@ for (const [largura, altura] of TAMANHOS) {
   }
   await conta.close();
   await ctx.close();
-  console.log(`screenshots ${largura}px: ${PAGINAS.length + 7}`);
+  console.log(`screenshots ${largura}px: ${PAGINAS.length + 9}`);
 }
 
 // Vídeo do fluxo de compra completo

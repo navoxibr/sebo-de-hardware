@@ -47,6 +47,7 @@ export interface CotacaoCheckout {
   grupos: GrupoFrete[];
   pagamento: FormaPagamento;
   cupom?: { codigo: string; descricao: string };
+  promocoesAtivas: boolean;
   meiosDisponiveis: FormaPagamento[];
   cartaoDisponivel: boolean;
   totais: TotaisCheckout;
