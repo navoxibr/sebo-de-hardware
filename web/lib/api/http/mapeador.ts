@@ -1,17 +1,14 @@
-import { CATEGORIAS, REGRAS } from "@/lib/config";
+import { CATEGORIAS } from "@/lib/config";
+import { REGRAS_MOCK, type Regras } from "@/lib/api/regras";
+import { precificarProduto } from "@/lib/api/precificar";
 import type { CategoriaSlug, Condicao, Produto, VendedorProduto } from "@/lib/types";
 import { ErroApi } from "./erro";
-import type { OfertaApi, ProdutoApi } from "./esquemas";
+import type { OfertaApi, ProdutoApi, RespostaRegrasApi } from "./esquemas";
 
 const paraTexto = (valor: unknown): string | undefined => {
   if (typeof valor === "string" && valor.trim()) return valor.trim();
   if (typeof valor === "number" && Number.isFinite(valor)) return String(valor);
   return undefined;
-};
-
-const paraInteiro = (valor: unknown): number | undefined => {
-  const numero = typeof valor === "number" ? valor : typeof valor === "string" ? Number(valor) : NaN;
-  return Number.isSafeInteger(numero) ? numero : undefined;
 };
 
 /** Medusa envia os valores monetários em reais; o domínio do front guarda centavos. */
@@ -21,6 +18,20 @@ export function reaisParaCentavos(valor: number | string): number {
     throw new ErroApi("A loja enviou um preço inválido.", "resposta-invalida");
   }
   return Math.round(reais * 100);
+}
+
+export function mapearRegrasApi(resposta: RespostaRegrasApi): Regras {
+  return {
+    descontoPix: resposta.rules.pix_discount_rate,
+    parcelas: resposta.rules.installments.map((parcela) => ({
+      quantidade: parcela.count,
+      taxaJuros: parcela.interest_rate,
+    })).sort((a, b) => a.quantidade - b.quantidade),
+    prazoContestacaoDias: resposta.rules.receiving_dispute_window_days,
+    meiosPagamento: resposta.rules.payment_methods,
+    expiracaoPixHoras: resposta.rules.pix_expiration_hours,
+    vencimentoBoletoDiasUteis: resposta.rules.boleto_due_days,
+  };
 }
 
 function normalizar(valor: string): string {
@@ -83,10 +94,20 @@ function mapearVendedor(oferta: OfertaApi): VendedorProduto | undefined {
   const nome = oferta.seller?.name?.trim();
   const id = oferta.seller?.id ?? oferta.seller_id;
   if (!nome || !id) return undefined;
+  const perfil = oferta.seller?.public_profile;
+  const apelido = paraTexto(perfil?.nickname);
+  const identificador = paraTexto(oferta.seller?.handle);
+  const cidade = paraTexto(perfil?.city);
+  const uf = paraTexto(perfil?.state)?.toUpperCase();
   return {
     id,
     nome,
-    ...(oferta.seller?.handle ? { slug: oferta.seller.handle } : {}),
+    ...(apelido ? { apelido } : {}),
+    ...(identificador ? { identificador, slug: identificador } : {}),
+    ...(cidade ? { cidade } : {}),
+    ...(uf ? { uf } : {}),
+    ...(perfil?.account_created_at ? { criadoEm: perfil.account_created_at } : {}),
+    ...(perfil?.person_type ? { tipoPessoa: perfil.person_type } : {}),
     ...(oferta.seller?.logo ? { logo: oferta.seller.logo } : {}),
   };
 }
@@ -107,7 +128,7 @@ function mapearStatus(oferta: OfertaApi): Produto["status"] {
   return "disponivel";
 }
 
-export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi): Produto {
+export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi, regras: Regras = REGRAS_MOCK): Produto {
   if (oferta.product_id !== produto.id) {
     throw new ErroApi("A oferta recebida não corresponde ao produto.", "resposta-invalida");
   }
@@ -126,6 +147,8 @@ export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi): Pro
   const status = mapearStatus(oferta);
   const novoReais = metadata.preco_novo ?? metadata.precoNovo;
   const precoNovo = novoReais === undefined ? undefined : reaisParaCentavos(String(novoReais));
+  const preco = mapearPreco(oferta);
+  const precoNovoFinal = precoNovo ?? preco;
   const data = oferta.created_at ?? produto.created_at ?? new Date(0).toISOString();
   const ficha = metadata.ficha && typeof metadata.ficha === "object" ? metadata.ficha as Record<string, unknown> : {};
   const testesMetadata = Array.isArray(metadata.testes) ? metadata.testes : [];
@@ -151,8 +174,9 @@ export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi): Pro
     condicao: mapearCondicao(oferta, produto),
     status,
     ...(mapearVendedor(oferta) ? { vendedor: mapearVendedor(oferta) } : {}),
-    preco: mapearPreco(oferta),
-    precoNovo: precoNovo ?? mapearPreco(oferta),
+    preco,
+    ...precificarProduto(preco, precoNovoFinal, regras),
+    precoNovo: precoNovoFinal,
     etiqueta: categoria.etiquetaChaves.map((rotulo) => ({
       rotulo,
       valor: especificacoes[rotulo] ?? "Não informado",
@@ -166,7 +190,6 @@ export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi): Pro
       usoEstimado: paraTexto(ficha.usoEstimado ?? ficha.uso_estimado) ?? "Não informado",
       recebidoEm: paraTexto(ficha.recebidoEm ?? ficha.recebido_em) ?? data,
     },
-    garantiaDias: paraInteiro(metadata.garantia_dias) ?? REGRAS.garantiaDias,
     imagens,
     fotosIlustrativas: metadata.fotos_ilustrativas === true || imagens.length === 0,
     criadoEm: data,

@@ -4,7 +4,7 @@ import { PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/garantia", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -47,6 +47,12 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await page.getByRole("button", { name: "Adicionar ao carrinho" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
+  expect(await analisar()).toEqual([]);
+
+  await page.goto(PECA_DISPONIVEL);
+  await page.locator('[data-slot="vendedor"]').getByRole("button", { name: "Denunciar anúncio" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
   expect(await analisar()).toEqual([]);
 });
 

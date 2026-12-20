@@ -1,25 +1,9 @@
-const brl = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  maximumFractionDigits: 0,
-});
-
-const brlCentavos = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
+export { formatarPreco } from "./preco";
 
 const dataPtBr = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "long",
   timeZone: "America/Sao_Paulo",
 });
-
-/** Centavos -> "R$ 1.149" (sem centavos quando redondo) */
-export function formatarPreco(centavos: number): string {
-  return centavos % 100 === 0
-    ? brl.format(centavos / 100)
-    : brlCentavos.format(centavos / 100);
-}
 
 /** Data por extenso no fuso de São Paulo. Datas sem horário preservam o dia informado. */
 export function formatarData(valor: Date | string): string {

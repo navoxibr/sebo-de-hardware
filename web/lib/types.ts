@@ -12,9 +12,17 @@ export type Condicao = "impecavel" | "muito-bom" | "bom" | "com-marcas";
 
 export type StatusProduto = "disponivel" | "reservado" | "vendido";
 
+export type SeloAnuncio = "declarado" | "documentado";
+
 export interface VendedorProduto {
   id: string;
   nome: string;
+  apelido?: string;
+  identificador?: string;
+  cidade?: string;
+  uf?: string;
+  criadoEm?: string;
+  tipoPessoa?: "pf" | "pj";
   slug?: string;
   logo?: string;
 }
@@ -38,6 +46,12 @@ export interface Teste {
   detalhe: string;
 }
 
+export interface ParcelaProduto {
+  quantidade: number;
+  valor: number;
+  taxaJuros: number;
+}
+
 export interface FichaGarimpo {
   /** Identificador da unidade, ex.: SH-000482 */
   lote: string;
@@ -57,8 +71,16 @@ export interface Produto {
   status: StatusProduto;
   /** Resumo público do vendedor associado à oferta, quando vem da API. */
   vendedor?: VendedorProduto;
-  /** Preço de lista em centavos (cartão). O Pix é calculado em lib/preco.ts. */
+  /** Selo opcional reservado para a verificação declarada/documentada do card #21. */
+  seloAnuncio?: SeloAnuncio;
+  /** Preço de lista em centavos (cartão). */
   preco: number;
+  /** Preço Pix já calculado pelo repositório. */
+  precoPix: number;
+  /** Economia percentual sobre o preço de uma peça nova. */
+  economiaPercentual: number;
+  /** Opções de parcelamento já calculadas pelo repositório. */
+  parcelas: ParcelaProduto[];
   /** Preço da mesma peça nova, em centavos, para comparação. */
   precoNovo: number;
   etiqueta: [ItemEtiqueta, ItemEtiqueta, ItemEtiqueta];
@@ -67,7 +89,6 @@ export interface Produto {
   especificacoes: Record<string, string>;
   testes: Teste[];
   ficha: FichaGarimpo;
-  garantiaDias: number;
   /** Caminhos das fotos da peça. */
   imagens: string[];
   /** true enquanto as fotos forem ilustrativas da categoria (não da unidade). */

@@ -38,7 +38,7 @@ const PAGINAS = [
   ["obrigado", `/pedido/${PEDIDO.id}/obrigado`, { pedidos: [PEDIDO], usuario: { email: "ana@exemplo.com", nome: "Ana Souza" } }],
   ["entrar", "/entrar"],
   ["como-testamos", "/como-testamos"],
-  ["garantia", "/garantia"],
+  ["compra-protegida", "/compra-protegida"],
   ["termos", "/termos"],
   ["privacidade", "/privacidade"],
   ["ajuda", "/ajuda"],

@@ -3,8 +3,8 @@ import { visivel } from "./ajudantes";
 
 test("home mostra o hero, as seções e o link para pular o menu", async ({ page }) => {
   await page.goto("/");
-  await expect(visivel(page, "h1")).toHaveText("Peças de PC usadas, testadas e com garantia.");
-  for (const titulo of ["Categorias", "Chegou essa semana", "Melhores ofertas", "Como testamos cada peça", "Quanto você quer gastar?"]) {
+  await expect(visivel(page, "h1")).toHaveText("Peças de PC usadas com testes informados pelo vendedor.");
+  for (const titulo of ["Categorias", "Chegou essa semana", "Melhores ofertas", "Como ler os testes das peças", "Quanto você quer gastar?"]) {
     await expect(page.getByRole("heading", { name: titulo })).toBeVisible();
   }
   await page.keyboard.press("Tab");
@@ -43,8 +43,8 @@ test("página inexistente mostra o 404 da marca", async ({ page }) => {
 
 test("páginas de confiança abrem com o título certo", async ({ page }) => {
   const rotas: [string, RegExp][] = [
-    ["/como-testamos", /Como testamos/],
-    ["/garantia", /Garantia de 90 dias/],
+    ["/como-testamos", /Testes informados pelo vendedor/],
+    ["/compra-protegida", /Compra protegida/],
     ["/ajuda", /Perguntas frequentes/],
     ["/sobre", /Sobre o Sebo de Hardware/],
     ["/ofertas", /Ofertas/],
@@ -55,6 +55,18 @@ test("páginas de confiança abrem com o título certo", async ({ page }) => {
     expect(r?.status(), rota).toBe(200);
     await expect(visivel(page, "h1").first(), rota).toHaveText(titulo);
   }
+});
+
+test("rota antiga redireciona permanentemente para a compra protegida", async ({ request }) => {
+  const resposta = await request.get("/garantia", { maxRedirects: 0 });
+  expect(resposta.status()).toBe(308);
+  expect(resposta.headers().location).toBe("/compra-protegida");
+});
+
+test("produto mostra parcelamento de acordo com as regras do mock", async ({ page }) => {
+  await page.goto("/p/samsung-980-500gb-0062");
+  await expect(page.getByText(/12× de .*sem juros/).first()).toBeVisible();
+  await expect(page.getByText(/Compra protegida: conteste em até 7 dias/)).toBeVisible();
 });
 
 test("FAQ abre uma resposta", async ({ page }) => {

@@ -1,4 +1,6 @@
-import { CONDICOES, REGRAS } from "../config";
+import { CONDICOES } from "../config";
+import { REGRAS_MOCK } from "../api/regras";
+import { precificarProduto } from "../api/precificar";
 import { fotosDaPeca } from "../fotos";
 import type {
   CategoriaSlug,
@@ -350,6 +352,39 @@ const ORIGENS = [
   "Venda direta de cliente",
 ];
 
+const VENDEDORES_MOCK = [
+  {
+    id: "vendedor-mock-01",
+    nome: "Fernanda",
+    apelido: "Nanda",
+    identificador: "nanda.garimpa",
+    tipoPessoa: "pf" as const,
+    cidade: "Recife",
+    uf: "PE",
+    criadoEm: "2022-04-11T12:00:00.000Z",
+  },
+  {
+    id: "vendedor-mock-02",
+    nome: "Rafael",
+    apelido: "Rafa",
+    identificador: "rafa.monta",
+    tipoPessoa: "pf" as const,
+    cidade: "Campinas",
+    uf: "SP",
+    criadoEm: "2023-09-02T12:00:00.000Z",
+  },
+  {
+    id: "vendedor-mock-03",
+    nome: "Joana",
+    apelido: "Jô",
+    identificador: "jo.garimpo",
+    tipoPessoa: "pf" as const,
+    cidade: "Salvador",
+    uf: "BA",
+    criadoEm: "2021-11-18T12:00:00.000Z",
+  },
+];
+
 /** PRNG determinístico para o mock ser igual em todo render. */
 function mulberry32(seed: number) {
   let a = seed;
@@ -415,6 +450,7 @@ function gerar(): Produto[] {
       const codigo = `${base.marca.slice(0, 2).toUpperCase()}-${base.etiqueta[0].valor}-${base.etiqueta[1].valor}`
         .replace(/[^A-Za-z0-9-]/g, "")
         .toUpperCase();
+      const precoNovo = base.novo * 100;
       itens.push({
         id: `p${String(n).padStart(4, "0")}`,
         slug: `${slugify(nome)}-${String(n).padStart(4, "0")}`,
@@ -423,8 +459,10 @@ function gerar(): Produto[] {
         modelo: base.modelo,
         condicao,
         status: vendido ? "vendido" : "disponivel",
+        vendedor: VENDEDORES_MOCK[(n - 1) % VENDEDORES_MOCK.length],
         preco,
-        precoNovo: base.novo * 100,
+        ...precificarProduto(preco, precoNovo, REGRAS_MOCK),
+        precoNovo,
         etiqueta: base.etiqueta,
         codigo,
         especificacoes: base.specs,
@@ -435,7 +473,6 @@ function gerar(): Produto[] {
           usoEstimado: `Cerca de ${anos} ${anos === 1 ? "ano" : "anos"} de uso (estimativa)`,
           recebidoEm: new Date(baseData - dias * 86_400_000).toISOString(),
         },
-        garantiaDias: REGRAS.garantiaDias,
         imagens: fotosDaPeca(categoria, base.etiqueta[0].valor, n),
         fotosIlustrativas: true,
         criadoEm: new Date(baseData - dias * 86_400_000).toISOString(),

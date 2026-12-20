@@ -6,9 +6,8 @@ import { CardProduto } from "@/components/produto/card-produto";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useLoja } from "@/lib/carrinho";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
-import { precoPix, valorParcela } from "@/lib/preco";
+import { somarParcelas } from "@/lib/pedido";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
@@ -17,8 +16,9 @@ export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
   const { produtos, carregando } = useProdutos(slugs);
   const disponiveis = produtos.filter((p) => produtoEstaDisponivel(p.status));
   const indisponiveis = produtos.filter((p) => !produtoEstaDisponivel(p.status));
-  const totalPix = disponiveis.reduce((n, p) => n + precoPix(p), 0);
-  const totalLista = disponiveis.reduce((n, p) => n + p.preco, 0);
+  const totalPix = disponiveis.reduce((n, p) => n + p.precoPix, 0);
+  const parcelas = somarParcelas(disponiveis);
+  const parcela = parcelas.at(-1);
 
   if (slugs.length === 0) {
     return (
@@ -68,9 +68,7 @@ export function PaginaCarrinho({ sugestoes }: { sugestoes: Produto[] }) {
           </div>
           <div className="flex justify-between text-tinta-suave">
             <dt>No cartão</dt>
-            <dd className="tabular-nums">
-              {REGRAS.parcelasMax}× de {formatarPreco(valorParcela(totalLista, REGRAS.parcelasMax))}
-            </dd>
+            <dd className="tabular-nums">{parcela ? `${parcela.quantidade}× de ${formatarPreco(parcela.valor)} ${parcela.taxaJuros === 0 ? "sem juros" : "com juros"}` : "Consulte no checkout"}</dd>
           </div>
           <p className="text-tinta-suave">Frete calculado no checkout.</p>
         </dl>
