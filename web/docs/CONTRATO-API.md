@@ -113,6 +113,18 @@ O Back ainda não oferece filtros/facetas de catálogo nem preço de referência
 
 `SeloAnuncio` aceita somente `declarado` ou `documentado`. O intervalo aceita somente inteiros não negativos com `maximo_centavos >= minimo_centavos`. O suporte e a origem pública desses metadados aguardam validação do Back (#34); a integração real não foi testada.
 
+## Card #30 — perfil público do vendedor (pendente no Back #13 e #1)
+
+A leitura de `sebo-backend` em `origin/dev` confirma `GET /store/sellers?handle=...`, `GET /store/sellers/:id`, `GET /store/offers?seller_id=...` e `GET /store/sellers/:id/reviews`. As duas rotas de vendedores retornam apenas contas abertas e fora de uma janela de fechamento; conta inexistente, suspensa ou fechada resulta em ausência/404 sem distinguir o motivo. A listagem do vendedor consulta ofertas pelo ID e resolve os produtos correspondentes. A API real não foi chamada por falta de URL, chave e catálogo de homologação.
+
+O payload público de vendedor inclui `metadata`, que é um objeto livre, e campos da loja como descrição, logo e banner. O servidor do front não os encaminha. `lib/api/vendedor-publico.ts` produz um objeto separado e só permite identificador, apelido, cidade, UF e data de entrada; se `metadata.public_profile` trouxer e-mail, CPF, endereço ou texto com padrão de endereço, esses valores são descartados. Notas de avaliações também têm e-mail, CPF e endereço textual removidos antes da renderização. A API atual não garante `public_profile`, cidade/UF nem tipo PF; a data pode vir de `created_at`, se o campo permitido estiver disponível.
+
+`GET /store/sellers/:id/reviews` lista avaliações publicadas do vendedor e é paginado, mas não fornece média agregada nem avaliações da pessoa como compradora. Também não há contagem pública de vendas concluídas. O front calcula as duas reputações e vendas apenas nos dados de demonstração; no modo HTTP, mostra indisponibilidade explícita em vez de transformar ausência de dados em nota ou contagem zero. Métricas públicas agregadas e reputação como comprador aguardam Back #13.
+
+Embora `POST /store/reviews` exista e exija cliente autenticado, a leitura do fluxo em `origin/dev` mostra que ele não verifica se o pedido foi concluído nem se o vendedor avaliado participou do pedido. Não há consulta pública de pedidos elegíveis. Por isso o formulário só aparece no modo mock a partir de um pedido concluído marcado como elegível; a submissão é demonstrativa, sem gravação. O modo HTTP não exibe o formulário nem chama o POST. Elegibilidade de pedido, autoria e bloqueio de repetição por pedido precisam de contrato seguro de Back #13.
+
+O perfil sem avaliações usa “Ainda sem avaliações”; perfis suspensos e inexistentes recebem estados próprios no mock e uma mensagem genérica quando a API não distingue a condição. O estado suspenso não mostra anúncios nem avaliações.
+
 ## Card #32 — identidade e textos PT-BR
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.

@@ -48,12 +48,13 @@ async function buscarPaginaProdutos(offset: number, handle?: string) {
   }, respostaProdutosApiSchema);
 }
 
-async function buscarPaginaOfertas(offset: number, productId?: string) {
+async function buscarPaginaOfertas(offset: number, productId?: string, sellerId?: string) {
   "use cache";
   cacheLife("minutes");
   cacheTag("offers");
   cacheTag("products");
   if (productId) cacheTag(`product-offers-${productId.slice(0, 120)}`);
+  if (sellerId) cacheTag(`seller-offers-${sellerId.slice(0, 120)}`);
   const temCanal = !!process.env.SEBO_API_SALES_CHANNEL_ID?.trim();
   const campos = temCanal ? `${CAMPOS_OFERTA},in_stock,inventory_quantity` : CAMPOS_OFERTA;
   const resposta = await consultarApi("store/offers", {
@@ -61,10 +62,30 @@ async function buscarPaginaOfertas(offset: number, productId?: string) {
     limit: LIMITE_API,
     offset,
     ...(productId ? { product_id: productId } : {}),
+    ...(sellerId ? { seller_id: sellerId } : {}),
     ...(temCanal ? { sales_channel_id: process.env.SEBO_API_SALES_CHANNEL_ID!.trim() } : {}),
   }, respostaOfertasApiSchema);
   for (const oferta of resposta.offers) cacheTag(`offer-${oferta.id.slice(0, 120)}`);
   return resposta;
+}
+
+async function buscarProdutosPorIds(ids: string[]) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("products");
+  if (ids.length === 0) return { products: [], count: 0 };
+  return consultarApi("store/products", {
+    id: ids.join(","),
+    fields: CAMPOS_PRODUTO,
+    limit: ids.length,
+    offset: 0,
+  }, respostaProdutosApiSchema);
+}
+
+async function produtosPorLotes(ids: string[]) {
+  const lotes = Array.from({ length: Math.ceil(ids.length / 50) }, (_, indice) => ids.slice(indice * 50, (indice + 1) * 50));
+  const respostas = await Promise.all(lotes.map(buscarProdutosPorIds));
+  return respostas.flatMap((resposta) => resposta.products);
 }
 
 async function buscarCategoriasApi() {
@@ -195,6 +216,23 @@ export const repositorioHttp: Repositorio = {
   },
 
   buscarModeloPorSlug: modeloPorHandle,
+  async anunciosDoVendedor(sellerId: string): Promise<Produto[]> {
+    const primeira = await buscarPaginaOfertas(0, undefined, sellerId);
+    const ofertas = await todasPaginas({ items: primeira.offers, count: primeira.count }, async (offset) => {
+      const pagina = await buscarPaginaOfertas(offset, undefined, sellerId);
+      return { items: pagina.offers, count: pagina.count };
+    });
+    const ids = [...new Set(ofertas.map((oferta) => oferta.product_id))];
+    const produtos = await produtosPorLotes(ids);
+    const produtosPorId = new Map(produtos.map((produto) => [produto.id, produto]));
+    const regras = await carregarRegras();
+    return ofertas.flatMap((oferta) => {
+      const produto = produtosPorId.get(oferta.product_id);
+      if (!produto) return [];
+      const mapeado = mapearOfertaProduto(oferta, produto, regras);
+      return mapeado.status === "disponivel" ? [mapeado] : [];
+    });
+  },
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
 
