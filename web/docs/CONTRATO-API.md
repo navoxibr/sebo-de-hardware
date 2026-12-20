@@ -178,3 +178,26 @@ Contrato de upload esperado pelo front: documento em PDF/JPG/PNG; selfie em JPG/
 
 - Back #1/#38: criar os endpoints de CPF, ativação de vendedor, estado KYC, URLs temporárias e envio de revisão; definir política de retenção e eliminação de documentos.
 - Fornecer URL, chave e conta de homologação, incluindo cenários de CPF duplicado, envio expirado, aprovação e reprovação. O contrato acima é uma proposta; a integração real continua não testada.
+
+## Card #25 — custódia e vendas do vendedor
+
+`GET /api/conta/vendas` e `GET /api/conta/vendas/:id` exigem sessão autenticada e `customer.metadata.seller_mode=true`. No mock, a lista é ordenada pelo prazo de postagem mais próximo e não inclui endereço do comprador. O detalhe devolve endereço somente para venda paga. O modo `SEBO_API_MODO=http` responde `501 contrato-vendas-pendente` até o Back publicar as rotas abaixo; não há fallback para o mock e nenhuma chamada foi feita à API real.
+
+| Método e caminho proposto | Entrada / resposta principal | Dependência |
+|---|---|---|
+| `GET /store/customers/me/sales` | Resumos das vendas, estado, próxima ação, prazo de postagem, valor e estado da custódia, sem PII do comprador | Back #46; definir se é rota Store ou Vendor com vínculo explícito da sessão |
+| `GET /store/customers/me/sales/:id` | Venda autenticada, eventos em ordem, valor retido/liberado/reembolsado; dados de entrega somente com pagamento confirmado | Back #46 e contrato da custódia #6/#8 |
+| `POST /store/customers/me/sales/:id/packaging-photos` | 3 fotos JPEG/PNG/WebP, até 10 MB cada; resposta com IDs e metadados, sem bytes nos logs | Back #46; armazenamento privado com validade/retenção definidas |
+| `POST /store/customers/me/sales/:id/shipments` | código de rastreio opcional → estado enviado e evento persistido; só pode ocorrer após fotos e dentro do prazo | Back #46; compatibilizar com `POST /vendor/orders/:id/fulfillments/:fulfillment_id/shipments` observado em `origin/dev` |
+| `GET /store/customers/me/sales/:id/shipping-label` | endereço de entrega em PDF após pagamento, se houver etiqueta da transportadora | Back #46; o Front atual só imprime uma folha local de endereçamento |
+
+Estados conhecidos: `aguardando_pagamento`, `pago`, `enviado`, `entregue`, `em_disputa`, `concluido` e `cancelado`. Custódia: `pendente`, `retido`, `liberado` ou `reembolsado`. A lista do mock inclui prazos vencidos e cancelamento para explicar que o vendedor não deve postar quando o prazo terminou. No mock, o upload mantém apenas metadados em memória e descarta o conteúdo; envio e etiqueta da transportadora não são integrações reais.
+
+### Rotas internas do Next
+
+| Método e caminho | Operação |
+|---|---|
+| `GET /api/conta/vendas` | Resumos de vendas do vendedor autenticado, sem endereço |
+| `GET /api/conta/vendas/:id` | Detalhe da venda; endereço apenas após pagamento |
+| `POST /api/conta/vendas/:id/fotos` | Validar tipo, limite e quantidade de fotos no mock |
+| `POST /api/conta/vendas/:id` | Marcar envio após conferir prazo e três fotos |
