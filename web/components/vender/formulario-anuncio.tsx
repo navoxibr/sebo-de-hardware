@@ -37,6 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useConta } from "@/lib/conta-cliente";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { rascunhoAnuncioSchema, resultadoPublicacaoSchema, type FotoAnuncioRascunho, type RascunhoAnuncio } from "@/lib/anuncios/contrato";
+import { respostaAnuncioDetalheSchema } from "@/lib/anuncios/conta";
 import { lerFotoLocal, removerFotoLocal, salvarFotoLocal } from "@/lib/anuncios/fotos-locais";
 import { CATEGORIAS, CONDICOES } from "@/lib/config";
 import { criarEsquemaAnuncioEtiqueta, esquemaAnuncioEtapa1, esquemaAnuncioEtapa2, esquemaAnuncioEtapa4, esquemaAnuncioEtapa5, esquemaAnuncioEtapa6, esquemaAnuncioEtapa7 } from "@/lib/validacao";
@@ -56,6 +57,7 @@ type RegrasPublicas = OpcoesPrevia & { publicacaoAtiva: boolean; regrasDisponive
 type StatusVerificacao = { status: "pendente" | "em_analise" | "aprovado" | "reprovado"; cpfVerificado: boolean };
 type EstadoVerificacao = { usuarioId: string; status: StatusVerificacao | null; carregando: boolean };
 type ModeloCatalogo = { id: string; slug: string; categoria: string; marca: string; modelo: string; especificacoes: Record<string, string>; origem?: "demonstracao" | "api"; referencia?: { minimoAmostras: number; condicoes: { condicao: string; amostras: number; minimo: number | null; maximo: number | null }[] } | null };
+type EdicaoAnuncio = { id: string; rascunho: RascunhoAnuncio; fotos: { id: string; nome: string; alt: string; tamanho: number; url: string }[] };
 
 const categoriasPorNome = new Map(CATEGORIAS.map((categoria) => [categoria.nome, categoria]));
 const nomesCategorias = CATEGORIAS.map((categoria) => categoria.nome);
@@ -114,7 +116,7 @@ function lerResposta<T>(valor: unknown, schema: { safeParse: (entrada: unknown) 
   return parsed.success ? parsed.data ?? null : null;
 }
 
-export function FormularioAnuncio() {
+export function FormularioAnuncio({ edicao }: { edicao?: EdicaoAnuncio } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tituloEtapa = useRef<HTMLHeadingElement>(null);
@@ -217,6 +219,15 @@ export function FormularioAnuncio() {
   useEffect(() => {
     let ativo = true;
     async function carregar() {
+      if (edicao) {
+        setRascunho(edicao.rascunho);
+        setCategoriaBusca(CATEGORIAS.find((item) => item.slug === edicao.rascunho.categoria)?.nome ?? "");
+        setBuscaModelo(edicao.rascunho.modelo ?? "");
+        setFotos(edicao.fotos.map((foto) => ({ ...foto, status: "pronta", progresso: 100 })));
+        setSalvamento("salvo");
+        setPronto(true);
+        return;
+      }
       let dados: RascunhoAnuncio = { fotos: [], testes: [] };
       try {
         const bruto = localStorage.getItem(CHAVE_RASCUNHO);
@@ -253,10 +264,10 @@ export function FormularioAnuncio() {
     }
     void carregar();
     return () => { ativo = false; };
-  }, []);
+  }, [edicao]);
 
   useEffect(() => {
-    if (!pronto) return;
+    if (!pronto || edicao) return;
     const tempo = window.setTimeout(() => {
       setSalvamento("salvando");
       try {
@@ -267,7 +278,7 @@ export function FormularioAnuncio() {
       }
     }, 300);
     return () => window.clearTimeout(tempo);
-  }, [rascunho, pronto]);
+  }, [edicao, rascunho, pronto]);
 
   useEffect(() => {
     if (!contaCarregada || !usuario) return;
@@ -288,8 +299,8 @@ export function FormularioAnuncio() {
     setMensagem("");
     setErros({});
     setEtapa(segura);
-    router.replace(`/vender/anunciar?etapa=${segura}`, { scroll: false });
-  }, [router]);
+    router.replace(edicao ? `/conta/anuncios/${encodeURIComponent(edicao.id)}?etapa=${segura}` : `/vender/anunciar?etapa=${segura}`, { scroll: false });
+  }, [edicao, router]);
 
   function atualizar<K extends keyof RascunhoAnuncio>(chave: K, valor: RascunhoAnuncio[K]) {
     setRascunho((atual) => ({ ...atual, [chave]: valor }));
@@ -353,7 +364,24 @@ export function FormularioAnuncio() {
     mudarEtapa(etapa + 1);
   }
 
-  function salvarAgora() {
+  async function salvarAgora() {
+    if (edicao) {
+      setPublicando(true);
+      setMensagem("");
+      try {
+        const resposta = await requisitarContaCliente<unknown>(`/api/conta/anuncios/${encodeURIComponent(edicao.id)}`, {
+          metodo: "PATCH", corpo: { acao: "editar", rascunho },
+        });
+        if (!respostaAnuncioDetalheSchema.safeParse(resposta).success) throw new Error("A resposta não confirmou as alterações. Tente novamente.");
+        setMensagem("Alterações salvas.");
+        toast.success("Alterações salvas.");
+      } catch (erro) {
+        setMensagem(erro instanceof Error ? erro.message : "Não foi possível salvar as alterações.");
+      } finally {
+        setPublicando(false);
+      }
+      return;
+    }
     try {
       localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify({ ...rascunho, atualizadoEm: new Date().toISOString() }));
       setSalvamento("salvo");
@@ -422,7 +450,7 @@ export function FormularioAnuncio() {
     setFotos((atual) => atual.filter((item) => item.id !== foto.id));
     setRascunho((atual) => ({ ...atual, fotos: (atual.fotos ?? []).filter((item) => item.id !== foto.id) }));
     void removerFotoLocal(foto.id).catch(() => undefined);
-    if (foto.url) {
+    if (foto.url && fotoUrls.current.has(foto.id)) {
       URL.revokeObjectURL(foto.url);
       fotoUrls.current.delete(foto.id);
     }
@@ -504,9 +532,9 @@ export function FormularioAnuncio() {
   return (
     <div className="mx-auto flex w-full max-w-loja flex-col gap-8 px-4 py-6 md:px-6 md:py-10">
       <header className="flex flex-col gap-3">
-        <Link href="/vender" className="inline-flex w-fit items-center gap-2 text-sm text-tinta-suave underline-offset-4 hover:underline"><ArrowLeft aria-hidden className="size-4" /> Voltar para Vender</Link>
-        <h1 className="text-h1 text-pretty">Anuncie sua peça</h1>
-        <p className="max-w-[60ch] text-tinta-suave">Preencha uma etapa por vez. O rascunho fica neste navegador e você pode retomar depois.</p>
+        <Link href={edicao ? "/conta/anuncios" : "/vender"} className="inline-flex w-fit items-center gap-2 text-sm text-tinta-suave underline-offset-4 hover:underline"><ArrowLeft aria-hidden className="size-4" /> {edicao ? "Voltar para meus anúncios" : "Voltar para Vender"}</Link>
+        <h1 className="text-h1 text-pretty">{edicao ? "Editar anúncio" : "Anuncie sua peça"}</h1>
+        <p className="max-w-[60ch] text-tinta-suave">{edicao ? "Atualize os dados do anúncio. As alterações são salvas na área do vendedor." : "Preencha uma etapa por vez. O rascunho fica neste navegador e você pode retomar depois."}</p>
       </header>
 
       <section aria-labelledby="titulo-etapa" className="flex flex-col gap-6">
@@ -836,10 +864,10 @@ export function FormularioAnuncio() {
 
         <footer className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row">
-            {etapa > 1 ? <Button type="button" variant="outline" onClick={() => mudarEtapa(etapa - 1)}><ArrowLeft aria-hidden /> Voltar etapa</Button> : <Button type="button" variant="outline" render={<Link href="/vender" />}><ArrowLeft aria-hidden /> Página Vender</Button>}
-            <Button type="button" variant="ghost" onClick={salvarAgora}>Salvar rascunho</Button>
+            {etapa > 1 ? <Button type="button" variant="outline" onClick={() => mudarEtapa(etapa - 1)}><ArrowLeft aria-hidden /> Voltar etapa</Button> : <Button type="button" variant="outline" render={<Link href={edicao ? "/conta/anuncios" : "/vender"} />}><ArrowLeft aria-hidden /> {edicao ? "Meus anúncios" : "Página Vender"}</Button>}
+            {(!edicao || etapa < ETAPAS.length) ? <Button type="button" variant="ghost" disabled={publicando} onClick={() => void salvarAgora()}>{edicao ? "Salvar alterações" : "Salvar rascunho"}</Button> : null}
           </div>
-          {etapa < ETAPAS.length ? <Button type="button" onClick={avancar}>Continuar <ArrowRight aria-hidden /></Button> : (
+          {edicao && etapa === ETAPAS.length ? <div className="flex flex-col items-stretch gap-3 sm:items-end"><p className="max-w-[45ch] text-sm text-tinta-suave">A publicação segue desligada por configuração. Salvar alterações não publica o anúncio.</p><Button type="button" disabled={publicando} onClick={() => void salvarAgora()}>{publicando ? "Salvando…" : "Salvar alterações"}</Button></div> : etapa < ETAPAS.length ? <Button type="button" onClick={avancar}>Continuar <ArrowRight aria-hidden /></Button> : (
             <div className="flex flex-col items-stretch gap-3 sm:items-end">
               {resultado ? <p role="status" className="max-w-[45ch] text-sm text-tinta-suave">{resultado.status === "em_revisao" ? "Seu anúncio está em revisão. Você verá o resultado na área do vendedor quando esse fluxo estiver disponível." : "Seu anúncio foi publicado."}</p> : null}
               {!regras?.publicacaoAtiva ? <p role="status" className="max-w-[45ch] text-sm text-tinta-suave">A publicação está desligada por configuração. Seu rascunho permanece neste navegador.</p> : !usuario ? <p className="max-w-[45ch] text-sm text-tinta-suave">Entre na sua conta para publicar. O rascunho não exige login.</p> : verificacaoCarregando ? <p role="status" className="text-sm text-tinta-suave">Conferindo sua identidade…</p> : !identidadeAprovada ? <p className="max-w-[45ch] text-sm text-tinta-suave">A identidade precisa estar aprovada para publicar. Você pode salvar o rascunho e concluir a verificação depois.</p> : null}

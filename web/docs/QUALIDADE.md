@@ -3,7 +3,7 @@
 O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram em 20/12/2026. A suíte Playwright completa passou com 130 testes.
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram em 20/12/2026. A suíte Playwright completa passou com 159 testes.
 - Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
@@ -13,8 +13,9 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Vender: rascunho retomado, sete etapas e URL, validação por etapa, limite/ordem/alt/remoção de fotos, fotos locais quando o upload não existe, prévia compartilhada, bloqueio por identidade, publicação desligada por padrão e estados de revisão/publicação simulados.
 - Card #22: busca e seleção de modelo master, pedido mock de inclusão, declaração de condição e histórico, GPU-Z/BIOS/cronômetro com alerta não bloqueante, quatro fotos, serial e piso separados do rascunho, e lista de anúncios de demonstração sem persistência. A conta mock e os percentuais não substituem contrato/API do Back.
+- Card #56: lista de anúncios com filtros e ações permitidas pela API, edição que reaproveita o wizard sem publicar, pausa com desfazer, encerramento confirmado e estados reservados/vendidos bloqueados. A carteira mostra saldos e extrato paginado do mock, com lançamento retido por disputa; não apresenta chave Pix ou saque antes do card #27. O modo HTTP responde com pendência explícita para anúncios e carteira.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
-- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 21 rotas públicas em desktop e mobile, a rota autenticada `/conta/anuncios` em desktop e cinco estados abertos (gaveta de filtros, popover de condição, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 21 rotas públicas em desktop e mobile, 12 rotas da conta e 2 estados de pedido autenticados em desktop e mobile, além de estados abertos (gaveta de filtros, popover de condição, mega-menu, mini-carrinho, menus de anúncio e diálogos). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
 0 violações do axe nas 42 combinações de rota pública e viewport, em `/conta/anuncios` no desktop e nos cinco estados abertos acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
@@ -67,4 +68,14 @@ O modo HTTP carrega modelo e anúncios, mas não recebeu faixas nem histórico p
 ## Card #25 — custódia e Minhas vendas
 
 O card #25 passou lint, typecheck, build e 118 testes e2e. Axe não encontrou violações em 26 rotas/estados desktop e mobile (52 verificações), além dos controles abertos. Playwright CLI percorreu lista e detalhe em 375, 768 e 1440 px. Chrome DevTools confirmou console limpo; antes do pagamento, resposta e HTML não continham endereço, identificador do vendedor nem botão de impressão; após pagamento, o endereço apareceu e a etiqueta local acionou `window.print` (interceptado). A API real não foi testada.
+
+## Card #56 — área do vendedor e carteira
+
+`pnpm lint`, `pnpm exec tsc --noEmit` e `pnpm build` passaram; `pnpm test:e2e` passou com 159 testes. A cobertura inclui filtro e ações por anúncio, edição persistida no mock sem publicar, desfazer pausa, confirmação de encerramento, bloqueio de reservado/vendido, carteira paginada com disputa e resposta explícita da pendência no modo HTTP.
+
+Axe passou na lista, menu aberto, confirmação, editor e carteira. A suíte autenticada também verificou `/conta/anuncios`, `/conta/anuncios/{id}`, `/conta/vendas` e `/conta/carteira` em desktop e mobile. As capturas feitas pelo Playwright CLI estão em [anúncios 375](docs/screenshots/conta-anuncios-375.png), [768](docs/screenshots/conta-anuncios-768.png), [1440](docs/screenshots/conta-anuncios-1440.png); [vendas 375](docs/screenshots/minhas-vendas-lista-375.png), [768](docs/screenshots/minhas-vendas-lista-768.png), [1440](docs/screenshots/minhas-vendas-lista-1440.png); e [carteira 375](docs/screenshots/carteira-vendedor-375.png), [768](docs/screenshots/carteira-vendedor-768.png), [1440](docs/screenshots/carteira-vendedor-1440.png).
+
+Chrome DevTools com o build de produção e modo vendedor mock confirmou `GET /api/conta/anuncios`, `/api/conta/vendas` e `/api/conta/carteira?page=1` em `200`, console sem avisos ou erros e nenhum overflow horizontal em 375, 768 e 1440 px. Os dados seguem identificados como demonstração. As rotas de anúncios aguardam contrato e vínculo do seller do Back #4; carteira e vendas aguardam #46 e #9. Não houve chamada à API real. A chave Pix e o saque pertencem ao próximo card #27.
+
+Skills e resultados: `frontend-design` estendeu a navegação e o conteúdo da conta dentro do layout Balcão técnico; `impeccable` revisou layout e acabamento manualmente, pois a CLI não estava disponível; `image-to-code` usou as capturas de conta como referência e a prévia `docs/referencias/carteira-vendedor-previa.png`; `shadcn` reutilizou Tabs, Badge, DropdownMenu, Dialog e Table existentes; `migrate-radix-to-base` confirmou Base UI e nenhum import `@radix-ui/*`; `emil-design-eng` aplicou origem do menu, foco e ação de desfazer pausa; `web-design-guidelines` revisou semântica, rótulos, foco, avisos, tabelas e responsividade, com achados corrigidos; `webapp-testing` cobriu os estados e fluxos do card na suíte; `playwright-cli` percorreu as três rotas e salvou nove capturas; `chrome-devtools` verificou viewport, overflow, console e respostas da API local.
 

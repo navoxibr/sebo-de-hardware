@@ -87,8 +87,11 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/dados",
     "/conta/privacidade",
     "/conta/verificacao",
+    "/conta/anuncios",
+    "/conta/anuncios/demo-anuncio-publicado?etapa=6",
     "/conta/vendas",
     "/conta/vendas/venda-4102",
+    "/conta/carteira",
   ];
   const pedido: Pedido = {
     id: "pedido-acessibilidade",
