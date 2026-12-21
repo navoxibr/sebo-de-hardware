@@ -133,6 +133,9 @@ export function Obrigado({ id }: { id: string }) {
 
   const segundosPix = pedido.pix ? Math.max(0, Math.ceil((Date.parse(pedido.pix.expiraEm) - agora) / 1000)) : 0;
   const pixPendente = pedido.pagamento === "pix" && pedido.statusPagamento === "aguardando" && segundosPix > 0;
+  const vencimentoPix = pedido.pix && Number.isFinite(Date.parse(pedido.pix.expiraEm))
+    ? new Date(pedido.pix.expiraEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+    : null;
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
@@ -158,7 +161,8 @@ export function Obrigado({ id }: { id: string }) {
               <div className="flex flex-col items-start gap-5 sm:flex-row">
                 <div className="rounded-xl bg-papel p-3"><QRCodeSVG value={pedido.pix.qrCode} size={160} title="QR code do Pix" /></div>
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
-                  <p className="flex items-center gap-2 text-sm"><Clock aria-hidden className="size-4" /> Pague em até {duracao(segundosPix)}.</p>
+                  <p aria-live="off" className="flex items-center gap-2 text-sm"><Clock aria-hidden className="size-4" /> Pague em até {duracao(segundosPix)}.</p>
+                  {vencimentoPix ? <p className="text-sm text-tinta-suave">Vence em {vencimentoPix} (horário local).</p> : null}
                   <p className="break-all rounded-lg bg-papel p-3 text-sm font-mono">{pedido.pix.copiaECola}</p>
                   <Button onClick={() => void copiarPix()}><Copy aria-hidden /> Copiar código</Button>
                   {pedido.demonstracao ? <p className="text-sm">Pix de demonstração. Nenhum valor será cobrado.</p> : null}

@@ -6,6 +6,8 @@ import {
   type DadosLegadosConta,
   type EnderecoConta,
   type ResumoConta,
+  type StatusVerificacao,
+  type TipoDocumentoVerificacao,
   type UsuarioConta,
 } from "./contrato";
 
@@ -37,6 +39,19 @@ type ContaMock = {
   migrouLegado: boolean;
   pedidosAbertos: number;
   disputasAbertas: number;
+  verificacao: {
+    status: StatusVerificacao;
+    motivo: string | null;
+    documentos: { documento: boolean; selfie: boolean };
+  };
+};
+
+type UploadPendente = {
+  email: string;
+  tipo: TipoDocumentoVerificacao;
+  contentType: string;
+  tamanho: number;
+  expiraEm: number;
 };
 
 type LimiteEnvio = { inicio: number; quantidade: number };
@@ -47,6 +62,7 @@ type BancoMock = {
   sessoes: Map<string, string>;
   limites: Map<string, LimiteEnvio>;
   alertasVisitantes: AlertaVisitante[];
+  uploadsVerificacao: Map<string, UploadPendente>;
 };
 
 declare global {
@@ -61,6 +77,7 @@ function banco(): BancoMock {
     sessoes: new Map(),
     limites: new Map(),
     alertasVisitantes: [],
+    uploadsVerificacao: new Map(),
   };
   return globalThis.__seboContaMock;
 }
@@ -152,6 +169,11 @@ function contaPorEmail(email: string): ContaMock {
       migrouLegado: false,
       pedidosAbertos: email === EMAIL_COM_PEDIDO_ABERTO ? 1 : 0,
       disputasAbertas: email === EMAIL_COM_DISPUTA_ABERTA ? 1 : 0,
+      verificacao: {
+        status: "pendente",
+        motivo: null,
+        documentos: { documento: false, selfie: false },
+      },
     };
     db.contas.set(email, conta);
   }
@@ -228,10 +250,82 @@ export function obterResumoContaMock(token: string): ResumoConta {
   return resumoContaMock(contaDaSessao(token));
 }
 
-export function atualizarPerfilMock(token: string, nome: string): UsuarioConta {
+export function atualizarPerfilMock(token: string, dados: { nome?: string; cpf?: string; modoVendedor?: boolean }): UsuarioConta {
   const conta = contaDaSessao(token);
-  conta.usuario = { ...conta.usuario, nome: nome.trim() };
+  if (dados.cpf && conta.usuario.cpfVerificado && dados.cpf !== conta.usuario.cpf) {
+    throw new ErroContaMock("Seu CPF já foi verificado e não pode ser alterado.", "cpf-verificado", 409);
+  }
+  if (dados.cpf) {
+    const duplicado = [...banco().contas.values()].some((outra) => outra.usuario.id !== conta.usuario.id && outra.usuario.cpf?.replace(/\D/g, "") === dados.cpf);
+    if (duplicado) throw new ErroContaMock("Este CPF já está associado a outra conta.", "cpf-ja-cadastrado", 409);
+  }
+  conta.usuario = {
+    ...conta.usuario,
+    ...(dados.nome !== undefined ? { nome: dados.nome.trim() } : {}),
+    ...(dados.cpf !== undefined ? { cpf: dados.cpf } : {}),
+    ...(dados.modoVendedor !== undefined ? { modoVendedor: dados.modoVendedor } : {}),
+  };
   return { ...conta.usuario };
+}
+
+export function obterVerificacaoMock(token: string) {
+  const conta = contaDaSessao(token);
+  return {
+    ...conta.verificacao,
+    documentos: { ...conta.verificacao.documentos },
+    cpfVerificado: conta.usuario.cpfVerificado === true || conta.verificacao.status === "aprovado",
+  };
+}
+
+export function criarUploadVerificacaoMock(
+  token: string,
+  entrada: { tipo: TipoDocumentoVerificacao; contentType: string; tamanho: number },
+) {
+  const conta = contaDaSessao(token);
+  if (!conta.usuario.modoVendedor) throw new ErroContaMock("Ative o modo vendedor antes de enviar seus documentos.", "modo-vendedor-inativo", 403);
+  if (conta.verificacao.status === "aprovado") throw new ErroContaMock("Sua verificação já foi aprovada.", "verificacao-aprovada", 409);
+  const arquivoId = randomUUID();
+  banco().uploadsVerificacao.set(arquivoId, {
+    email: conta.usuario.email,
+    tipo: entrada.tipo,
+    contentType: entrada.contentType,
+    tamanho: entrada.tamanho,
+    expiraEm: Date.now() + 10 * 60 * 1000,
+  });
+  return { arquivoId, uploadUrl: `/api/conta/verificacao/mock-upload?id=${encodeURIComponent(arquivoId)}` };
+}
+
+function assinaturaCompativel(bytes: Uint8Array, contentType: string): boolean {
+  if (contentType === "application/pdf") return new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-";
+  if (contentType === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  return contentType === "image/png" && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
+}
+
+/** Confere o corpo em memória e descarta os bytes; o mock nunca persiste arquivo nem nome enviado. */
+export function concluirUploadVerificacaoMock(token: string, arquivoId: string, contentType: string, bytes: Uint8Array): void {
+  const conta = contaDaSessao(token);
+  const pendente = banco().uploadsVerificacao.get(arquivoId);
+  if (!pendente || pendente.email !== conta.usuario.email || pendente.expiraEm <= Date.now()) {
+    banco().uploadsVerificacao.delete(arquivoId);
+    throw new ErroContaMock("O envio expirou. Escolha o arquivo novamente.", "upload-expirado", 410);
+  }
+  banco().uploadsVerificacao.delete(arquivoId);
+  if (contentType !== pendente.contentType || bytes.byteLength !== pendente.tamanho || !assinaturaCompativel(bytes, contentType)) {
+    throw new ErroContaMock("O arquivo enviado não corresponde ao formato escolhido. Escolha outro arquivo.", "arquivo-invalido", 400);
+  }
+  conta.verificacao.documentos[pendente.tipo] = true;
+}
+
+export function enviarVerificacaoMock(token: string) {
+  const conta = contaDaSessao(token);
+  if (!conta.usuario.modoVendedor) throw new ErroContaMock("Ative o modo vendedor para continuar.", "modo-vendedor-inativo", 403);
+  if (conta.verificacao.status === "aprovado") throw new ErroContaMock("Sua verificação já foi aprovada.", "verificacao-aprovada", 409);
+  if (!conta.verificacao.documentos.documento || !conta.verificacao.documentos.selfie) {
+    throw new ErroContaMock("Envie o documento e a selfie antes de pedir a análise.", "documentos-incompletos", 400);
+  }
+  conta.verificacao.status = "em_analise";
+  conta.verificacao.motivo = null;
+  return obterVerificacaoMock(token);
 }
 
 export function salvarEnderecoMock(token: string, enderecoEntrada: unknown): EnderecoConta {

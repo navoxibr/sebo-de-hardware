@@ -35,7 +35,7 @@ export async function Rodape() {
               <ul className="mt-3 flex flex-col gap-2 text-sm text-tinta-suave">
                 {c.links.map(([rotulo, href]) => (
                   <li key={rotulo}>
-                    <Link href={href} className="underline-offset-4 hover:text-foreground hover:underline">
+                    <Link href={href} className="inline-flex min-h-6 items-center underline-offset-4 hover:text-foreground hover:underline">
                       {rotulo}
                     </Link>
                   </li>
