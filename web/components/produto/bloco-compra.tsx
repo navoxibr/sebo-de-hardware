@@ -8,8 +8,8 @@ import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
 import { Frete } from "./frete";
 import { ComparaNovo } from "@/components/marca/compara-novo";
-import { ComparaReferencia } from "@/components/produto/compara-referencia";
 import { Preco } from "@/components/marca/preco";
+import { ComparaReferencia } from "@/components/produto/compara-referencia";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
@@ -21,7 +21,12 @@ import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/li
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: { produto: Produto; prazoContestacaoDias: number; referencia?: ReferenciaModelo | null; mensagensAtivas?: boolean }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: {
+  produto: Produto;
+  prazoContestacaoDias: number;
+  referencia?: ReferenciaModelo | null;
+  mensagensAtivas?: boolean;
+}) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -148,6 +153,12 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          <div className="md:hidden">
+            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            </Button>
+            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
+          </div>
           {mensagensAtivas && produto.vendedor?.id ? (
             <Link
               className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
@@ -164,12 +175,6 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
               Fazer proposta
             </Link>
           ) : null}
-          <div className="md:hidden">
-            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
-              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
-            </Button>
-            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
-          </div>
         </>
       )}
 
@@ -178,7 +183,10 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
           <ShieldCheck aria-hidden className="size-4 text-sucesso" />
-          <Link href="/compra-protegida" className="underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+          <div className="flex min-w-0 flex-col">
+            <Link href="/compra-protegida" className="w-fit underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+            <span className="text-tinta-suave">O pagamento fica retido até você confirmar o recebimento.</span>
+          </div>
         </li>
         <li className="flex items-center gap-2">
           <Truck aria-hidden className="size-4 text-sucesso" />

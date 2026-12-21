@@ -135,7 +135,7 @@ for (const [largura, altura] of TAMANHOS) {
   }
   await conta.close();
   await ctx.close();
-  console.log(`screenshots ${largura}px: ${PAGINAS.length + 9}`);
+  console.log(`screenshots ${largura}px: ${PAGINAS.length + 10}`);
 }
 
 // Vídeo do fluxo de compra completo
