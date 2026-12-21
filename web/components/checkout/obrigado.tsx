@@ -41,7 +41,7 @@ export function Obrigado({ id }: { id: string }) {
           <p className="flex items-center gap-2 text-sm text-tinta-suave">
             <CircleCheck aria-hidden className="size-5 text-sucesso" /> Pedido #{pedido.id}
           </p>
-          <h1 className="text-h1">Obrigado, {pedido.contato.nome.split(" ")[0]}!</h1>
+          <h1 className="text-h1">{pedido.contato.nome ? `Obrigado, ${pedido.contato.nome.split(" ")[0]}!` : "Obrigado!"}</h1>
           <p className="max-w-[56ch]">
             {pix
               ? "Seu pedido foi criado. Falta pagar o Pix para garantir a peça."
@@ -81,9 +81,9 @@ export function Obrigado({ id }: { id: string }) {
 
         <section aria-labelledby="entrega" className="flex flex-col gap-2">
           <h2 id="entrega" className="text-h2">Entrega</h2>
-          <p>{pedido.endereco}</p>
+          {pedido.endereco ? <p>{pedido.endereco}</p> : <p>O endereço do pedido não fica salvo neste aparelho.</p>}
           <p className="text-sm text-tinta-suave">
-            {FRETES[pedido.envio].nome} · {FRETES[pedido.envio].prazo}. Enviamos o código de rastreio para {pedido.contato.email}.
+            {FRETES[pedido.envio].nome} · {FRETES[pedido.envio].prazo}{pedido.contato.email ? `. Enviamos o código de rastreio para ${pedido.contato.email}.` : "."}
           </p>
         </section>
 

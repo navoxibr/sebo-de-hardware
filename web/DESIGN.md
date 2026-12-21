@@ -104,6 +104,10 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
+## Prévia de verificação de identidade
+
+`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
+
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |
@@ -158,3 +162,8 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 ![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
 
 Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
+## Referência do card #30
+
+Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçalho compacto sem capa, dados pessoais estritamente públicos, reputações separadas e listagem de anúncios. A barra de navegação e os cartões finais devem continuar usando os componentes reais da loja. As imagens de hardware da prévia foram geradas e não devem ser usadas como fotos de produto.
+
+![Prévia conceitual do perfil público do vendedor](docs/referencias/perfil-vendedor.png)

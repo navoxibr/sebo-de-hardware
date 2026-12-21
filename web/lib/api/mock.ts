@@ -175,6 +175,10 @@ export const repositorioMock: Repositorio = {
 
   async buscarModeloPorSlug(slug) {
     return modeloPorSlug(slug);
+  async anunciosDoVendedor(vendedorId) {
+    return PRODUTOS.filter((produto) =>
+      produto.vendedor?.id === vendedorId && produto.status === "disponivel",
+    );
   },
 
   async buscarPorSlug(slug) {
