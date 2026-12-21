@@ -1,6 +1,10 @@
 # Relatório de qualidade (v3, "Balcão técnico")
 
-O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026; a rodada consolidada mais recente passou com 122/122 testes no card #26.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026.
+
+## Testes automatizados
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram em 20/12/2026. A suíte Playwright completa passou com 114 testes.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas de checkout foram atualizados em 20/12/2026.
 
 ## Testes automatizados
 `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 118/118 testes na rodada final após o card #25.
@@ -40,12 +44,16 @@ O script percorreu e capturou 24 estados em cada viewport de 375, 768 e 1440 px 
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
 - Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade; KYC com CPF inválido/repetido, modo vendedor na mesma conta, quatro status, bloqueio de publicar/sacar, arquivo acima do limite, envio válido e rejeição do upload.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
+- Vender: rascunho retomado, sete etapas e URL, validação por etapa, limite/ordem/alt/remoção de fotos, fotos locais quando o upload não existe, prévia compartilhada, bloqueio por identidade, publicação desligada por padrão e estados de revisão/publicação simulados.
+- Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 19 rotas públicas e 7 rotas autenticadas de conta em desktop e mobile, mais seis estados abertos, incluindo prévia do produto e diálogo de denúncia. O ViaCEP é simulado nos testes.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 18 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
 0 violações do axe nas 18 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
+As capturas responsivas em `docs/screenshots` incluem login, KYC, conta, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos`, `/privacidade`, `/vender` e `/vender/anunciar` em 375, 768 e 1440 px. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/vendedor/nanda.garimpa` (`perfil-vendedor-*`), `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
@@ -64,7 +72,10 @@ Conferência adicional do Chrome DevTools em 19/12/2026, build local em viewport
 
 Para o card #30, Chrome DevTools abriu `/vendedor/nanda.garimpa`: console sem erros/avisos, uma única região `main`, sem rolagem horizontal e sem padrões de e-mail, CPF ou endereço no HTML renderizado. As 50 requisições foram para o Next local (página, assets e prefetch); nenhuma chamada direta à API Medusa apareceu. A API real continua sem validação.
 
+No cadastro de anúncio, o Chrome DevTools mediu 375 × 812, CPU 4× e Fast 4G, com quatro fotos JPEG de 4 MiB selecionadas. As quatro chamadas locais de `/api/anuncios/fotos` responderam `200` e levaram cerca de 25 s cada no perfil simulado (aproximadamente 100 s no total, em sequência); a interface concluiu o rascunho em IndexedDB. A leitura do heap JS foi 16,1 MB antes e 11,1 MB depois; ela não inclui a memória nativa dos arquivos e os valores variaram durante a gravação. Console sem avisos ou erros. O trace marcou CLS 0,043, causado pelo deslocamento do rodapé ao carregar o rascunho, abaixo do limite de 0,1. O teste usou arquivos JPEG gerados localmente a partir de uma foto de produto e o endpoint mock; o upload real aguarda o contrato do Back. Em modo HTTP, sem o serviço, os arquivos permanecem no navegador e não são enviados.
+
 ## Revisão de interface
+Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect --json --changed`: 0 achados. Nenhuma referência `@radix-ui/*` em código do app, componentes, libs ou testes.
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect --json --changed`: 0 achados. Zero `@radix-ui/*`.
 
 Playwright CLI percorreu o login em 375 × 812 e autenticou no modo mock. O Chrome DevTools confirmou console sem erros; `GET /api/sessao` respondeu `200 {"usuario":null}` para visitante. Depois do login, o cookie `sebo_sessao` foi conferido como `HttpOnly`, `Secure` e `SameSite=Lax`; o `localStorage` continha apenas o carrinho e a flag de migração, sem dados pessoais.

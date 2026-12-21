@@ -120,6 +120,10 @@ export const respostaRegrasApiSchema = z.object({
     payment_methods: z.array(z.enum(["pix", "cartao", "boleto"])).min(1),
     pix_expiration_hours: z.number().int().min(1).max(72),
     boleto_due_days: z.number().int().min(1).max(30),
+    seller_commission_rate: z.number().min(0).max(1).optional(),
+    listing_review_days: z.number().int().min(1).max(30).optional(),
+    seller_shipping_days: z.number().int().min(1).max(30).optional(),
+    payout_release_days: z.number().int().min(1).max(90).optional(),
   }).passthrough(),
 }).passthrough();
 

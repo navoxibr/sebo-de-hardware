@@ -44,3 +44,85 @@ export const esquemaEndereco = z.object({
 });
 
 export type DadosEndereco = z.infer<typeof esquemaEndereco>;
+
+const categoriaAnuncioSchema = z.enum([
+  "placas-de-video",
+  "processadores",
+  "memorias",
+  "armazenamento",
+  "fontes",
+  "placas-mae",
+  "gabinetes",
+  "perifericos",
+], { error: "Escolha uma categoria." });
+
+export const esquemaAnuncioEtapa1 = z.object({
+  categoria: categoriaAnuncioSchema,
+  marca: z.string().trim().min(1, "Informe a marca.").max(80, "Use até 80 caracteres."),
+  modelo: z.string().trim().min(1, "Informe o modelo.").max(140, "Use até 140 caracteres."),
+});
+
+export const esquemaAnuncioEtapa2 = z.object({
+  condicao: z.enum(["impecavel", "muito-bom", "bom", "com-marcas"], {
+    error: "Escolha uma das quatro condições.",
+  }),
+});
+
+export function criarEsquemaAnuncioEtiqueta(chaves: [string, string, string]) {
+  return z.object({
+    etiqueta: z.tuple([
+      z.object({ rotulo: z.literal(chaves[0]), valor: z.string().trim().min(1, `Preencha ${chaves[0].toLowerCase()}.`).max(80) }),
+      z.object({ rotulo: z.literal(chaves[1]), valor: z.string().trim().min(1, `Preencha ${chaves[1].toLowerCase()}.`).max(80) }),
+      z.object({ rotulo: z.literal(chaves[2]), valor: z.string().trim().min(1, `Preencha ${chaves[2].toLowerCase()}.`).max(80) }),
+    ]),
+  });
+}
+
+export const esquemaAnuncioEtapa4 = z.object({
+  testes: z.array(z.object({
+    nome: z.string().trim().min(1, "Informe um teste.").max(80),
+    resultado: z.enum(["aprovado", "atencao"], { error: "Informe o resultado do teste." }),
+    detalhe: z.string().trim().max(240, "Use até 240 caracteres."),
+  }).strict()).min(1, "Declare pelo menos um teste ou uma inspeção.").max(10),
+});
+
+export const esquemaAnuncioEtapa5 = z.object({
+  fotos: z.array(z.object({
+    id: z.string().min(1),
+    nome: z.string().min(1),
+    alt: z.string().trim().min(8, "Descreva a peça em pelo menos 8 caracteres.").max(180, "Use até 180 caracteres."),
+    tamanho: z.number().positive().max(12 * 1024 * 1024),
+  }).strict()).min(1, "Adicione ao menos uma foto da peça.").max(8, "Você pode enviar até 8 fotos."),
+});
+
+export const esquemaAnuncioEtapa6 = z.object({
+  preco: z.number({ error: "Informe um preço maior que zero." }).positive("Informe um preço maior que zero.").max(1_000_000, "Confira o preço informado."),
+  precoNovo: z.number({ error: "Informe o preço de referência de uma peça nova." }).positive("Informe o preço de referência de uma peça nova.").max(1_000_000, "Confira o preço de referência."),
+});
+
+export const esquemaAnuncioEtapa7 = z.object({
+  pesoKg: z.number({ error: "Informe o peso em kg." }).positive("Informe o peso em kg.").max(50, "O peso máximo do mock é 50 kg."),
+  larguraCm: z.number({ error: "Informe a largura." }).positive("Informe a largura.").max(200),
+  alturaCm: z.number({ error: "Informe a altura." }).positive("Informe a altura.").max(200),
+  profundidadeCm: z.number({ error: "Informe a profundidade." }).positive("Informe a profundidade.").max(200),
+});
+
+export const esquemaPublicacaoAnuncio = z.object({
+  categoria: categoriaAnuncioSchema,
+  marca: z.string().trim().min(1).max(80),
+  modelo: z.string().trim().min(1).max(140),
+  condicao: z.enum(["impecavel", "muito-bom", "bom", "com-marcas"]),
+  etiqueta: z.tuple([
+    z.object({ valor: z.string().trim().min(1).max(80), rotulo: z.string().min(1).max(40) }).strict(),
+    z.object({ valor: z.string().trim().min(1).max(80), rotulo: z.string().min(1).max(40) }).strict(),
+    z.object({ valor: z.string().trim().min(1).max(80), rotulo: z.string().min(1).max(40) }).strict(),
+  ]),
+  testes: esquemaAnuncioEtapa4.shape.testes,
+  fotos: esquemaAnuncioEtapa5.shape.fotos,
+  preco: z.number().positive().max(1_000_000),
+  precoNovo: z.number().positive().max(1_000_000),
+  pesoKg: z.number().positive().max(50),
+  larguraCm: z.number().positive().max(200),
+  alturaCm: z.number().positive().max(200),
+  profundidadeCm: z.number().positive().max(200),
+}).strict();

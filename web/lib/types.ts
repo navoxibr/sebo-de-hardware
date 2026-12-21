@@ -159,6 +159,8 @@ export interface Produto {
   ficha: FichaGarimpo;
   /** Caminhos das fotos da peça. */
   imagens: string[];
+  /** Texto alternativo das fotos quando informado pelo vendedor. */
+  imagensAlt?: string[];
   /** true enquanto as fotos forem ilustrativas da categoria (não da unidade). */
   fotosIlustrativas: boolean;
   criadoEm: string;

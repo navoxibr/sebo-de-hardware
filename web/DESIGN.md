@@ -157,6 +157,11 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
 
+## Referência do card #55
+
+A prévia de `/vender/anunciar` orienta uma coluna, sete etapas, progresso discreto e uma ação por vez. A cor, fonte, logo, bordas e controles seguem os tokens e componentes existentes; a publicação fica desativada por configuração até a equipe confirmar o modelo de venda.
+
+![Referência da etapa de categoria e modelo do anúncio](docs/referencias/vender-anunciar.png)
 ## Referência do card #54
 
 ![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
