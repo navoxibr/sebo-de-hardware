@@ -502,6 +502,19 @@ Contrato proposto ao Back #46/#9: `GET /store/customers/me/announcements`, `GET 
 
 O cadastro de chave Pix e a solicitação de saque pertencem ao card #27 e dependem de contrato de payout e estado KYC do Back. A tela de #56 não declara saldo real nem oferece mutações de chave/saque sem esses contratos. O Vendor API atual tem recursos de payout, mas não comprova o vínculo com a sessão da loja nem o bloqueio por disputa; a API real não foi testada.
 
+## Card #27 — carteira, chave Pix, saque e exportação
+
+As rotas internas exigem sessão autenticada, modo vendedor e CPF aprovado. `GET /api/conta/carteira?page={n}` retorna apenas a máscara da chave Pix, status do KYC, saldos em centavos e lançamentos. A composição de venda (`preco`, `comissao`, `taxaPix`, `liquido`) e a data prevista de liberação vêm da API selecionada; o browser não calcula comissão, tarifa nem líquido. `previsaoLiberacao` pode ser `null` quando o serviço não souber a data.
+
+| Rota interna | Entrada | Resposta/efeito |
+|---|---|---|
+| `POST /api/conta/carteira/chave-pix` | `{ "tipo": "cpf" }` | Chave ativa somente com CPF verificado; retorna `mascarada`, nunca o CPF completo. Se a API exigir confirmação, retorna `estado: "confirmacao_pendente"` e `desafioId`. |
+| `POST /api/conta/carteira/chave-pix/confirmacao` | `{ "desafioId": "…", "codigo": "123456" }` | Confirma o desafio da API e retorna a máscara da chave ativa. O código não é persistido pelo front. |
+| `POST /api/conta/carteira/saques` | `{ "valor": 12500 }` em centavos e cabeçalho `Idempotency-Key` | `202` e estado `em_processamento`, `pago` ou `falhou`; saldo disponível, elegibilidade e chave são revalidados no servidor. Uma repetição com a mesma chave devolve o mesmo saque. |
+| `GET /api/conta/carteira/exportacao` | sessão autenticada | CSV gerado no servidor, UTF-8 com BOM e separador `;`; todo campo que começa por `=`, `+`, `-` ou `@` recebe apóstrofo de neutralização antes do escape CSV. |
+
+Proposta para Back #9/#46: vincular a chave Pix CPF ao CPF verificado do mesmo cliente, devolver somente uma máscara e estado, permitir confirmação por código quando o provedor pedir, validar saldo/estado KYC/disputa no servidor e honrar a chave idempotente de saque. A API deve devolver custos e líquido por venda sem exigir que o Front replique regras de comissão ou tarifa. Os recursos Vendor atuais não comprovam a associação `seller_context` com a sessão de cliente. Em `SEBO_API_MODO=http`, GET, cadastro, confirmação, saque e CSV respondem pendência explícita `503`; não há fallback para dados demonstrativos nem teste contra a API real. O mock mantém a chave e as solicitações em memória, não representa custódia nem inicia pagamento real.
+
 `POST /store/carts/:id/checkout-quote` e os caminhos de pagamento acima são proposta do front, não rotas padrão do Medusa. O Back pode fornecer caminhos equivalentes, desde que preserve validação de estoque no servidor, frete por vendedor, totais autoritativos, idempotência, divisão em `order_group`, autorização de cliente e dados reais de pagamento. Até o gateway e o contrato de cartão existirem, o front rejeita cartão inclusive pela rota Next.
 
 ### Rotas internas do Next

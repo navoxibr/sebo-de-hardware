@@ -63,9 +63,11 @@ export function GuardaConta({ children }: { children: ReactNode }) {
     <div className="grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12">
       <nav aria-label="Navegação da conta" className="min-w-0 overflow-hidden md:overflow-visible">
         <div ref={menuRef} className="flex gap-5 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-col md:overflow-visible">
-          {secoes.map((secao) => (
+          {secoes.map((secao) => {
+            const ativa = secao.itens.some(([href]) => caminho === href || caminho.startsWith(`${href}/`));
+            return (
             <div key={secao.nome} role="group" aria-label={secao.nome} className="shrink-0">
-              <p className="mb-1 px-1 text-xs font-semibold text-tinta-suave">{secao.nome}</p>
+              <p className={cn("mb-1 px-1 text-xs font-semibold text-tinta-suave", ativa && "sticky left-0 z-10 w-fit bg-papel")}>{secao.nome}</p>
               <ul className="flex items-center gap-1 md:flex-col md:items-stretch">
                 {secao.itens.map(([href, rotulo]) => {
                   const ativo = caminho === href || caminho.startsWith(`${href}/`);
@@ -86,7 +88,7 @@ export function GuardaConta({ children }: { children: ReactNode }) {
                 })}
               </ul>
             </div>
-          ))}
+          );})}
         </div>
       </nav>
       <div className="min-w-0">{children}</div>
