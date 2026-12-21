@@ -1,13 +1,13 @@
 # Handoff: trocar o mock por backend real
 
-O front roda com dados de demonstração por padrão. O adaptador HTTP do catálogo está implementado, mas ainda precisa de configuração e teste contra uma API real antes de ser considerado integrado. Este guia registra o estado atual e o que o Back precisa entregar.
+O front roda com dados de demonstração por padrão. Os adaptadores HTTP do catálogo e da conta estão implementados, mas ainda precisam de configuração e teste contra uma API real antes de serem considerados integrados. Este guia registra o estado atual e o que o Back precisa entregar.
 
 ## Como rodar
 ```bash
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
-pnpm test:e2e            # suíte Playwright (precisa do build); 81 testes
+pnpm test:e2e            # suíte Playwright (precisa do build); 87 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
@@ -15,13 +15,13 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 ## Arquitetura em uma tela
 - `app/(loja)`: vitrine com cabeçalho, rodapé e navegação. `app/(checkout)`: checkout sem distrações.
 - `components/ui`: shadcn sobre Base UI (zero Radix). `components/marca`: Etiqueta de Garimpo, selos, preço, logo.
-- `lib/api`: **único ponto de acesso a dados do catálogo**. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` usa a API no servidor. `lib/types.ts` define o modelo.
-- `lib/carrinho.ts`: estado local (zustand, `localStorage`): carrinho, salvos, alertas, pedidos, usuário, endereços.
+- `lib/api`: adaptadores do catálogo e da conta. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
+- `lib/carrinho.ts`: carrinho local; dados antigos de conta ficam apenas até migrarem no primeiro login. Perfil, endereços, salvos e alertas da sessão ficam em memória no cliente e são lidos/escritos pela API do Next.
 - `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
-- `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
+- `lib/config.ts`: regras comerciais provisórias (`REGRAS`), categorias, condições, facetas de filtro e o e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` (o link do rodapé fica oculto quando vazio).
 
 ## 1. Catálogo
-A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers`, `GET /store/product-categories` e o contrato pendente `GET /store/marketplace-rules`, valida respostas com Zod e mantém a chave publicável no servidor.
+A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers` e `GET /store/product-categories`, valida respostas com Zod e mantém a chave publicável no servidor.
 
 | Método | Usado por |
 |---|---|
@@ -31,12 +31,11 @@ A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. 
 | `relacionados(produto, n)` | "Combina com essa peça" |
 | `recentes(n)` | home, carrinho vazio |
 | `sugestoesBusca(termo, n)` | API `/api/sugestoes` |
-| `regras()` | preços, parcelas, textos comerciais e prazo para contestar o recebimento |
 
 `listar` também devolve facetas: `marcas`, `condicoes`, `specs` por categoria (chaves em `FACETAS_SPEC`) e `faixaPix`. Como a API atual não filtra por preço nem oferece facetas, o adaptador calcula esses valores no servidor sobre o catálogo paginado e cacheado. Para catálogo grande, o Back precisa fornecer filtros/facetas próprios.
 
-Modelo `Produto` (resumo): `slug`, `categoria`, `marca`, `modelo`, `condicao` (4 níveis), `status` (`disponivel`/`reservado`/`vendido`), resumo opcional do `vendedor`, `preco` (centavos, preço de lista no cartão), `precoPix`, `economiaPercentual`, `parcelas[]` (quantidade, valor e taxa), `precoNovo`, `etiqueta` (3 itens), `codigo`, `especificacoes`, `testes[]` (informados pelo vendedor), `ficha` (lote, origem, uso estimado, data), `imagens[]`, `criadoEm`.
-- `lib/preco.ts` só formata moeda. `lib/api/precificar.ts` e o adaptador HTTP calculam Pix, economia e parcelas antes de entregar produtos à interface, com os valores de `regras()`.
+Modelo `Produto` (resumo): `slug`, `categoria`, `marca`, `modelo`, `condicao` (4 níveis), `status` (`disponivel`/`reservado`/`vendido`), resumo opcional do `vendedor`, `preco` (centavos, preço de lista no cartão), `precoNovo`, `etiqueta` (3 itens), `codigo`, `especificacoes`, `testes[]`, `ficha` (lote, origem, uso estimado, data), `garantiaDias`, `imagens[]`, `criadoEm`.
+- Preço no Pix é derivado de `REGRAS.descontoPix` em `lib/preco.ts`. Se o backend mandar o preço Pix, ajuste só esse arquivo.
 - `imagens` e `fotosIlustrativas`: hoje o mock aponta para fotos locais ilustrativas (`lib/fotos.ts`). No modo HTTP, `images.remotePatterns` usa o host de `SEBO_API_URL` e os domínios opcionais em `SEBO_API_IMAGE_HOSTS`.
 - Páginas de categoria, busca e produto usam funções com `use cache`, `cacheLife` e tags; `POST /api/revalidate` valida o segredo e as tags enviadas pelo subscriber.
 
@@ -46,13 +45,13 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 ## 2. O que hoje é simulado no navegador e precisa de backend
 | Hoje | Trocar por |
 |---|---|
-| Login: e-mail + código fixo `123456` (`components/conta/entrar.tsx`) | envio real de código por e-mail, sessão em cookie `httpOnly` |
-| `usuario`, `enderecos` no `localStorage` | API de conta; ler no servidor |
+| Conta usa adaptador mock padrão; o código de teste fica só no módulo mock | OTP e sessão reais do Back #37; token apenas em cookie `httpOnly`, `secure`, `sameSite=lax` |
+| Dados antigos de conta podem existir em `localStorage` antes do login | migrar uma vez para API e limpar após confirmação; sessão atual em memória |
 | Pedido criado no cliente (`components/checkout/formulario.tsx`, `registrarPedido`) | `POST /pedidos` que valida estoque, reserva a peça única e devolve o id |
 | Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
 | Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
 | Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
-| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
 | Status do pedido: "aguardando" ou "pago" decidido no cliente | webhook do gateway atualiza o status; rastreio entra no detalhe do pedido |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
@@ -61,14 +60,13 @@ Regras para o servidor, porque cada peça é única: reservar a peça ao confirm
 ## 3. Conteúdo e assets que dependem do cliente
 - Fotos reais das peças: hoje são fotos ilustrativas do Unsplash (`public/fotos`, créditos em `public/fotos/CREDITOS.md`; campo `fotosIlustrativas` no modelo).
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.
-- Regras comerciais do contrato `GET /store/marketplace-rules`: meios de pagamento, desconto Pix, juros por parcela, validade do Pix, vencimento do boleto e prazo para contestar o recebimento. O endpoint ainda aguarda implementação no Back. Mock: Pix expira em 2 h, boleto vence em 3 dias úteis, até 12 parcelas sem juros e 7 dias corridos para contestação.
+- Regras comerciais em `lib/config.ts` (`REGRAS`): desconto Pix, parcelas sem juros, garantia, prazo de devolução, frete grátis.
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
 - Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
-- Os textos de compra protegida descrevem o fluxo planejado. Confirmar com o Back a custódia do pagamento, a confirmação de recebimento e o fluxo de contestação antes de chamar a integração de real.
 - Avaliações de clientes: não existem, a aba não foi criada.
 
 ## 4. LGPD
-A conta oferece baixar e excluir dados, mas hoje só afeta o navegador. Com backend, esses dois botões (`components/conta/dados-privacidade.tsx`) devem chamar rotas que exportem e apaguem os dados do servidor. Revise também o banner de cookies, caso passe a usar analytics.
+A conta chama exportação e exclusão pelo adaptador HTTP proposto em `docs/CONTRATO-API.md`; o mock permite exercitar o fluxo. A API precisa exportar todos os dados da pessoa e retornar `409` com o motivo quando uma exclusão for bloqueada por pedido ou disputa em aberto (Back #39). Nenhuma chamada de conta foi verificada em uma API real. Revise também o banner de cookies, caso passe a usar analytics.
 
 ## 5. Qualidade
 - Relatório com acessibilidade e desempenho: `docs/QUALIDADE.md`.
