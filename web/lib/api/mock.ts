@@ -103,6 +103,13 @@ function modeloPorSlug(slug: string): ModeloHardware | null {
     fotosIlustrativas: base.fotosIlustrativas,
     origem: "demonstracao",
     referencia: base.slug === MODELO_DEMONSTRACAO_SLUG ? referenciaDemonstracao : null,
+    compatibilidadeGpu: base.slug === MODELO_DEMONSTRACAO_SLUG
+      ? {
+          potenciaMinimaFonteW: 550,
+          conectoresRequeridos: ["8 pinos"],
+          comprimentoMm: 242,
+        }
+      : null,
     ofertas: ofertasDoModelo(base),
   };
 }
@@ -184,6 +191,12 @@ export const repositorioMock: Repositorio = {
       .filter((modelo): modelo is ModeloHardware => !!modelo)
       .filter((modelo) => !busca || normalizar(`${modelo.marca} ${modelo.modelo}`).includes(busca))
       .slice(0, 20);
+  },
+
+  async anunciosDoVendedor(vendedorId) {
+    return PRODUTOS.filter((produto) =>
+      produto.vendedor?.id === vendedorId && produto.status === "disponivel",
+    );
   },
 
   async buscarPorSlug(slug) {

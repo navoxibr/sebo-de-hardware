@@ -219,6 +219,7 @@ const cotacaoSchema = z.object({
   indisponiveis: z.array(z.unknown()),
   grupos: z.array(z.unknown()),
   pagamento: z.enum(["pix", "cartao", "boleto"]),
+  promocoesAtivas: z.boolean(),
   meiosDisponiveis: z.array(z.enum(["pix", "cartao", "boleto"])),
   cartaoDisponivel: z.boolean(),
   totais: z.object({ subtotal: z.number().int().nonnegative(), frete: z.number().int().nonnegative().nullable(), desconto: z.number().int().nonnegative(), total: z.number().int().nonnegative().nullable() }),
@@ -244,7 +245,7 @@ export async function cotarCheckoutHttp(
     itens: parsed.data.itens as Produto[],
     indisponiveis: parsed.data.indisponiveis as Produto[],
     grupos: parsed.data.grupos as CotacaoCheckout["grupos"],
-    meiosDisponiveis: parsed.data.meiosDisponiveis.filter((meio) => meio !== "cartao"),
+    meiosDisponiveis: parsed.data.meiosDisponiveis,
     cartaoDisponivel: false,
   };
 }
@@ -264,10 +265,23 @@ const acompanhamentoPedidoSchema = z.object({
   podeAbrirDisputa: z.boolean().optional(),
   valorRetido: z.number().nonnegative().optional(),
   disputa: z.object({
+    estado: z.string().min(1),
     criadaEm: z.string().min(1),
-    motivo: z.enum(["produto_com_defeito", "diferente_do_anunciado", "pedido_incompleto", "outro"]),
+    motivo: z.enum(["item_diferente", "defeito_nao_declarado", "item_faltando", "avaria_no_transporte", "nao_recebido"]),
     descricao: z.string(),
     anexos: z.array(z.object({ id: z.string(), nome: z.string(), tipo: z.string(), tamanho: z.number().nonnegative() })),
+    proximoPasso: z.string().optional(),
+    resultado: z.object({
+      decisao: z.enum(["reembolso_integral", "reembolso_parcial", "sem_reembolso"]),
+      resumo: z.string().min(1),
+      decididaEm: z.string().min(1),
+      valores: z.object({
+        reembolsoComprador: z.number().nonnegative(),
+        freteRetorno: z.number().nonnegative(),
+        custoAnalise: z.number().nonnegative(),
+        repasseVendedor: z.number().nonnegative(),
+      }),
+    }).optional(),
   }).optional(),
 }).passthrough();
 
@@ -391,12 +405,13 @@ export async function removerAnexoDisputaHttp(id: string, token: string, anexoId
 export async function abrirDisputaHttp(
   id: string,
   token: string,
-  entrada: { motivo: MotivoDisputa; descricao: string; anexos: string[] },
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
 ): Promise<Pedido> {
   const resposta = await requisitar<{ order?: unknown }>(`store/customers/me/orders/${encodeURIComponent(id)}/disputes`, "POST", {
     reason: entrada.motivo,
     description: entrada.descricao,
-    attachment_ids: entrada.anexos,
+    attachment_ids: entrada.anexos.map((anexo) => anexo.id),
+    notices_acknowledged: entrada.avisosConfirmados,
   }, { token });
   return validarPedido(resposta?.order);
 }

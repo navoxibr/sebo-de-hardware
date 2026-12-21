@@ -1,3 +1,5 @@
+import type { DisputaPedido, RepasseDisputa } from "@/lib/pedido";
+
 export const ESTADOS_VENDA = ["aguardando_pagamento", "pago", "enviado", "entregue", "em_disputa", "concluido", "cancelado"] as const;
 export type EstadoVenda = (typeof ESTADOS_VENDA)[number];
 export type EstadoCustodia = "pendente" | "retido" | "liberado" | "reembolsado";
@@ -41,4 +43,7 @@ export interface VendaDetalhe extends ResumoVenda {
   rastreio?: string;
   podeMarcarPostada: boolean;
   motivoCancelamento?: string;
+  disputa?: DisputaPedido;
+  repasse?: RepasseDisputa;
+  demonstracao?: boolean;
 }

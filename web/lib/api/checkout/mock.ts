@@ -11,6 +11,7 @@ import {
   podeAbrirDisputa,
   podeConfirmarRecebimento,
   validarAnexoDisputa,
+  validarEvidenciasPorMotivo,
   type AnexoDisputa,
   type MotivoDisputa,
 } from "@/lib/pedido";
@@ -38,6 +39,7 @@ interface BancoMock {
 }
 
 const ambiente = globalThis as typeof globalThis & { __seboCheckoutMock?: BancoMock };
+const PROMOCOES_MOCK = ["BEMVINDO"];
 const banco = ambiente.__seboCheckoutMock ??= {
   carrinhos: new Map(),
   pedidos: new Map(),
@@ -164,7 +166,10 @@ export async function cotarCheckoutMock(
   const gruposBase = agrupar(disponiveis);
   const grupos: GrupoFrete[] = gruposBase.map((grupo, indice) => {
     const opcoes = opcoesFrete(entrada.cep, grupo.id, indice);
-    const selecionada = entrada.fretes[grupo.id];
+    const solicitada = entrada.fretes[grupo.id];
+    const selecionada = opcoes.some((opcao) => opcao.id === solicitada)
+      ? solicitada
+      : opcoes.length === 1 ? opcoes[0].id : undefined;
     return {
       id: grupo.id,
       vendedorId: grupo.id,
@@ -184,7 +189,7 @@ export async function cotarCheckoutMock(
   let descontoCupom = 0;
   let cupom: CotacaoCheckout["cupom"];
   if (entrada.cupom) {
-    if (entrada.cupom.trim().toUpperCase() !== "BEMVINDO") {
+    if (!PROMOCOES_MOCK.includes(entrada.cupom.trim().toUpperCase())) {
       return erro("Esse cupom não existe ou já venceu. Confira o código.", "cupom-invalido", 422);
     }
     cupom = { codigo: "BEMVINDO", descricao: "R$ 20 de desconto" };
@@ -195,8 +200,8 @@ export async function cotarCheckoutMock(
     : null;
   const desconto = descontoPix + descontoCupom;
   const total = frete === null ? null : Math.max(0, subtotalTabela + frete - desconto);
-  const meiosDisponiveis = ["pix", ...(REGRAS_MOCK.meiosPagamento.includes("boleto") ? ["boleto"] : [])] as CotacaoCheckout["meiosDisponiveis"];
-  if (!meiosDisponiveis.includes(entrada.pagamento) && entrada.pagamento !== "cartao") {
+  const meiosDisponiveis = REGRAS_MOCK.meiosPagamento;
+  if (!meiosDisponiveis.includes(entrada.pagamento)) {
     return erro("Essa forma de pagamento está indisponível.", "pagamento-indisponivel", 409);
   }
 
@@ -207,6 +212,7 @@ export async function cotarCheckoutMock(
     grupos,
     pagamento: entrada.pagamento,
     ...(cupom ? { cupom } : {}),
+    promocoesAtivas: PROMOCOES_MOCK.length > 0,
     meiosDisponiveis,
     cartaoDisponivel: false,
     totais: { subtotal: subtotalTabela, frete, desconto, total },
@@ -461,7 +467,7 @@ export async function removerAnexoDisputaPedidoMock(id: string, clienteId: strin
 export async function abrirDisputaPedidoMock(
   id: string,
   clienteId: string,
-  entrada: { motivo: MotivoDisputa; descricao: string; anexos: string[] },
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
 ): Promise<Pedido> {
   const registro = pedidoDoCliente(id, clienteId);
   const pedido = await obterPedidoContaMock(id, clienteId);
@@ -470,16 +476,19 @@ export async function abrirDisputaPedidoMock(
   if (descricao.length < 10 || descricao.length > LIMITES_DISPUTA.maxDescricao) {
     return erro("Descreva o problema em 10 a 2.000 caracteres.", "descricao-invalida", 400);
   }
-  if (entrada.anexos.length > LIMITES_DISPUTA.maxArquivos || new Set(entrada.anexos).size !== entrada.anexos.length) {
+  if (entrada.anexos.length > LIMITES_DISPUTA.maxArquivos || new Set(entrada.anexos.map((anexo) => anexo.id)).size !== entrada.anexos.length) {
     return erro("A disputa aceita até 5 arquivos diferentes.", "limite-anexos", 400);
   }
-  const anexos = entrada.anexos.map((anexoId) => {
-    const salvo = banco.anexosDisputa.get(anexoId);
+  const anexos = entrada.anexos.map((anexoEntrada) => {
+    const salvo = banco.anexosDisputa.get(anexoEntrada.id);
     if (!salvo || salvo.pedidoId !== id || salvo.clienteId !== clienteId) {
       return erro("Um dos anexos não pertence a este pedido.", "anexo-nao-encontrado", 404);
     }
+    if (salvo.anexo.tipo !== anexoEntrada.tipo) return erro("Um dos anexos mudou de formato. Envie o arquivo novamente.", "anexo-invalido", 400);
     return salvo.anexo;
   });
+  const erroEvidencias = validarEvidenciasPorMotivo(entrada.motivo, anexos);
+  if (erroEvidencias) return erro(erroEvidencias, "evidencia-incompleta", 400);
   const agora = new Date().toISOString();
   const acompanhamento = pedido.acompanhamento!;
   const atualizado: Pedido = {
@@ -490,10 +499,10 @@ export async function abrirDisputaPedidoMock(
       historico: [...acompanhamento.historico, { estado: "em_disputa", ocorridoEm: agora, motivo: "A disputa foi enviada." }],
       podeConfirmarRecebimento: false,
       podeAbrirDisputa: false,
-      disputa: { criadaEm: agora, motivo: entrada.motivo, descricao, anexos },
+      disputa: { estado: "aberta", criadaEm: agora, motivo: entrada.motivo, descricao, anexos },
     },
   };
-  for (const anexoId of entrada.anexos) banco.anexosDisputa.delete(anexoId);
+  for (const anexo of entrada.anexos) banco.anexosDisputa.delete(anexo.id);
   banco.pedidos.set(id, { ...atualizado, clienteId: registro.clienteId });
   return atualizado;
 }

@@ -5,7 +5,7 @@ import { EMAIL_SUPORTE } from "@/lib/config";
 
 const COLUNAS = [
   { titulo: "Comprar", links: [["Chegou essa semana", "/busca?ordenar=recentes"], ["Ofertas", "/ofertas"], ["Placas de vídeo", "/c/placas-de-video"], ["Memórias RAM", "/c/memorias"]] },
-  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Perguntas frequentes", "/ajuda"]] },
+  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Pedidos e disputas", "/ajuda"]] },
   { titulo: "Sua conta", links: [["Meus pedidos", "/conta/pedidos"], ["Salvos", "/conta/salvos"], ["Alertas de peça", "/conta/alertas"], ["Preferências de privacidade", "/conta/privacidade"]] },
   {
     titulo: "Informações",

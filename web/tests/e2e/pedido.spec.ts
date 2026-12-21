@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Pedido } from "@/lib/api/checkout/contrato";
-import { podeAbrirDisputa, validarAnexoDisputa } from "@/lib/pedido";
+import { formatarPreco } from "@/lib/format";
+import { podeAbrirDisputa, validarAnexoDisputa, validarConteudoAnexoDisputa, validarEvidenciasPorMotivo } from "@/lib/pedido";
 import { preencherEntrega } from "./ajudantes";
 
 function pedidoFixture(acompanhamento: NonNullable<Pedido["acompanhamento"]>): Pedido {
@@ -64,6 +65,28 @@ test("regra de disputa exige estado entregue e prazo futuro", () => {
   expect(validarAnexoDisputa({ name: "foto.png", type: "image/png", size: 4 })).toBeUndefined();
   expect(validarAnexoDisputa({ name: "arquivo.exe", type: "application/octet-stream", size: 4 })).toMatch(/JPEG, PNG ou WebP/);
   expect(validarAnexoDisputa({ name: "video.mp4", type: "video/mp4", size: 50 * 1024 * 1024 + 1 })).toMatch(/50 MB/);
+  expect(validarEvidenciasPorMotivo("item_diferente", [])).toMatch(/vídeo MP4 contínuo/);
+  expect(validarEvidenciasPorMotivo("defeito_nao_declarado", [])).toMatch(/ao menos uma foto ou um vídeo/);
+  expect(validarEvidenciasPorMotivo("item_faltando", [{ tipo: "image/png" }])).toMatch(/duas fotos/);
+  expect(validarEvidenciasPorMotivo("avaria_no_transporte", [{ tipo: "image/png" }])).toMatch(/duas fotos/);
+  expect(validarEvidenciasPorMotivo("nao_recebido", [])).toBeUndefined();
+});
+
+test("API rejeita item diferente sem vídeo e o validador rejeita MP4 com assinatura inválida", async ({ page }) => {
+  await page.goto("/");
+  const resposta = await page.evaluate(async () => {
+    const retorno = await fetch("/api/conta/pedidos/pedido-evidencia/disputa", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ motivo: "item_diferente", descricao: "O item não corresponde ao anúncio.", anexos: [], avisosConfirmados: true }),
+    });
+    return { status: retorno.status, dados: await retorno.json() as { codigo?: string } };
+  });
+  expect(resposta).toMatchObject({ status: 400, dados: { codigo: "evidencia-incompleta" } });
+  const falsoMp4 = new File([new Uint8Array(16)], "video.mp4", { type: "video/mp4" });
+  await expect(validarConteudoAnexoDisputa(falsoMp4)).resolves.toMatch(/não corresponde ao formato/);
+  const mp4Valido = new File([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])], "video.mp4", { type: "video/mp4" });
+  await expect(validarConteudoAnexoDisputa(mp4Valido)).resolves.toBeUndefined();
 });
 
 test("timeline apresenta todos os estados conhecidos e deixa estado novo neutro", async ({ page }) => {
@@ -151,28 +174,119 @@ test("disputa envia anexos, mostra progresso, remove arquivo e confirma abertura
     await route.fulfill({ json: { anexo: { id: "anexo-1", nome: "evidencia.png", tipo: "image/png", tamanho: 4 } } });
   });
   await page.route(`**/api/conta/pedidos/${pedido.id}/disputa`, async (route) => {
-    const body = route.request().postDataJSON() as { motivo: string; descricao: string; anexos: string[] };
-    expect(body).toMatchObject({ motivo: "produto_com_defeito", descricao: "A peça não liga desde que chegou.", anexos: ["anexo-1"] });
-    pedido = { ...pedido, acompanhamento: acompanhamento("em_disputa") };
+    const body = route.request().postDataJSON() as { motivo: string; descricao: string; anexos: { id: string; tipo: string }[]; avisosConfirmados: boolean };
+    expect(body).toMatchObject({ motivo: "defeito_nao_declarado", descricao: "A peça não liga desde que chegou.", anexos: [{ id: "anexo-1", tipo: "image/png" }], avisosConfirmados: true });
+    pedido = {
+      ...pedido,
+      acompanhamento: acompanhamento("em_disputa", {
+        disputa: { estado: "aberta", criadaEm: "2026-12-20T12:00:00.000Z", motivo: "defeito_nao_declarado", descricao: body.descricao, anexos: [{ id: "anexo-1", nome: "evidencia.png", tipo: "image/png", tamanho: 12 }] },
+      }),
+    };
     await route.fulfill({ json: { pedido } });
   });
   await page.goto(`/conta/pedidos/${pedido.id}/disputa`);
-  await expect(page.getByText("O acompanhamento do caso será feito por e-mail.")).toBeVisible();
-  await expect(page.getByText("Qualquer custo da disputa será descontado do valor retido do pedido.")).toBeVisible();
-  await page.getByRole("radio", { name: "Produto com defeito" }).check();
+  await expect(page.getByText("O acompanhamento continua pelo e-mail do ticket de suporte.")).toBeVisible();
+  await page.getByRole("radio", { name: "Defeito não declarado" }).check();
+  await expect(page.getByText("Envie ao menos uma foto ou um vídeo que mostre o defeito não informado no anúncio.")).toBeVisible();
   await page.getByLabel("Descrição da disputa").fill("A peça não liga desde que chegou.");
-  await page.getByLabel("Escolher fotos ou vídeos para anexar").setInputFiles({ name: "evidencia.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3, 4]) });
+  await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles({ name: "evidencia.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) });
   await expect(page.getByRole("progressbar")).toBeVisible();
   await expect(page.getByText("evidencia.png").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Tentar enviar novamente" })).toHaveCount(0);
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await page.getByRole("button", { name: "Remover evidencia.png" }).click();
   await expect.poll(() => removido).toBe(true);
-  await page.getByLabel("Escolher fotos ou vídeos para anexar").setInputFiles({ name: "evidencia.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3, 4]) });
+  await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles({ name: "evidencia.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) });
   await expect(page.getByText("evidencia.png").first()).toBeVisible();
+  await page.getByRole("button", { name: "Revisar disputa" }).click();
+  const confirmacao = page.getByRole("checkbox", { name: "Li os avisos sobre o acompanhamento e os custos da disputa." });
+  await expect(confirmacao).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Abrir disputa" })).toBeDisabled();
+  await expect(page.getByText("O frete de volta e o custo de análise serão descontados do valor retido do comprador, conforme a decisão da disputa.")).toBeVisible();
+  await confirmacao.check();
   await page.getByRole("button", { name: "Abrir disputa" }).click();
   await expect(page).toHaveURL(new RegExp(`/conta/pedidos/${pedido.id}$`));
   await expect(page.getByText("Em disputa").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Status da disputa" })).toBeVisible();
+  await expect(page.getByText("Aberta", { exact: true }).first()).toBeVisible();
+});
+
+test("requisitos de evidência acompanham os cinco motivos e preservam a descrição", async ({ page }) => {
+  await entrar(page);
+  const pedido = pedidoFixture(acompanhamento("entregue"));
+  await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
+  let contador = 0;
+  await page.route(`**/api/conta/pedidos/${pedido.id}/disputa/anexos`, async (route) => {
+    const form = route.request().postDataBuffer();
+    const isVideo = form?.includes(Buffer.from("abertura.mp4")) ?? false;
+    contador += 1;
+    await route.fulfill({ json: { anexo: { id: `anexo-${contador}`, nome: isVideo ? "abertura.mp4" : `evidencia-${contador}.png`, tipo: isVideo ? "video/mp4" : "image/png", tamanho: 12 } } });
+  });
+  await page.goto(`/conta/pedidos/${pedido.id}/disputa`);
+
+  const casos = [
+    { motivo: "Item diferente do anúncio", orientacao: "Envie um único vídeo MP4 contínuo, sem cortes, mostrando a abertura da embalagem. Fotos adicionais são opcionais.", arquivos: [{ name: "abertura.mp4", mimeType: "video/mp4", buffer: Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]) }] },
+    { motivo: "Defeito não declarado", orientacao: "Envie ao menos uma foto ou um vídeo que mostre o defeito não informado no anúncio.", arquivos: [{ name: "defeito.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) }] },
+    { motivo: "Item faltando", orientacao: "Envie duas fotos: uma da embalagem e outra do conteúdo que chegou.", arquivos: [1, 2].map((n) => ({ name: `pacote-${n}.png`, mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n, 2, 3, 4]) })) },
+    { motivo: "Avaria no transporte", orientacao: "Envie duas fotos: uma da embalagem e outra do item avariado.", arquivos: [1, 2].map((n) => ({ name: `avaria-${n}.png`, mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n, 2, 3, 4]) })) },
+    { motivo: "Não recebi o pedido", orientacao: "Não é preciso anexar arquivo. A equipe verifica as informações de entrega e o rastreio.", arquivos: [] },
+  ];
+
+  for (const [indice, caso] of casos.entries()) {
+    if (indice > 0) await page.reload();
+    await page.getByRole("radio", { name: caso.motivo }).check();
+    await expect(page.getByText(caso.orientacao)).toBeVisible();
+    const descricao = `Relato do motivo ${indice + 1} com contexto suficiente.`;
+    await page.getByLabel("Descrição da disputa").fill(descricao);
+    if (indice === 0) {
+      await page.getByRole("radio", { name: "Defeito não declarado" }).check();
+      await expect(page.getByLabel("Descrição da disputa")).toHaveValue(descricao);
+      await page.getByRole("radio", { name: caso.motivo }).check();
+    }
+    if (caso.arquivos.length) {
+      await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles(caso.arquivos);
+      await expect(page.getByText("Evidência enviada.")).toHaveCount(caso.arquivos.length);
+    }
+    await page.getByRole("button", { name: "Revisar disputa" }).click();
+    await expect(page.getByRole("heading", { name: "Revise antes de abrir" })).toBeVisible();
+    await expect(page.getByText(descricao)).toBeVisible();
+    const confirmacao = page.getByRole("checkbox", { name: "Li os avisos sobre o acompanhamento e os custos da disputa." });
+    await expect(confirmacao).not.toBeChecked();
+  }
+});
+
+test("mostra os três resultados decididos com valores recebidos na resposta", async ({ page }) => {
+  await entrar(page);
+  const pedido = pedidoFixture(acompanhamento("em_disputa", {
+    disputa: {
+      estado: "decidida",
+      criadaEm: "2026-12-18T12:00:00.000Z",
+      motivo: "item_diferente",
+      descricao: "O item não corresponde ao anúncio.",
+      anexos: [],
+      resultado: {
+        decisao: "reembolso_integral",
+        resumo: "A disputa foi aceita.",
+        decididaEm: "2026-12-20T12:00:00.000Z",
+        valores: { reembolsoComprador: 17790, freteRetorno: 0, custoAnalise: 0, repasseVendedor: 0 },
+      },
+    },
+  }));
+  await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
+  await page.goto(`/conta/pedidos/${pedido.id}`);
+
+  const resultados = [
+    { decisao: "reembolso_integral" as const, rotulo: "Reembolso integral ao comprador", valores: { reembolsoComprador: 17790, freteRetorno: 0, custoAnalise: 0, repasseVendedor: 0 } },
+    { decisao: "reembolso_parcial" as const, rotulo: "Reembolso parcial ao comprador", valores: { reembolsoComprador: 10000, freteRetorno: 1500, custoAnalise: 300, repasseVendedor: 9000 } },
+    { decisao: "sem_reembolso" as const, rotulo: "Sem reembolso ao comprador", valores: { reembolsoComprador: 0, freteRetorno: 0, custoAnalise: 0, repasseVendedor: 17790 } },
+  ];
+  for (const resultado of resultados) {
+    pedido.acompanhamento!.disputa!.resultado = { ...resultado, resumo: "Decisão e valores retornados pela API.", decididaEm: "2026-12-20T12:00:00.000Z" };
+    await page.reload();
+    await expect(page.getByText(resultado.rotulo)).toBeVisible();
+    await expect(page.getByText("Reembolso ao comprador", { exact: true }).locator("..")).toContainText(formatarPreco(resultado.valores.reembolsoComprador));
+    await expect(page.getByText("Repasse ao vendedor", { exact: true }).locator("..")).toContainText(formatarPreco(resultado.valores.repasseVendedor));
+  }
 });
 
 test("upload rejeita mais de cinco arquivos antes de enviar", async ({ page }) => {
@@ -186,7 +300,7 @@ test("upload rejeita mais de cinco arquivos antes de enviar", async ({ page }) =
   });
   await page.goto(`/conta/pedidos/${pedido.id}/disputa`);
   const fotos = Array.from({ length: 6 }, (_, indice) => ({ name: `foto-${indice}.png`, mimeType: "image/png", buffer: Buffer.from([1]) }));
-  await page.getByLabel("Escolher fotos ou vídeos para anexar").setInputFiles(fotos);
+  await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles(fotos);
   await expect(page.getByText("A disputa aceita até 5 arquivos.", { exact: true })).toBeVisible();
   expect(enviados).toBe(0);
 });
@@ -205,12 +319,39 @@ test("upload interrompido informa o problema e permite tentar novamente", async 
     await route.fulfill({ json: { anexo: { id: "anexo-reenviado", nome: "foto.png", tipo: "image/png", tamanho: 4 } } });
   });
   await page.goto(`/conta/pedidos/${pedido.id}/disputa`);
-  await page.getByLabel("Escolher fotos ou vídeos para anexar").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3, 4]) });
+  await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) });
   await expect(page.getByText("O envio foi interrompido. Tente enviar o arquivo novamente.")).toBeVisible();
   await page.getByRole("button", { name: "Tentar enviar novamente" }).click();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await expect.poll(() => tentativas).toBe(2);
   await expect(page.getByText("foto.png").first()).toBeVisible();
+});
+
+test("remover cancela o upload em andamento", async ({ page }) => {
+  await entrar(page);
+  const pedido = pedidoFixture(acompanhamento("entregue"));
+  await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
+  let uploadIniciado = false;
+  let uploadCancelado = false;
+  page.on("requestfailed", (requisicao) => {
+    if (requisicao.url().includes(`/api/conta/pedidos/${pedido.id}/disputa/anexos`)) uploadCancelado = true;
+  });
+  await page.route(`**/api/conta/pedidos/${pedido.id}/disputa/anexos`, async (route) => {
+    uploadIniciado = true;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      await route.fulfill({ json: { anexo: { id: "anexo-cancelavel", nome: "cancelar-este-envio.png", tipo: "image/png", tamanho: 12 } } });
+    } catch {
+      // O XHR foi abortado quando a pessoa removeu o arquivo durante o envio.
+    }
+  });
+  await page.goto(`/conta/pedidos/${pedido.id}/disputa`);
+  await page.getByLabel("Escolher fotos ou vídeos como evidência").setInputFiles({ name: "cancelar-este-envio.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]) });
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect.poll(() => uploadIniciado).toBe(true);
+  await page.getByRole("button", { name: "Remover cancelar-este-envio.png" }).click();
+  await expect(page.getByText("cancelar-este-envio.png")).toHaveCount(0);
+  await expect.poll(() => uploadCancelado).toBe(true);
 });
 
 test("API mascara pedido de outra conta como não encontrado", async ({ page }) => {
