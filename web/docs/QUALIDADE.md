@@ -55,6 +55,11 @@ O script percorreu e capturou 24 estados em cada viewport de 375, 768 e 1440 px 
 
 As capturas responsivas em `docs/screenshots` incluem login, KYC, conta, `/conta/anuncios`, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos`, `/privacidade`, `/vender` e `/vender/anunciar` em 375, 768 e 1440 px. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 19 rotas públicas e 7 rotas autenticadas de conta em desktop e mobile, mais seis estados abertos, incluindo prévia do produto e diálogo de denúncia. O ViaCEP é simulado nos testes.
+- Página de modelo: ficha, preço de referência por condição e amostras, histórico de seis meses com tabela equivalente, filtro e ordenação de anúncios, links de volta à unidade.
+- Perfil público (`/vendedor/[apelido]`): anúncios ativos com `CardProduto`, avaliações paginadas, reputações independentes de vendedor e comprador, estado sem avaliações sem nota zero, perfis suspenso/inexistente, formulário de pedido elegível somente no mock e sanitização de e-mail, CPF e endereço.
+- Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
+- Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade; KYC com CPF inválido/repetido, modo vendedor na mesma conta, quatro status, bloqueio de publicar/sacar, arquivo acima do limite, envio válido e rejeição do upload.
+- PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 18 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 

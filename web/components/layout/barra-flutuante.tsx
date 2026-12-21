@@ -6,6 +6,7 @@ import { ArrowRight, Search } from "lucide-react";
 
 /** Rotas em que outra ação fixa ou um formulário ocupa o espaço da busca. */
 const ESCONDER_EM = ["/p/", "/carrinho", "/vender", "/conta"];
+const ESCONDER_EM = ["/p/", "/carrinho", "/conta", "/vender"];
 
 /** Atalho de busca flutuante, só no mobile, acima da nav inferior. */
 export function BarraFlutuante() {

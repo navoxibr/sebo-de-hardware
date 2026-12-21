@@ -21,11 +21,14 @@ function cpfDeTeste(): string {
 }
 
 const ROTAS = [
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/vender", "/vender/anunciar", "/carrinho", "/checkout",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
   "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
   "/carrinho", "/checkout", "/entrar", "/categorias", "/como-testamos",
   "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas",
   "/nao-existe", "/vendedor/nanda.garimpa", "/vender", "/vender/anunciar",
+  "/nao-existe", "/vendedor/nanda.garimpa",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
