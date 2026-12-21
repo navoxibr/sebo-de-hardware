@@ -59,26 +59,6 @@ Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-r
 - As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
 - O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
 
-## Card #55 — cadastro de anúncio (dependências de Back pendentes)
-
-Leitura de `sebo-backend` em `origin/dev` confirmou `POST /vendor/offers`, mas esse recurso exige sessão de vendedor (`seller_context`), `variant_id`, perfil de envio, preços e vínculo de inventário/localização. Não há no contrato atual um fluxo que crie o contexto de vendedor a partir da conta de cliente do Front, nem um endpoint de armazenamento de fotos ou uma resposta de revisão/publicação adequada ao cadastro deste card. Portanto, a tela não chama `POST /vendor/offers` e não declara integração real.
-
-O Front guarda o rascunho no navegador. As fotos são verificadas pelo conteúdo e guardadas localmente em IndexedDB; quando o serviço de upload não está disponível, não há envio de bytes a uma rota simulada. O rascunho não é persistido no Back e não acompanha o vendedor em outro navegador/dispositivo.
-
-`GET /api/anuncios/config` expõe se a publicação está ativa, regras comerciais disponíveis e disponibilidade do serviço de fotos. `SEBO_ANUNCIOS_PUBLICACAO_ATIVA` fica desligada por padrão (D9). `POST /api/anuncios/publicar` valida origem, sessão e identidade aprovada; em modo HTTP responde `503 contrato-vendedor-pendente`, pois os pré-requisitos acima não estão atendidos. No modo mock, responde `202 em_revisao` com mensagem explícita de que nada foi persistido. O upload em modo HTTP também responde `503` até existir contrato de mídia. Uma API real ainda precisa comprovar criação de variante/estoque, recebimento de imagens, envio para revisão, publicação e retorno de erros recuperáveis.
-
-## Card #22 — catálogo, teste guiado e área de anúncios
-
-O wizard exige um modelo retornado pelo catálogo master. `GET /api/anuncios/modelos?q=` consulta `GET /store/products` no modo HTTP e o catálogo fixture no mock. A seleção guarda o `handle` do produto; um texto digitado livremente não passa da primeira etapa. `POST /api/anuncios/modelos/solicitacoes` responde `202` somente como demonstração e `503` em HTTP: o Back #3 ainda precisa definir o fluxo autenticado de pedido para incluir modelo/categoria no catálogo.
-
-O formulário declara condição, defeitos, reparos, uso em mineração, nota fiscal, caixa e acessórios. Não coleta garantia (decisão D3). Para GPU, coleta o Device ID e a confirmação visual da BIOS; o cronômetro de 10 minutos é um lembrete local, não uma telemetria nem certificação. O fixture RTX 3060 do mock usa `10DE:2503` para demonstrar um aviso de divergência. Um aviso não bloqueia o avanço e não acusa o vendedor.
-
-O rascunho permanece no navegador e exige quatro fotos na ordem recomendada frente, verso, conectores e acessórios. O serial fica somente no estado em memória do formulário e é enviado em campo separado no POST de publicação; ele não faz parte do schema de rascunho, da prévia, da resposta de publicação nem de `GET /api/conta/anuncios`. O piso de propostas também fica somente no estado de memória e não aparece na prévia nem na resposta. O servidor mock não persiste nenhum dos dois. Uma implementação real precisa definir armazenamento restrito e retenção do serial, e confirmar os percentuais de piso.
-
-`GET /api/conta/anuncios` exige sessão. No mock, retorna duas linhas claramente identificadas como exemplos não persistidos; em HTTP, devolve `503` aguardando o contrato de vendedor do Back #4. O endpoint proposto deve retornar anúncio, estado de revisão e contagem de propostas sem incluir serial nem piso. O Back #4 também precisa definir listagem de propostas e controle do piso antes de qualquer integração ser declarada. A referência de preço real segue pendente do Back #2; a tela usa apenas a informação de referência que o catálogo já expõe ou deixa o preço sem sugestão.
-
-O Vendor Portal permanece inalterado. A recomendação D8 é mantê-lo restrito à equipe até existir contrato e fluxo operacional aprovados.
-
 ## Card #57 — vendedor e denúncia no anúncio
 
 `GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.
@@ -265,39 +245,30 @@ Formato proposto a confirmar com o Back:
 
 `compatibilidade_gpu` é lido apenas em produtos da categoria `placas-de-video`. Valores inteiros precisam ser positivos; conectores aceitos são `6 pinos`, `8 pinos`, `2× 8 pinos`, `12VHPWR` e `12V-2x6`. Um valor ausente ou inválido vira atenção no checador. Dados do mock ficam identificados como demonstração. O resultado não é laudo nem confirmação de compatibilidade do computador completo.
 
-Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta ficam desligados em `FUNCIONALIDADES` até o fluxo do card #23 e os contratos de Back #4/#5.
+Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta usam `SEBO_MENSAGENS_ATIVAS`; no modo HTTP ficam desligados por padrão enquanto aguardam os contratos de Back #4/#5.
 
 Garantia não faz parte do payload nem da interface, conforme decisão D3. “Documentado” informa somente que o vendedor declarou haver documentação anexada; não equivale a laudo técnico.
 ## Card #51 — sessão e conta
 
-O browser chama somente rotas do Next em `/api/sessao`, `/api/conta` e `/api/alertas`. As rotas Next validam entrada e origem, mantêm a credencial em `sebo_sessao` (`httpOnly`, `secure`, `sameSite=lax`) e encaminham as operações ao Back no modo `http`. A resposta ao browser nunca contém o token.
+## Card #55 — cadastro de anúncio (dependências de Back pendentes)
 
-O adaptador HTTP abaixo é uma **proposta de contrato**, pois esses recursos não existem em `sebo-backend` `origin/dev` no momento desta execução. A interface e os testes usam o mock isolado de conta quando `SEBO_API_MODO=mock`; erros HTTP, inclusive `404`, são mostrados sem fallback para o mock.
+A leitura de `sebo-backend` em `origin/dev` confirmou `POST /vendor/offers`, mas esse recurso exige sessão de vendedor (`seller_context`), `variant_id`, perfil de envio, preços e vínculo de inventário/localização. Não há no contrato atual um fluxo que crie o contexto de vendedor a partir da conta de cliente do Front, nem um endpoint de armazenamento de fotos ou uma resposta de revisão/publicação adequada ao cadastro deste card. Portanto, a tela não chama `POST /vendor/offers` e não declara integração real.
 
-| Método e caminho proposto | Entrada / resposta principal | Dependência |
-|---|---|---|
-| `POST /auth/customer/email-code` | `{ email }` → `{ challenge_id, expires_in_seconds, resend_after_seconds }` | Back #37: envio e limite do OTP |
-| `POST /auth/customer/email-code/resend` | `{ email, challenge_id }` → novo prazo e mesmo desafio | Back #37: reenvio e cooldown |
-| `POST /auth/customer/email-code/verify` | `{ email, challenge_id, code }` → `{ token, customer }` | Back #37: validar código, expiração e tentativas |
-| `GET /store/customers/me` | Bearer → perfil do cliente | Sessão de cliente; confirmar com Back #37 |
-| `POST /store/customers/me/import-local-data` | endereços, salvos e alertas legados; operação idempotente por conta | Back #38: migração única |
-| `GET /store/customers/me/addresses` | `{ addresses: [...] }` | Back #38 |
-| `POST /store/customers/me/addresses` | endereço → `{ address }` | Back #38 |
-| `POST /store/customers/me/addresses/:id` / `DELETE` | editar/remover endereço | Back #38 |
-| `GET /store/customers/me/saved-products` | `{ items: [{ product_handle }] }` | Back #38 |
-| `PUT` / `DELETE /store/customers/me/saved-products/:handle` | salvar/remover item | Back #38 |
-| `GET /store/customers/me/alerts` | `{ alerts: [{ product_handle, email }] }` | Back #38 |
-| `POST /store/alerts` | `{ email, product_handle }` sem sessão | Back #38: alerta visitante e disparo de e-mail |
-| `DELETE /store/customers/me/alerts/:handle` | cancelar alerta autenticado | Back #38 |
-| `GET /store/customers/me/export` | exportação JSON completa dos dados da pessoa | Back #39 |
-| `DELETE /store/customers/me` | excluir conta; `409` inclui código e motivo para pedido/disputa em aberto | Back #39 |
+O Front guarda o rascunho no navegador. As fotos são verificadas pelo conteúdo e guardadas localmente em IndexedDB; quando o serviço de upload não está disponível, não há envio de bytes a uma rota simulada. O rascunho não é persistido no Back e não acompanha o vendedor em outro navegador/dispositivo.
 
-O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expira em 10 minutos, permite 5 tentativas e limita envios por e-mail. Esses limites precisam ser aplicados e confirmados pelo Back; a proteção do mock não substitui rate limit de produção. O legado do navegador só é enviado no primeiro login e é removido após migração confirmada. O carrinho fica no servidor; o browser conserva apenas seu estado transitório em memória e a referência do carrinho em cookie `httpOnly`.
+`GET /api/anuncios/config` expõe se a publicação está ativa, regras comerciais disponíveis e disponibilidade do serviço de fotos. `SEBO_ANUNCIOS_PUBLICACAO_ATIVA` fica desligada por padrão (D9). `POST /api/anuncios/publicar` valida origem, sessão e identidade aprovada; em modo HTTP responde `503 contrato-vendedor-pendente`, pois os pré-requisitos acima não estão atendidos. No modo mock, responde `202 em_revisao` com mensagem explícita de que nada foi persistido. O upload em modo HTTP também responde `503` até existir contrato de mídia. Uma API real ainda precisa comprovar criação de variante/estoque, recebimento de imagens, envio para revisão, publicação e retorno de erros recuperáveis.
 
-### Pendências para comprovar a integração real da conta
+## Card #22 — catálogo, teste guiado e área de anúncios
 
-- Back #37, #38 e #39: implementar e confirmar o contrato de OTP, sessão, endereços, salvos, alertas, exportação, exclusão e migração idempotente. O modo HTTP já falha com erro explícito quando os endpoints ainda não existem.
-- Fornecer URL e chave de homologação, e validar cookies/sessão e os limites de tentativa no ambiente real. Nenhuma operação de conta foi declarada integrada ou testada contra a API real.
+O wizard exige um modelo retornado pelo catálogo master. `GET /api/anuncios/modelos?q=` consulta `GET /store/products` no modo HTTP e o catálogo fixture no mock. A seleção guarda o `handle` do produto; um texto digitado livremente não passa da primeira etapa. `POST /api/anuncios/modelos/solicitacoes` responde `202` somente como demonstração e `503` em HTTP: o Back #3 ainda precisa definir o fluxo autenticado de pedido para incluir modelo/categoria no catálogo.
+
+O formulário declara condição, defeitos, reparos, uso em mineração, nota fiscal, caixa e acessórios. Não coleta garantia (decisão D3). Para GPU, coleta o Device ID e a confirmação visual da BIOS; o cronômetro de 10 minutos é um lembrete local, não uma telemetria nem certificação. O fixture RTX 3060 do mock usa `10DE:2503` para demonstrar um aviso de divergência. Um aviso não bloqueia o avanço e não acusa o vendedor.
+
+O rascunho permanece no navegador e exige quatro fotos na ordem recomendada frente, verso, conectores e acessórios. O serial fica somente no estado em memória do formulário e é enviado em campo separado no POST de publicação; ele não faz parte do schema de rascunho, da prévia, da resposta de publicação nem de `GET /api/conta/anuncios`. O piso de propostas também fica somente no estado de memória e não aparece na prévia nem na resposta. O servidor mock não persiste nenhum dos dois. Uma implementação real precisa definir armazenamento restrito e retenção do serial, e confirmar os percentuais de piso.
+
+`GET /api/conta/anuncios` exige sessão. No mock, retorna duas linhas claramente identificadas como exemplos não persistidos; em HTTP, devolve `503` aguardando o contrato de vendedor do Back #4. O endpoint proposto deve retornar anúncio, estado de revisão e contagem de propostas sem incluir serial nem piso. O Back #4 também precisa definir listagem de propostas e controle do piso antes de qualquer integração ser declarada. A referência de preço real segue pendente do Back #2; a tela usa apenas a informação de referência que o catálogo já expõe ou deixa o preço sem sugestão.
+
+O Vendor Portal permanece inalterado. A recomendação D8 é mantê-lo restrito à equipe até existir contrato e fluxo operacional aprovados.
 
 ## Card #52 — carrinho, frete e checkout
 
@@ -409,6 +380,23 @@ As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store
 Na cotação, `promocoesAtivas: boolean` informa se a interface deve mostrar o campo de cupom. A interface mostra `Envio direto` sem seletor quando o vendedor retorna uma única opção e usa exclusivamente os meios que a cotação devolve; Pix é selecionado por padrão quando disponível. A contagem do Pix usa `expiraEm` fornecido pelo pedido e pausa as consultas de status em aba oculta; ao voltar, recalcula a duração pela data de expiração.
 
 O mock cobre o isolamento da compra, frete, meios e pagamentos de demonstração. Custódia, confirmação de recebimento, disputa e custo descontado do valor retido continuam sendo o fluxo previsto e dependem de Back #6 e da confirmação dos contratos de checkout/pagamento #40–44/#42. Nenhuma operação de #24 foi testada contra API real; o texto de checkout informa essa limitação.
+
+## Card #23 — chat e propostas de preço
+
+As rotas do Next exigem sessão e mutações validam `Origin`. O mock mantém as conversas em memória por sessão e usa dados identificados como demonstração. O adaptador HTTP só é selecionado com `SEBO_API_MODO=http`; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e, sem valor explícito, o recurso fica desligado em HTTP e ligado no mock.
+
+| Método e caminho proposto no Back | Entrada / resposta principal | Estado |
+|---|---|---|
+| `GET /store/conversations?conversation_id=&offer_id=` | conversa, anúncio fixado, papel atual, mensagens e propostas; nomes públicos apenas | Aguarda Back #4 |
+| `POST /store/conversations/:id/messages` | `{ body, idempotency_key }` → `{ status: "sent", message }` ou `{ status: "blocked", reason }` sem ecoar texto bloqueado | Aguarda Back #4; bloqueio deve ser decisão do servidor |
+| `POST /store/conversations/:id/proposals` | `{ amount_centavos, expires_in_hours: 24 \| 48 }` → criada ou resposta neutra `below_floor`, sem incluir o piso | Aguarda Back #5 |
+| `PATCH /store/proposals/:id` | `accept`, `reject` ou `counter` com valor/prazo → proposta atualizada e rodada de 1 a 3 | Aguarda Back #5 |
+| `GET /store/proposals/:id/checkout` | valor acordado, status e prazo absoluto da reserva de duas horas | Aguarda Back #5/#40–44 |
+| `POST /store/proposals/:id/checkout` | confirmação idempotente → pedido e total autoritativo | Aguarda Back #5/#40–44 |
+
+O mapper HTTP usa allowlists e não devolve campos privados de piso, mesmo que a resposta da API contenha propriedades extras. O bloqueio de telefone, e-mail e links no mock é apenas cobertura local; o Back precisa bloquear no servidor e devolver uma explicação neutra. O mock permite rascunhos/propostas e a publicação continua desligada por configuração até o modelo de venda ser confirmado (#55). Aceite reserva o preço por duas horas. A tela e2e de compra é somente demonstração e não processa pagamento.
+
+As rotas internas são `GET /api/conta/mensagens`, `POST /api/conta/mensagens/:conversaId/mensagens`, `POST /api/conta/mensagens/:conversaId/propostas`, `PATCH /api/conta/propostas/:propostaId` e `GET`/`POST /api/conta/propostas/:propostaId/checkout`. A API real não foi chamada; integração permanece pendente de Back #4/#5 e do checkout #40–44.
 ## Card #18 — CPF, modo vendedor e KYC
 
 Uma busca somente de leitura em `sebo-backend` `origin/dev` encontrou `POST /vendor/sellers` com `professional_details.tax_id` e rotas de payout account que expõem `kyc_status` e onboarding do provedor. Elas exigem `seller_context`; não há contrato confirmado que ligue a sessão da conta por e-mail à identidade de vendedor da loja, nem rota de envio de documento e selfie. O front usa o mock no modo `SEBO_API_MODO=mock`; no modo HTTP propõe as operações abaixo e falha com o erro real da API, sem recorrer ao mock. **Nenhum documento foi enviado ou testado contra a API real.**

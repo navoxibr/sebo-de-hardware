@@ -44,12 +44,13 @@ export function produtoDaPrevia(
     especificacoes: Object.fromEntries(etiquetas.map((item) => [item.rotulo, item.valor])),
     testes,
     detalhesAnuncio: {
-      defeitos: rascunho.defeitos,
-      reparos: rascunho.reparos,
+      defeitos: rascunho.defeitos ? [rascunho.defeitos] : [],
+      reparos: rascunho.reparos ? [rascunho.reparos] : [],
       usadaEmMineracao: rascunho.usadaEmMineracao,
       temNotaFiscal: rascunho.temNotaFiscal,
       temCaixa: rascunho.temCaixa,
       acessorios: rascunho.acessorios,
+      ...(typeof rascunho.temNotaFiscal === "boolean" ? { notaFiscal: rascunho.temNotaFiscal ? "sim" as const : "nao" as const } : {}),
     },
     ficha: {
       lote: "RASCUNHO",

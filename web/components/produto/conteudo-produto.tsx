@@ -40,11 +40,13 @@ export function ConteudoProduto({
   prazoContestacaoDias,
   relacionados = [],
   previsualizacao = false,
+  mensagensAtivas = false,
 }: {
   produto: Produto;
   prazoContestacaoDias: number;
   relacionados?: Produto[];
   previsualizacao?: boolean;
+  mensagensAtivas?: boolean;
 }) {
   const categoria = CATEGORIAS.find((item) => item.slug === produto.categoria)!;
   const nome = `${produto.marca} ${produto.modelo}`.trim();
@@ -84,7 +86,7 @@ export function ConteudoProduto({
               <ComparaNovo produto={produto} />
               <p className="text-sm text-tinta-suave">Valores de prévia; o preço final depende das regras da plataforma.</p>
             </div>
-          ) : <BlocoCompra produto={produto} prazoContestacaoDias={prazoContestacaoDias} />}
+          ) : <BlocoCompra produto={produto} prazoContestacaoDias={prazoContestacaoDias} mensagensAtivas={mensagensAtivas} />}
           <VendidoPor vendedor={produto.vendedor} anuncioId={produto.id} selo={produto.seloAnuncio} previsualizacao={previsualizacao} />
         </div>
       </div>

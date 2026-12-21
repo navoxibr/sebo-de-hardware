@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ConteudoProduto } from "@/components/produto/conteudo-produto";
 import { api } from "@/lib/api";
 import { CONDICOES } from "@/lib/config";
+import { mensagensAtivas } from "@/lib/api/mensagens/servidor";
 
 export async function generateStaticParams() {
   const { itens } = await api.listar({ porPagina: 500 });
@@ -42,7 +43,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <ConteudoProduto produto={produto} relacionados={relacionados} prazoContestacaoDias={regras.prazoContestacaoDias} />
+      <ConteudoProduto produto={produto} relacionados={relacionados} prazoContestacaoDias={regras.prazoContestacaoDias} mensagensAtivas={mensagensAtivas()} />
     </>
   );
 }

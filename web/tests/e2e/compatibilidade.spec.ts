@@ -57,7 +57,7 @@ test.describe("regras puras do checador de GPU", () => {
 });
 
 test.describe("página do anúncio e checador", () => {
-  test("GPU mostra detalhes, faixa, confiança e checador; chat e proposta seguem ocultos", async ({ page }) => {
+  test("GPU mostra detalhes, faixa, confiança, checador e CTAs de conversa/proposta", async ({ page }) => {
     await page.goto("/p/nvidia-geforce-rtx-3060-12gb-0007?oferta=p0007-demo-bom");
     await expect(page.getByRole("heading", { level: 1, name: "GeForce RTX 3060 12GB" })).toBeVisible();
     await expect(page.getByTestId("comparacao-referencia")).toContainText("Faixa de referência: R$ 1.250 a R$ 1.390");
@@ -69,8 +69,8 @@ test.describe("página do anúncio e checador", () => {
     await expect(page.getByText("Acessórios")).toBeVisible();
     await expect(page.getByText("Nota fiscal")).toBeVisible();
     await expect(page.getByRole("link", { name: "Ver perfil e avaliações" })).toHaveAttribute("href", /aba=vendedor#avaliacoes/);
-    await expect(page.getByRole("link", { name: "Perguntar ao vendedor" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Fazer proposta" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Perguntar ao vendedor" })).toHaveAttribute("href", /\/conta\/mensagens\?anuncio=p0007/);
+    await expect(page.getByRole("link", { name: "Fazer proposta" })).toHaveAttribute("href", /acao=proposta/);
     await expect(page.getByText(/garantia/i)).toHaveCount(0);
   });
 

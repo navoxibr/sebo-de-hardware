@@ -1,12 +1,13 @@
 # Handoff: trocar o mock por backend real
 
-O front roda com dados de demonstração por padrão. Os adaptadores HTTP do catálogo e da conta estão implementados, mas ainda precisam de configuração e teste contra uma API real antes de serem considerados integrados. Este guia registra o estado atual e o que o Back precisa entregar.
+O front roda com dados de demonstração por padrão. Os adaptadores HTTP de catálogo, conta e checkout ainda precisam de configuração e teste contra uma API real antes de serem considerados integrados. Este guia registra o estado atual e o que o Back precisa entregar.
 
 ## Como rodar
 ```bash
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
+pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
 pnpm test:e2e            # suíte Playwright (precisa do build); executar para o estado atual
 pnpm test:e2e            # suíte Playwright (precisa do build); atualize a contagem após executar
 pnpm test:e2e            # suíte Playwright (precisa do build); 93 testes
@@ -17,6 +18,10 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 ## Arquitetura em uma tela
 - `app/(loja)`: vitrine com cabeçalho, rodapé e navegação. `app/(checkout)`: checkout sem distrações.
 - `components/ui`: shadcn sobre Base UI (zero Radix). `components/marca`: Etiqueta de Garimpo, selos, preço, logo.
+- `lib/api`: adaptadores de catálogo, conta e checkout. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
+- `lib/carrinho.ts`: estado em memória no cliente; conteúdo, disponibilidade e totais vêm do servidor. O identificador do carrinho fica no cookie `sebo_carrinho` `httpOnly`; a compra direta usa outro cookie e não altera o carrinho.
+- `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.
+- `lib/api/mensagens`: contrato, mock por sessão e adapter HTTP para conversas, mensagens e propostas. As rotas Next exigem sessão; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e fica desligado por padrão no modo HTTP até Back #4/#5.
 - `lib/api`: adaptadores do catálogo e da conta. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
 - `lib/carrinho.ts`: carrinho local; dados antigos de conta ficam apenas até migrarem no primeiro login. Perfil, endereços, salvos e alertas da sessão ficam em memória no cliente e são lidos/escritos pela API do Next.
 - `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
@@ -33,11 +38,12 @@ A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. 
 | `categorias()` | menus, chips |
 | `listar(filtros)` | categoria, busca, ofertas, home, rankings |
 | `buscarPorSlug(slug)` | página de produto, API `/api/produtos` |
+| `buscarModelos(termo?)` | busca do catálogo master no cadastro de anúncios |
+| `anunciosDoVendedor(id)` | perfil público do vendedor |
 | `relacionados(produto, n)` | "Combina com essa peça" |
 | `recentes(n)` | home, carrinho vazio |
 | `sugestoesBusca(termo, n)` | API `/api/sugestoes` |
 | `regras()` | preços, parcelas, textos comerciais e prazo para contestar o recebimento |
-| `anunciosDoVendedor(id)` | perfil público do vendedor |
 
 `listar` também devolve facetas: `marcas`, `condicoes`, `specs` por categoria (chaves em `FACETAS_SPEC`) e `faixaPix`. Como a API atual não filtra por preço nem oferece facetas, o adaptador calcula esses valores no servidor sobre o catálogo paginado e cacheado. Para catálogo grande, o Back precisa fornecer filtros/facetas próprios.
 
@@ -67,6 +73,10 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
 | Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
 | Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
+| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
+| Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
+| Chat e propostas | `lib/api/mensagens` e a UI mock cobrem conversas, bloqueio, propostas, três rodadas, vencimento, reserva de duas horas e checkout demonstrativo; endpoints e bloqueio autoritativo aguardam Back #4/#5, integração real não testada |
 | Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
 | Carrinho e pedido em estado persistido no browser | carrinho do servidor e cookie `sebo_carrinho` `httpOnly`; sem carrinho/pedidos no `localStorage` |
 | Botão “Comprar agora” levava ao checkout com o carrinho inteiro | rota `/checkout/direto` com carrinho de servidor separado em `sebo_compra_direta` (`httpOnly`, caminho `/api`, 30 min); a compra usa apenas a peça do anúncio e preserva `sebo_carrinho` |
@@ -95,6 +105,13 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 
 Regras para o servidor, porque cada peça é única: reservar a peça ao confirmar o pagamento, recusar a segunda compra e devolver erro claro. O front já confere a disponibilidade antes de finalizar e remove do carrinho o que foi vendido.
 
+## Card #52/#24 — carrinho, checkout e compra direta
+
+O navegador usa rotas Next para carrinho, cotação e pedido. O carrinho de servidor é identificado por cookie `httpOnly`; compra direta tem outro cookie isolado e envia ao checkout só a peça do anúncio, preservando o carrinho original. O servidor devolve totais, frete e meios de pagamento autoritativos. Em HTTP, contratos de cotação, checkout e pagamento aguardam os endpoints do Back; o mock não comprova integração real. Cartão fica indisponível até existir gateway hospedado ou tokenizado.
+
+## Card #23 — chat e propostas de preço
+
+A caixa de mensagens é acessível pela conta e pelo anúncio. O chat fixa o anúncio e renderiza conteúdo como texto. O servidor mock bloqueia contato e não repete o conteúdo bloqueado; a decisão real precisa vir do Back. A proposta mantém o piso privado, permite até três rodadas e reserva o preço aceito por duas horas. Checkout e confirmação do mock são demonstração e não processam pagamento. O adapter HTTP e os caminhos propostos estão em `docs/CONTRATO-API.md`; Back #4/#5 e o checkout #40–44 ainda precisam confirmar o contrato. A API real não foi testada.
 ## 3. Conteúdo e assets que dependem do cliente
 - Fotos reais das peças: hoje são fotos ilustrativas do Unsplash (`public/fotos`, créditos em `public/fotos/CREDITOS.md`; campo `fotosIlustrativas` no modelo).
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.
@@ -106,7 +123,7 @@ Regras para o servidor, porque cada peça é única: reservar a peça ao confirm
 - Perfil público, reputações e formulário de avaliação: no mock há exemplos de avaliação e elegibilidade demonstrativa; no modo HTTP, médias, reputação de comprador, vendas concluídas e elegibilidade ficam indisponíveis até o contrato do Back #13. O formulário não salva nem publica no mock.
 
 ## 4. LGPD
-A conta chama exportação e exclusão pelo adaptador HTTP proposto em `docs/CONTRATO-API.md`; o mock permite exercitar o fluxo. A API precisa exportar todos os dados da pessoa e retornar `409` com o motivo quando uma exclusão for bloqueada por pedido ou disputa em aberto (Back #39). Nenhuma chamada de conta foi verificada em uma API real. Revise também o banner de cookies, caso passe a usar analytics.
+A conta oferece baixar e excluir dados, mas hoje só afeta o navegador. Com backend, esses dois botões (`components/conta/dados-privacidade.tsx`) devem chamar rotas que exportem e apaguem os dados do servidor. Revise também o banner de cookies, caso passe a usar analytics.
 
 ## 5. Qualidade
 - Relatório com acessibilidade e desempenho: `docs/QUALIDADE.md`.

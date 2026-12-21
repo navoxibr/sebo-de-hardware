@@ -104,10 +104,6 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
-## Prévia de verificação de identidade
-
-`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
-
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |
@@ -237,3 +233,14 @@ Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçal
 ## Anúncio e checador de compatibilidade
 
 O anúncio mantém sua composição: galeria, preço, vendedor, etiqueta da peça e abas. A ficha inclui defeitos, reparos, acessórios e nota fiscal, com “Não informado” quando o dado falta. A aba Compatibilidade só aparece em placas de vídeo; os campos ficam agrupados e cada resultado mostra ícone, estado e motivo. Verde, creme/cobre e vermelho usam tokens existentes. Capturas do anúncio: `docs/screenshots/produto-gpu-{375,768,1440}.png` e `docs/screenshots/produto-ssd-{375,768,1440}.png`. Capturas do checador aberto: `docs/screenshots/checador-gpu-{375,768,1440}.png`.
+
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
+## Referência do card #23
+
+A prévia orienta somente a composição de `/conta/mensagens`: navegação de conta existente, lista compacta de conversas, anúncio fixo no topo da conversa, aviso de proteção e mensagens em texto. As bolhas usam cinza e petróleo dos tokens atuais; a prévia não define conteúdo comercial nem estados reais. Propostas, bloqueio de contato e reserva vêm do contrato da API, e o modo mock fica identificado como demonstração.
+
+![Prévia de composição do chat e propostas](docs/referencias/chat-propostas-previa.png)
