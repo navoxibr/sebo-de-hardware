@@ -21,7 +21,7 @@ const preco = (centavos: number) => new Intl.NumberFormat("pt-BR", { style: "cur
 const rotulos: Record<Resultado, string> = {
   reembolso_integral: "Reembolso integral ao comprador",
   reembolso_parcial: "Reembolso parcial ao comprador",
-  sem_reembolso: "Sem reembolso ao comprador",
+  sem_reembolso: "Liberar o valor retido ao vendedor",
 };
 
 export function FormularioDisputa({ id, valorRetido }: { id: string; valorRetido: number }) {

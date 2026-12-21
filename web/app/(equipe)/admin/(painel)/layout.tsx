@@ -8,7 +8,7 @@ async function SessaoProtegida({ children }: { children: ReactNode }) {
   await connection();
   const sessao = await sessaoEquipeAtual();
   if (!sessao) redirect("/admin/entrar");
-  return <EquipeShell nomeEquipe={sessao.nome}>{children}</EquipeShell>;
+  return <EquipeShell nomeEquipe={sessao.nome} papel={sessao.papel}>{children}</EquipeShell>;
 }
 
 export default function PainelEquipeLayout({ children }: LayoutProps<"/admin">) {

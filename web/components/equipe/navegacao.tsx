@@ -2,16 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { rotasPermitidasEquipe, type PapelEquipe } from "@/lib/equipe/permissoes";
 
-const links = [
-  { href: "/admin", rotulo: "Revisão" },
-  { href: "/admin/denuncias", rotulo: "Denúncias" },
-  { href: "/admin/disputas", rotulo: "Disputas" },
-  { href: "/admin/regras", rotulo: "Regras e cupons" },
-] as const;
-
-export function NavegacaoEquipe() {
+export function NavegacaoEquipe({ papel }: { papel: PapelEquipe }) {
   const caminho = usePathname();
+  const links = rotasPermitidasEquipe(papel);
   return (
     <nav aria-label="Navegação da equipe" className="grid grid-cols-2 gap-2 md:grid-cols-1">
       {links.map((item) => {

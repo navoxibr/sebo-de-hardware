@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { LogoImagem } from "@/components/marca/logo";
+import { ROTULOS_PAPEL_EQUIPE, type PapelEquipe } from "@/lib/equipe/permissoes";
 import { NavegacaoEquipe } from "./navegacao";
 import { SairEquipe } from "./sair";
 
-export function EquipeShell({ children, nomeEquipe }: { children: React.ReactNode; nomeEquipe: string }) {
+export function EquipeShell({ children, nomeEquipe, papel }: { children: React.ReactNode; nomeEquipe: string; papel: PapelEquipe }) {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-borda bg-papel">
@@ -16,7 +17,7 @@ export function EquipeShell({ children, nomeEquipe }: { children: React.ReactNod
             <span className="truncate font-semibold">Painel da equipe</span>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="hidden text-sm text-tinta-suave sm:inline">{nomeEquipe}</span>
+            <span className="hidden text-sm text-tinta-suave sm:inline">{nomeEquipe} · {ROTULOS_PAPEL_EQUIPE[papel]}</span>
             <SairEquipe />
           </div>
         </div>
@@ -24,7 +25,7 @@ export function EquipeShell({ children, nomeEquipe }: { children: React.ReactNod
       <div className="mx-auto grid w-full max-w-loja gap-6 px-4 py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8 md:px-6 md:py-8">
         <aside className="min-w-0">
           <h2 className="mb-3 font-heading text-xl font-semibold">Equipe</h2>
-          <NavegacaoEquipe />
+          <NavegacaoEquipe papel={papel} />
         </aside>
         <main id="conteudo" className="min-w-0">{children}</main>
       </div>
