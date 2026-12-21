@@ -233,6 +233,7 @@ export const repositorioHttp: Repositorio = {
       return mapeado.status === "disponivel" ? [mapeado] : [];
     });
   },
+
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
 
