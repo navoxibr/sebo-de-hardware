@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { publicacaoDeAnunciosAtiva, modoApiHttp } from "@/lib/anuncios/config";
 import { esquemaPublicacaoAnuncio } from "@/lib/validacao";
 import { obterVerificacaoConta, tokenSessaoObrigatorio } from "@/lib/api/conta/servidor";
@@ -28,7 +29,11 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ erro: "Revise os dados do anúncio e tente novamente.", codigo: "entrada-invalida" }, { status: 400 });
   }
-  const resultado = esquemaPublicacaoAnuncio.safeParse(entrada);
+  const privateSchema = esquemaPublicacaoAnuncio.extend({
+    serialPrivado: z.string().max(120).optional(),
+    pisoPropostasPercentual: z.number().min(50).max(95).optional(),
+  }).strict();
+  const resultado = privateSchema.safeParse(entrada);
   if (!resultado.success) {
     return NextResponse.json({ erro: "Há dados faltando ou inválidos no anúncio. Volte à etapa indicada e revise os campos.", codigo: "validacao-anuncio" }, { status: 400 });
   }

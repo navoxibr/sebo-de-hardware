@@ -24,7 +24,7 @@ export function GuardaConta({ children }: { children: ReactNode }) {
   const modoVendedor = useConta((s) => s.usuario?.modoVendedor === true);
   const carregar = useConta((s) => s.carregar);
   const menu = modoVendedor
-    ? [...MENU.slice(0, 1), ["/conta/vendas", "Minhas vendas"] as const, ...MENU.slice(1, 4), ["/conta/verificacao", "Verificação"] as const, ...MENU.slice(4)]
+    ? [...MENU.slice(0, 1), ["/conta/vendas", "Minhas vendas"] as const, ...MENU.slice(1, 4), ["/conta/verificacao", "Verificação"] as const, ["/conta/anuncios", "Meus anúncios"] as const, ...MENU.slice(4)]
     : MENU;
 
   useEffect(() => {
@@ -32,23 +32,32 @@ export function GuardaConta({ children }: { children: ReactNode }) {
   }, [carregado, carregar]);
 
   useEffect(() => {
-    const menu = menuRef.current;
-    const atual = menu?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!menu || !atual) return;
+    const elementoMenu = menuRef.current;
+    if (!elementoMenu) return;
 
-    const caixaMenu = menu.getBoundingClientRect();
-    const caixaAtual = atual.getBoundingClientRect();
-    if (caixaAtual.left < caixaMenu.left) {
-      menu.scrollLeft -= caixaMenu.left - caixaAtual.left;
-    } else if (caixaAtual.right > caixaMenu.right) {
-      menu.scrollLeft += caixaAtual.right - caixaMenu.right;
-    }
+    const revelarAtual = () => {
+      const atual = elementoMenu.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!atual) return;
+
+      const caixaMenu = elementoMenu.getBoundingClientRect();
+      const caixaAtual = atual.getBoundingClientRect();
+      if (caixaAtual.left < caixaMenu.left) {
+        elementoMenu.scrollLeft -= Math.ceil(caixaMenu.left - caixaAtual.left);
+      } else if (caixaAtual.right > caixaMenu.right) {
+        elementoMenu.scrollLeft += Math.ceil(caixaAtual.right - caixaMenu.right);
+      }
+    };
+
+    revelarAtual();
+    const observador = new ResizeObserver(revelarAtual);
+    observador.observe(elementoMenu);
+    return () => observador.disconnect();
   }, [caminho, modoVendedor]);
 
   return (
     <div className="grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12">
-      <nav aria-label="Conta">
-        <ul ref={menuRef} className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-col md:overflow-visible">
+      <nav aria-label="Conta" className="min-w-0">
+        <ul ref={menuRef} className="flex w-full min-w-0 gap-1 overflow-x-auto pb-1 [scrollbar-width:none] md:flex-col md:overflow-visible">
           {menu.map(([href, rotulo]) => {
             const ativo = caminho === href || caminho.startsWith(`${href}/`);
             return (

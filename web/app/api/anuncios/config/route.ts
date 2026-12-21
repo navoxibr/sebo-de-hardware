@@ -18,6 +18,7 @@ export async function GET() {
   }
   return NextResponse.json({
     publicacaoAtiva: publicacaoDeAnunciosAtiva(),
+    modoDemonstracao: !modoApiHttp(),
     regrasDisponiveis: descontoPix !== null,
     fotosApiDisponiveis: !modoApiHttp(),
     descontoPix,

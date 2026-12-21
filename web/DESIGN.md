@@ -162,6 +162,7 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 A prévia de `/vender/anunciar` orienta uma coluna, sete etapas, progresso discreto e uma ação por vez. A cor, fonte, logo, bordas e controles seguem os tokens e componentes existentes; a publicação fica desativada por configuração até a equipe confirmar o modelo de venda.
 
 ![Referência da etapa de categoria e modelo do anúncio](docs/referencias/vender-anunciar.png)
+
 ## Referência do card #54
 
 ![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
@@ -188,6 +189,12 @@ As prévias usam somente cores, fontes e raios existentes. O status mostra as qu
 ![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
 
 Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
+
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
 
 ## Referência do card #30
 

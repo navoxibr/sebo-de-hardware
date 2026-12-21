@@ -43,6 +43,14 @@ export function produtoDaPrevia(
     codigo: "RASCUNHO",
     especificacoes: Object.fromEntries(etiquetas.map((item) => [item.rotulo, item.valor])),
     testes,
+    detalhesAnuncio: {
+      defeitos: rascunho.defeitos,
+      reparos: rascunho.reparos,
+      usadaEmMineracao: rascunho.usadaEmMineracao,
+      temNotaFiscal: rascunho.temNotaFiscal,
+      temCaixa: rascunho.temCaixa,
+      acessorios: rascunho.acessorios,
+    },
     ficha: {
       lote: "RASCUNHO",
       origem: "A informar",

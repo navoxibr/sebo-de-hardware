@@ -53,10 +53,13 @@ export interface RequisitosCompatibilidadeGpu {
 }
 
 export interface DetalhesAnuncio {
-  defeitos?: string[];
-  reparos?: string[];
+  defeitos?: string | string[];
+  reparos?: string | string[];
   acessorios?: string[];
   notaFiscal?: "sim" | "nao";
+  usadaEmMineracao?: boolean;
+  temNotaFiscal?: boolean;
+  temCaixa?: boolean;
 }
 
 export interface ModeloHardware {
