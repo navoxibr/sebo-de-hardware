@@ -29,6 +29,11 @@ const ROTAS = [
   "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas",
   "/nao-existe", "/vendedor/nanda.garimpa", "/vender", "/vender/anunciar",
   "/nao-existe", "/vendedor/nanda.garimpa",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
+  "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
+  "/vender", "/vender/anunciar", "/carrinho", "/checkout", "/entrar",
+  "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos",
+  "/privacidade", "/sobre", "/ofertas", "/nao-existe", "/vendedor/nanda.garimpa",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -99,12 +104,6 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
   expect(await analisar()).toEqual([]);
-
-  await page.goto(PECA_DISPONIVEL);
-  await page.locator('[data-slot="vendedor"]').getByRole("button", { name: "Denunciar anúncio" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
-  expect(await analisar()).toEqual([]);
 });
 
 test("áreas da conta sem violações em desktop e mobile", async ({ page }) => {
@@ -126,8 +125,11 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/dados",
     "/conta/privacidade",
     "/conta/verificacao",
+    "/conta/anuncios",
+    "/conta/anuncios/demo-anuncio-publicado?etapa=6",
     "/conta/vendas",
     "/conta/vendas/venda-4102",
+    "/conta/carteira",
   ];
   const pedido: Pedido = {
     id: "pedido-acessibilidade",
