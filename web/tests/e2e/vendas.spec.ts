@@ -132,7 +132,10 @@ test("exibe sete dias para contestar, mantém custódia durante disputa e libera
 
   await page.goto("/conta/vendas/venda-4098");
   await expect(page.getByText("Em disputa", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/A custódia permanece retida/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Repasse bloqueado" })).toBeVisible();
+  await expect(page.getByText("Disputa aberta pelo comprador")).toBeVisible();
+  await expect(page.getByText("Acompanhe as atualizações pelo e-mail do ticket de suporte.")).toBeVisible();
+  await expect(page.getByText("Valor retido", { exact: true }).locator("..")).toContainText(/725(?:,00)?/);
 
   await page.goto("/conta/vendas/venda-4097");
   await expect(page.getByText("Valor liberado", { exact: true })).toBeVisible();

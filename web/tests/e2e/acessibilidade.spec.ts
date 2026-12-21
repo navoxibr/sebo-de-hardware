@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { randomInt } from "node:crypto";
 import type { Pedido } from "@/lib/api/checkout/contrato";
-import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
+import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA, preencherEntrega, simularViaCep } from "./ajudantes";
 
 function cpfDeTeste(): string {
   let base: string;
@@ -23,6 +23,17 @@ function cpfDeTeste(): string {
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/vender", "/vender/anunciar", "/carrinho", "/checkout",
   "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
+  "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
+  "/carrinho", "/checkout", "/entrar", "/categorias", "/como-testamos",
+  "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas",
+  "/nao-existe", "/vendedor/nanda.garimpa", "/vender", "/vender/anunciar",
+  "/nao-existe", "/vendedor/nanda.garimpa",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
+  "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
+  "/vender", "/vender/anunciar", "/carrinho", "/checkout", "/entrar",
+  "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos",
+  "/privacidade", "/sobre", "/ofertas", "/nao-existe", "/vendedor/nanda.garimpa",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -38,6 +49,33 @@ for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
         expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
       });
     }
+  });
+}
+
+test("checkout direto com cotação sem violações em desktop e mobile", async ({ page }) => {
+  await simularViaCep(page);
+  await page.goto(PECA_DISPONIVEL);
+  await page.getByRole("button", { name: "Comprar agora" }).click();
+  await expect(page).toHaveURL(/\/checkout\/direto$/);
+  await preencherEntrega(page);
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `checkout direto em ${viewport.width}px`).toEqual([]);
+  }
+});
+for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 375, height: 812 }]] as const) {
+  test(`axe checador GPU aberto (${nome})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/p/nvidia-geforce-rtx-3060-12gb-0007");
+    await page.getByRole("tab", { name: "Compatibilidade" }).click();
+    const painel = page.getByRole("tabpanel", { name: "Compatibilidade" });
+    await painel.getByRole("spinbutton", { name: "Potência da fonte (W)" }).fill("500");
+    await painel.getByRole("checkbox", { name: "8 pinos", exact: true }).check();
+    await painel.getByRole("spinbutton", { name: "Espaço no gabinete (mm)" }).fill("242");
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
   });
 }
 
@@ -120,6 +158,23 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
   };
   await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
   const novasRotas = [`/conta/pedidos/${pedido.id}`, `/conta/pedidos/${pedido.id}/disputa`];
+  const pedidoDisputado: Pedido = {
+    ...pedido,
+    id: "pedido-acessibilidade-disputa",
+    acompanhamento: {
+      ...pedido.acompanhamento!,
+      estado: "em_disputa",
+      disputa: {
+        estado: "em_analise",
+        criadaEm: "2026-12-20T10:15:00.000Z",
+        motivo: "item_diferente",
+        descricao: "O item recebido não corresponde ao anúncio.",
+        anexos: [{ id: "anexo-axe", nome: "abertura.mp4", tipo: "video/mp4", tamanho: 12000 }],
+      },
+    },
+  };
+  await page.route(`**/api/conta/pedidos/${pedidoDisputado.id}`, (route) => route.fulfill({ json: pedidoDisputado }));
+  novasRotas.push(`/conta/pedidos/${pedidoDisputado.id}`);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     for (const rota of [...rotasConta, ...novasRotas]) {

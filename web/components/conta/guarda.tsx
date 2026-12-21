@@ -35,6 +35,7 @@ export function GuardaConta({ children }: { children: ReactNode }) {
     ...(modoVendedor ? [{ nome: "Vender", itens: MENU_VENDER }] : []),
   ];
 
+
   useEffect(() => {
     if (!carregado) void carregar();
   }, [carregado, carregar]);
