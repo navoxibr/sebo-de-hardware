@@ -38,7 +38,7 @@ import {
   regenerarPixMock,
 } from "./mock";
 import type { EntradaPedido, ResumoPedido } from "./contrato";
-import type { MotivoDisputa } from "@/lib/pedido";
+import type { AnexoDisputa, MotivoDisputa } from "@/lib/pedido";
 import { lerUsuarioSessao } from "@/lib/api/conta/servidor";
 
 function modo(): "mock" | "http" {
@@ -156,7 +156,7 @@ export async function removerAnexoDisputaPedido(id: string, token: string, anexo
 export async function abrirDisputaPedido(
   id: string,
   token: string,
-  entrada: { motivo: MotivoDisputa; descricao: string; anexos: string[] },
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
 ) {
   if (modo() === "http") return abrirDisputaHttp(id, token, entrada);
   return abrirDisputaPedidoMock(id, await clienteObrigatorio(token), entrada);
