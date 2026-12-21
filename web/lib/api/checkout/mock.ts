@@ -6,6 +6,15 @@ import { api } from "@/lib/api";
 import { REGRAS_MOCK } from "@/lib/api/regras";
 import { obterSessaoMock } from "@/lib/api/conta/mock";
 import type { Produto } from "@/lib/types";
+import {
+  LIMITES_DISPUTA,
+  podeAbrirDisputa,
+  podeConfirmarRecebimento,
+  validarAnexoDisputa,
+  validarEvidenciasPorMotivo,
+  type AnexoDisputa,
+  type MotivoDisputa,
+} from "@/lib/pedido";
 import type {
   CotacaoCheckout,
   EntradaPedido,
@@ -26,6 +35,7 @@ interface BancoMock {
   pedidos: Map<string, Pedido & { clienteId?: string }>;
   pedidosPorChave: Map<string, string>;
   carrinhoPorCliente: Map<string, string>;
+  anexosDisputa: Map<string, { pedidoId: string; clienteId: string; anexo: AnexoDisputa }>;
 }
 
 const ambiente = globalThis as typeof globalThis & { __seboCheckoutMock?: BancoMock };
@@ -35,6 +45,7 @@ const banco = ambiente.__seboCheckoutMock ??= {
   pedidos: new Map(),
   pedidosPorChave: new Map(),
   carrinhoPorCliente: new Map(),
+  anexosDisputa: new Map(),
 };
 
 function erro(mensagem: string, codigo: string, status: number, detalhes?: unknown): never {
@@ -285,6 +296,13 @@ export async function criarPedidoMock(
     demonstracao: true,
     pagamento: entrada.pagamento,
     statusPagamento: "aguardando",
+    acompanhamento: {
+      estado: "aguardando_pagamento",
+      historico: [{ estado: "aguardando_pagamento", ocorridoEm: data.toISOString() }],
+      prazoContestacaoAte: null,
+      podeConfirmarRecebimento: false,
+      podeAbrirDisputa: false,
+    },
     itens,
     grupos,
     totais: cotacao.totais,
@@ -323,6 +341,7 @@ export async function obterPedidoMock(id: string): Promise<Pedido> {
     demonstracao: registro.demonstracao,
     pagamento: registro.pagamento,
     statusPagamento: registro.statusPagamento,
+    ...(registro.acompanhamento ? { acompanhamento: registro.acompanhamento } : {}),
     itens: registro.itens,
     grupos: registro.grupos,
     totais: registro.totais,
@@ -382,6 +401,110 @@ export async function obterPedidoContaMock(id: string, clienteId: string): Promi
   const registro = banco.pedidos.get(id);
   if (!registro || registro.clienteId !== clienteId) return erro("Não encontramos esse pedido na sua conta.", "pedido-nao-encontrado", 404);
   return obterPedidoMock(id);
+}
+
+function pedidoDoCliente(id: string, clienteId: string): Pedido & { clienteId?: string } {
+  const pedido = banco.pedidos.get(id);
+  if (!pedido || pedido.clienteId !== clienteId) return erro("Não encontramos esse pedido na sua conta.", "pedido-nao-encontrado", 404);
+  return pedido;
+}
+
+function disputaPermitida(pedido: Pedido): void {
+  if (!podeAbrirDisputa(pedido)) {
+    return erro("A disputa só pode ser aberta para um pedido entregue e dentro do prazo de contestação.", "disputa-fora-do-prazo", 409);
+  }
+}
+
+export async function confirmarRecebimentoPedidoMock(id: string, clienteId: string): Promise<Pedido> {
+  const registro = pedidoDoCliente(id, clienteId);
+  const pedido = await obterPedidoContaMock(id, clienteId);
+  if (!podeConfirmarRecebimento(pedido)) {
+    return erro("Só é possível confirmar o recebimento de um pedido entregue.", "recebimento-indisponivel", 409);
+  }
+  const agora = new Date().toISOString();
+  const acompanhamento = pedido.acompanhamento!;
+  const atualizado: Pedido = {
+    ...pedido,
+    acompanhamento: {
+      ...acompanhamento,
+      estado: "concluido",
+      historico: [...acompanhamento.historico, { estado: "concluido", ocorridoEm: agora }],
+      podeConfirmarRecebimento: false,
+      podeAbrirDisputa: false,
+    },
+  };
+  banco.pedidos.set(id, { ...atualizado, clienteId: registro.clienteId });
+  return atualizado;
+}
+
+export async function enviarAnexoDisputaPedidoMock(
+  id: string,
+  clienteId: string,
+  arquivo: Pick<File, "name" | "type" | "size">,
+): Promise<AnexoDisputa> {
+  const registro = pedidoDoCliente(id, clienteId);
+  const pedido = await obterPedidoContaMock(id, clienteId);
+  disputaPermitida(pedido);
+  const erroArquivo = validarAnexoDisputa(arquivo);
+  if (erroArquivo) return erro(erroArquivo, "anexo-invalido", 400);
+  const pendentes = [...banco.anexosDisputa.values()].filter((item) => item.pedidoId === id && item.clienteId === clienteId);
+  if (pendentes.length >= LIMITES_DISPUTA.maxArquivos) return erro("A disputa aceita até 5 arquivos.", "limite-anexos", 400);
+  const nome = arquivo.name.split(/[\\/]/).at(-1)?.replace(/[\u0000-\u001f]/g, "").slice(0, 180) || "arquivo";
+  const anexo: AnexoDisputa = { id: randomUUID(), nome, tipo: arquivo.type, tamanho: arquivo.size };
+  banco.anexosDisputa.set(anexo.id, { pedidoId: id, clienteId: registro.clienteId!, anexo });
+  return anexo;
+}
+
+export async function removerAnexoDisputaPedidoMock(id: string, clienteId: string, anexoId: string): Promise<void> {
+  pedidoDoCliente(id, clienteId);
+  const registro = banco.anexosDisputa.get(anexoId);
+  if (!registro || registro.pedidoId !== id || registro.clienteId !== clienteId) {
+    return erro("Não encontramos esse anexo nesta disputa.", "anexo-nao-encontrado", 404);
+  }
+  banco.anexosDisputa.delete(anexoId);
+}
+
+export async function abrirDisputaPedidoMock(
+  id: string,
+  clienteId: string,
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
+): Promise<Pedido> {
+  const registro = pedidoDoCliente(id, clienteId);
+  const pedido = await obterPedidoContaMock(id, clienteId);
+  disputaPermitida(pedido);
+  const descricao = entrada.descricao.trim();
+  if (descricao.length < 10 || descricao.length > LIMITES_DISPUTA.maxDescricao) {
+    return erro("Descreva o problema em 10 a 2.000 caracteres.", "descricao-invalida", 400);
+  }
+  if (entrada.anexos.length > LIMITES_DISPUTA.maxArquivos || new Set(entrada.anexos.map((anexo) => anexo.id)).size !== entrada.anexos.length) {
+    return erro("A disputa aceita até 5 arquivos diferentes.", "limite-anexos", 400);
+  }
+  const anexos = entrada.anexos.map((anexoEntrada) => {
+    const salvo = banco.anexosDisputa.get(anexoEntrada.id);
+    if (!salvo || salvo.pedidoId !== id || salvo.clienteId !== clienteId) {
+      return erro("Um dos anexos não pertence a este pedido.", "anexo-nao-encontrado", 404);
+    }
+    if (salvo.anexo.tipo !== anexoEntrada.tipo) return erro("Um dos anexos mudou de formato. Envie o arquivo novamente.", "anexo-invalido", 400);
+    return salvo.anexo;
+  });
+  const erroEvidencias = validarEvidenciasPorMotivo(entrada.motivo, anexos);
+  if (erroEvidencias) return erro(erroEvidencias, "evidencia-incompleta", 400);
+  const agora = new Date().toISOString();
+  const acompanhamento = pedido.acompanhamento!;
+  const atualizado: Pedido = {
+    ...pedido,
+    acompanhamento: {
+      ...acompanhamento,
+      estado: "em_disputa",
+      historico: [...acompanhamento.historico, { estado: "em_disputa", ocorridoEm: agora, motivo: "A disputa foi enviada." }],
+      podeConfirmarRecebimento: false,
+      podeAbrirDisputa: false,
+      disputa: { estado: "aberta", criadaEm: agora, motivo: entrada.motivo, descricao, anexos },
+    },
+  };
+  for (const anexo of entrada.anexos) banco.anexosDisputa.delete(anexo.id);
+  banco.pedidos.set(id, { ...atualizado, clienteId: registro.clienteId });
+  return atualizado;
 }
 
 export async function pdfBoletoMock(id: string): Promise<Uint8Array> {

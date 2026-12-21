@@ -148,6 +148,12 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          <div className="md:hidden">
+            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
+              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
+            </Button>
+            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
+          </div>
           {mensagensAtivas && produto.vendedor?.id ? (
             <Link
               className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
@@ -164,12 +170,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
               Fazer proposta
             </Link>
           ) : null}
-          <div className="md:hidden">
-            <Button size="lg" variant="outline" className="w-full" disabled={fase === "pendente" || comprandoDireto} onClick={() => void aoComprarAgora()}>
-              {comprandoDireto ? <><Spinner data-icon="inline-start" /> Preparando…</> : "Comprar agora"}
-            </Button>
-            <p className="mt-2 text-sm text-tinta-suave">Vai ao checkout só com esta peça. Seu carrinho continua igual.</p>
-          </div>
+
         </>
       )}
 

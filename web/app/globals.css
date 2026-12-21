@@ -208,3 +208,22 @@
   }
 }
 
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #etiqueta-envio,
+  #etiqueta-envio * {
+    visibility: visible !important;
+  }
+
+  #etiqueta-envio {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border: 0;
+  }
+}
+

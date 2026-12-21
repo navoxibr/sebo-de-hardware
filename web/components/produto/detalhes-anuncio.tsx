@@ -25,7 +25,7 @@ export function DetalhesAnuncio({
           return (
             <div key={chave} className="border-b border-border pb-3">
               <dt className="text-sm text-tinta-suave">{rotulo}</dt>
-              <dd className="mt-1 break-words font-medium">{valores?.length ? valores.join(", ") : "Não informado"}</dd>
+              <dd className="mt-1 break-words font-medium">{Array.isArray(valores) ? (valores.length ? valores.join(", ") : "Não informado") : valores || "Não informado"}</dd>
             </div>
           );
         })}

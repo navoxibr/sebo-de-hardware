@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Copy } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmarRecebimento } from "@/components/pedido/confirmar-recebimento";
+import { LinhaDoTempoPedido } from "@/components/pedido/linha-do-tempo";
+import { StatusDisputa } from "@/components/pedido/status-disputa";
 import type { Pedido, ResumoPedido } from "@/lib/api/checkout/contrato";
+import { estadoInicialPedido, estadoPedidoRotulo, podeAbrirDisputa, urlRastreioSegura } from "@/lib/pedido";
 import { formatarData, formatarPreco } from "@/lib/format";
 
 function mensagemStatus(status: Pedido["statusPagamento"]) {
@@ -15,10 +19,12 @@ function mensagemStatus(status: Pedido["statusPagamento"]) {
 }
 
 export function Status({ pedido }: { pedido: Pedido | ResumoPedido }) {
-  const pago = pedido.statusPagamento === "pago";
+  const estado = pedido.acompanhamento?.estado ?? estadoInicialPedido(pedido.statusPagamento);
+  const rotulo = estadoPedidoRotulo(estado);
+  const pago = ["pago", "entregue", "concluido"].includes(estado);
   return (
     <span className={`inline-flex h-6 items-center rounded-full px-2.5 font-sans text-xs font-semibold ${pago ? "bg-sucesso-fundo text-sucesso" : "border border-border bg-creme-escuro text-foreground"}`}>
-      {mensagemStatus(pedido.statusPagamento)}
+      {estado === "aguardando_pagamento" ? mensagemStatus(pedido.statusPagamento) : rotulo}
     </span>
   );
 }
@@ -68,6 +74,8 @@ export function ListaPedidos() {
 export function DetalhePedido({ id }: { id: string }) {
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroCopiaRastreio, setErroCopiaRastreio] = useState<string | null>(null);
+  const [rastreioCopiado, setRastreioCopiado] = useState(false);
   useEffect(() => {
     let ativo = true;
     void fetch(`/api/conta/pedidos/${encodeURIComponent(id)}`, { cache: "no-store" }).then(async (resposta) => {
@@ -88,6 +96,22 @@ export function DetalhePedido({ id }: { id: string }) {
     );
   }
   if (!pedido) return <p role="status">Carregando pedido…</p>;
+  const urlRastreio = urlRastreioSegura(pedido.acompanhamento?.rastreio?.url);
+  const prazoContestacao = pedido.acompanhamento?.prazoContestacaoAte;
+  const pedidoEntregue = pedido.acompanhamento?.estado === "entregue";
+  const prazoAberto = podeAbrirDisputa(pedido);
+  async function copiarRastreio() {
+    const codigo = pedido?.acompanhamento?.rastreio?.codigo;
+    if (!codigo) return;
+    try {
+      await navigator.clipboard.writeText(codigo);
+      setRastreioCopiado(true);
+      setErroCopiaRastreio(null);
+      window.setTimeout(() => setRastreioCopiado(false), 1800);
+    } catch {
+      setErroCopiaRastreio("Não foi possível copiar o código. Selecione e copie o texto do rastreio.");
+    }
+  }
   return (
     <div className="flex flex-col gap-8">
       <div>
@@ -96,14 +120,42 @@ export function DetalhePedido({ id }: { id: string }) {
         <p className="text-sm text-tinta-suave">Feito em {formatarData(pedido.criadoEm)}</p>
       </div>
 
-      <ol className="flex max-w-xl flex-col gap-3">
-        <li className="rounded-xl bg-papel p-4"><span className="font-semibold">Pedido feito</span></li>
-        <li className="rounded-xl bg-papel p-4">
-          <span className="font-semibold">{mensagemStatus(pedido.statusPagamento)}</span>
-          {pedido.pagamento === "pix" && pedido.statusPagamento !== "pago" ? <p className="mt-1 text-sm"><Link href={`/pedido/${encodeURIComponent(pedido.id)}/obrigado`} className="font-semibold text-cobre-texto underline">Ver o código Pix</Link></p> : null}
-        </li>
-        <li className="rounded-xl border border-dashed border-border p-4 text-sm text-tinta-suave">O código de rastreio aparece aqui quando a peça for enviada.</li>
-      </ol>
+        {pedido.acompanhamento?.disputa ? <StatusDisputa disputa={pedido.acompanhamento.disputa} demonstracao={pedido.demonstracao} /> : null}
+
+      <LinhaDoTempoPedido pedido={pedido} />
+
+      {pedido.pagamento === "pix" && pedido.statusPagamento !== "pago" ? <p className="max-w-xl text-sm"><Link href={`/pedido/${encodeURIComponent(pedido.id)}/obrigado`} className="font-semibold text-cobre-texto underline">Ver o código Pix</Link></p> : null}
+
+      {pedido.acompanhamento?.rastreio ? (
+        <section aria-labelledby="rastreio-pedido" className="max-w-xl">
+          <h3 id="rastreio-pedido" className="text-lg font-semibold">Rastreio</h3>
+          <dl className="mt-2 flex flex-col gap-1 text-sm">
+            <div className="flex flex-wrap gap-x-2"><dt className="text-tinta-suave">Transportadora</dt><dd>{pedido.acompanhamento.rastreio.transportadora}</dd></div>
+            <div className="flex flex-wrap gap-x-2"><dt className="text-tinta-suave">Código</dt><dd className="font-mono">{pedido.acompanhamento.rastreio.codigo}</dd></div>
+          </dl>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" size="sm" onClick={() => void copiarRastreio()}>
+              {rastreioCopiado ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+              {rastreioCopiado ? "Código copiado" : "Copiar código"}
+            </Button>
+            {urlRastreio ? <a href={urlRastreio} target="_blank" rel="noopener noreferrer" className="inline-flex font-semibold text-petroleo underline underline-offset-4">Acompanhar na transportadora <span className="sr-only"> (abre em nova aba)</span></a> : <span className="text-sm text-tinta-suave">O link de rastreio ainda não está disponível.</span>}
+          </div>
+          {erroCopiaRastreio ? <p role="alert" className="mt-2 text-sm text-destrutivo">{erroCopiaRastreio}</p> : null}
+        </section>
+      ) : null}
+
+      {pedidoEntregue && prazoContestacao ? (
+        <section aria-labelledby="recebimento-pedido" className="flex max-w-xl flex-col items-start gap-3 rounded-xl border border-border bg-papel p-4">
+          <div>
+            <h3 id="recebimento-pedido" className="font-semibold">Recebimento e contestação</h3>
+            <p className="mt-1 text-sm text-tinta-suave">{prazoAberto ? "Você pode contestar até" : "O prazo de contestação terminou em"} {formatarData(prazoContestacao)}.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <ConfirmarRecebimento pedido={pedido} aoConfirmar={setPedido} />
+            {prazoAberto ? <Link className={buttonVariants({ variant: "outline" })} href={`/conta/pedidos/${encodeURIComponent(pedido.id)}/disputa`}>Abrir disputa</Link> : null}
+          </div>
+        </section>
+      ) : null}
 
       {pedido.grupos.map((grupo) => (
         <section key={grupo.id} aria-label={`Pedido do vendedor ${grupo.vendedorNome}`} className="flex max-w-xl flex-col gap-2">

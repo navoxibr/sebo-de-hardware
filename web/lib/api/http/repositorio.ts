@@ -216,6 +216,17 @@ export const repositorioHttp: Repositorio = {
   },
 
   buscarModeloPorSlug: modeloPorHandle,
+  async buscarModelos(termo = "") {
+    const primeira = await buscarPaginaProdutos(0);
+    const produtos = await todasPaginas({ items: primeira.products, count: primeira.count }, async (offset) => {
+      const pagina = await buscarPaginaProdutos(offset);
+      return { items: pagina.products, count: pagina.count };
+    });
+    const busca = termo.trim().toLocaleLowerCase("pt-BR");
+    return produtos.map((produto) => ({ ...mapearDadosModeloApi(produto), origem: "api" as const, referencia: null, ofertas: [] }))
+      .filter((modelo) => !busca || `${modelo.marca} ${modelo.modelo}`.toLocaleLowerCase("pt-BR").includes(busca))
+      .slice(0, 20);
+  },
   async anunciosDoVendedor(sellerId: string): Promise<Produto[]> {
     const primeira = await buscarPaginaOfertas(0, undefined, sellerId);
     const ofertas = await todasPaginas({ items: primeira.offers, count: primeira.count }, async (offset) => {
@@ -234,17 +245,6 @@ export const repositorioHttp: Repositorio = {
     });
   },
 
-  async buscarModelos(termo = "") {
-    const primeira = await buscarPaginaProdutos(0);
-    const produtos = await todasPaginas({ items: primeira.products, count: primeira.count }, async (offset) => {
-      const pagina = await buscarPaginaProdutos(offset);
-      return { items: pagina.products, count: pagina.count };
-    });
-    const busca = termo.trim().toLocaleLowerCase("pt-BR");
-    return produtos.map((produto) => ({ ...mapearDadosModeloApi(produto), origem: "api" as const, referencia: null, ofertas: [] }))
-      .filter((modelo) => !busca || `${modelo.marca} ${modelo.modelo}`.toLocaleLowerCase("pt-BR").includes(busca))
-      .slice(0, 20);
-  },
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
 

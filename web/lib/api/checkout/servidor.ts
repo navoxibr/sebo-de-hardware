@@ -10,6 +10,10 @@ import {
   cotarFreteProdutoHttp,
   lerCarrinhoHttp,
   listarPedidosHttp,
+  abrirDisputaHttp,
+  confirmarRecebimentoHttp,
+  enviarAnexoDisputaHttp,
+  removerAnexoDisputaHttp,
   obterPdfBoletoHttp,
   obterPedidoContaHttp,
   obterPedidoHttp,
@@ -24,12 +28,17 @@ import {
   cotarFreteProdutoMock,
   lerCarrinhoMock,
   listarPedidosMock,
+  abrirDisputaPedidoMock,
+  confirmarRecebimentoPedidoMock,
+  enviarAnexoDisputaPedidoMock,
+  removerAnexoDisputaPedidoMock,
   obterPedidoContaMock,
   obterPedidoMock,
   pdfBoletoMock,
   regenerarPixMock,
 } from "./mock";
 import type { EntradaPedido, ResumoPedido } from "./contrato";
+import type { AnexoDisputa, MotivoDisputa } from "@/lib/pedido";
 import { lerUsuarioSessao } from "@/lib/api/conta/servidor";
 
 function modo(): "mock" | "http" {
@@ -112,6 +121,7 @@ export async function listarPedidos(token: string) {
     itens: pedido.itens,
     totais: pedido.totais,
     vendedores: [...new Set(pedido.grupos.map((grupo) => grupo.vendedorNome))],
+    ...(pedido.acompanhamento ? { acompanhamento: pedido.acompanhamento } : {}),
   }));
 }
 
@@ -120,6 +130,36 @@ export async function obterPedidoConta(id: string, token: string) {
   const usuario = await lerUsuarioSessao(token);
   if (!usuario) throw new ErroCheckout("Entre novamente para ver este pedido.", "nao-autenticado", 401);
   return obterPedidoContaMock(id, usuario.id);
+}
+
+async function clienteObrigatorio(token: string): Promise<string> {
+  const usuario = await lerUsuarioSessao(token);
+  if (!usuario) throw new ErroCheckout("Entre novamente para continuar.", "nao-autenticado", 401);
+  return usuario.id;
+}
+
+export async function confirmarRecebimentoPedido(id: string, token: string) {
+  if (modo() === "http") return confirmarRecebimentoHttp(id, token);
+  return confirmarRecebimentoPedidoMock(id, await clienteObrigatorio(token));
+}
+
+export async function enviarAnexoDisputaPedido(id: string, token: string, arquivo: File) {
+  if (modo() === "http") return enviarAnexoDisputaHttp(id, token, arquivo);
+  return enviarAnexoDisputaPedidoMock(id, await clienteObrigatorio(token), arquivo);
+}
+
+export async function removerAnexoDisputaPedido(id: string, token: string, anexoId: string) {
+  if (modo() === "http") return removerAnexoDisputaHttp(id, token, anexoId);
+  return removerAnexoDisputaPedidoMock(id, await clienteObrigatorio(token), anexoId);
+}
+
+export async function abrirDisputaPedido(
+  id: string,
+  token: string,
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: Pick<AnexoDisputa, "id" | "tipo">[]; avisosConfirmados: true },
+) {
+  if (modo() === "http") return abrirDisputaHttp(id, token, entrada);
+  return abrirDisputaPedidoMock(id, await clienteObrigatorio(token), entrada);
 }
 
 export async function pdfBoleto(id: string) {
