@@ -22,15 +22,17 @@ export function ResumoPedido({ cotacao, cotando, atualizada = true }: { cotacao:
       ) : null}
       <dl className="flex flex-col gap-2 border-t border-border pt-4 text-sm">
         <div className="flex justify-between"><dt>Peças</dt><dd className="tabular-nums">{formatarPreco(cotacao.totais.subtotal)}</dd></div>
-        {cotacao.grupos.map((grupo) => {
-          const selecionada = grupo.opcoes.find((opcao) => opcao.id === grupo.selecionada);
-          return (
-            <div key={grupo.id} className="flex justify-between gap-3">
-              <dt className="min-w-0">Frete · {grupo.vendedorNome}</dt>
-              <dd className="shrink-0 tabular-nums">{selecionada ? formatarPreco(selecionada.valor) : "A escolher"}</dd>
-            </div>
-          );
-        })}
+          {cotacao.grupos.map((grupo) => {
+            const selecionada = grupo.opcoes.find((opcao) => opcao.id === grupo.selecionada);
+            const unicaOpcao = grupo.opcoes.length === 1 ? grupo.opcoes[0] : null;
+            const valorFrete = unicaOpcao?.valor ?? selecionada?.valor;
+            return (
+              <div key={grupo.id} className="flex justify-between gap-3">
+                <dt className="min-w-0">{unicaOpcao ? `Envio direto · ${grupo.vendedorNome}` : `Frete · ${grupo.vendedorNome}`}</dt>
+                <dd className="shrink-0 tabular-nums">{valorFrete !== undefined ? formatarPreco(valorFrete) : "A escolher"}</dd>
+              </div>
+            );
+          })}
         {cotacao.totais.desconto > 0 ? <div className="flex justify-between text-sucesso"><dt>Descontos</dt><dd className="tabular-nums">−{formatarPreco(cotacao.totais.desconto)}</dd></div> : null}
         <div className="flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold">
           <dt>Total</dt>
