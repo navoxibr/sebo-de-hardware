@@ -1,7 +1,24 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { randomInt } from "node:crypto";
 import type { Pedido } from "@/lib/api/checkout/contrato";
 import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA, preencherEntrega, simularViaCep } from "./ajudantes";
+
+function cpfDeTeste(): string {
+  let base: string;
+  do {
+    base = String(randomInt(100_000_000, 1_000_000_000));
+  } while ([...base].every((digito) => digito === base[0]));
+
+  const gerarDigito = (valor: string, tamanho: number) => {
+    const soma = [...valor.slice(0, tamanho)].reduce((total, digito, indice) => total + Number(digito) * (tamanho + 1 - indice), 0);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? "0" : String(resto);
+  };
+
+  const primeiro = gerarDigito(base, 9);
+  return `${base}${primeiro}${gerarDigito(`${base}${primeiro}`, 10)}`;
+}
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
@@ -94,7 +111,7 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
   await page.getByLabel("Código de 6 números").fill("123456");
   await expect(page).toHaveURL(/\/conta\/pedidos$/);
   await page.goto("/conta/dados");
-  await page.getByLabel("CPF").fill("52998224725");
+  await page.getByLabel("CPF").fill(cpfDeTeste());
   await page.getByRole("button", { name: "Quero vender" }).click();
   await expect(page).toHaveURL(/\/conta\/verificacao$/);
 
@@ -106,6 +123,8 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/dados",
     "/conta/privacidade",
     "/conta/verificacao",
+    "/conta/vendas",
+    "/conta/vendas/venda-4102",
   ];
   const pedido: Pedido = {
     id: "pedido-acessibilidade",

@@ -110,3 +110,9 @@ A conta chama exportação e exclusão pelo adaptador HTTP proposto em `docs/CON
 O front mock permite salvar CPF, apontar CPF duplicado, ativar o modo vendedor na mesma conta e enviar documento/selfie com validação e progresso. Os bytes do envio de demonstração são validados em memória e descartados; os arquivos e nomes não entram em `localStorage` nem em logs do front. A tela suporta pendente, em análise, aprovado e reprovado com motivo e reenvio.
 
 No Back `origin/dev` há endpoints Vendor para criar seller com `professional_details.tax_id` e endpoints de payout com estado KYC e onboarding. Falta confirmar como a conta da loja por e-mail se associa a `seller_context`; não foi encontrada rota de envio de documento e selfie para esta interface. O contrato HTTP proposto está em `docs/CONTRATO-API.md`, aguarda Back #1/#38 e não foi testado contra API real.
+
+## Card #25 — custódia e minhas vendas
+
+O modo vendedor ativo mostra `Minhas vendas`. A lista prioriza prazos de postagem e não carrega PII do comprador. O detalhe mostra etapas de pagamento, envio, entrega, disputa e conclusão com valor em custódia, e só revela o endereço após pagamento. São exigidas três fotos de embalagem antes da postagem; o mock descarta os bytes e guarda apenas metadados em memória. A etiqueta atual é uma folha de endereço local para impressão, sem transportadora integrada.
+
+No modo HTTP, a área falha com `501 contrato-vendas-pendente`, sem simular sucesso. O Back #46 precisa publicar uma leitura de vendas do seller ligada à sessão da conta, fotos de embalagem, mutação de envio e, se desejado, PDF de etiqueta. A rota Vendor de shipment observada no snapshot pode servir de base, mas não foi chamada em homologação. Custódia, entrega e disputa ainda aguardam os contratos Back #6/#8. API real não testada.
