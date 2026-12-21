@@ -1,4 +1,5 @@
 import { FACETAS_SPEC } from "@/lib/config";
+import { correspondeFaceta, valorFaceta } from "@/lib/gpu";
 import { produtoEstaDisponivel, type Condicao, type FiltrosListagem, type Produto, type ResultadoListagem } from "@/lib/types";
 
 const normalizar = (texto: string) =>
@@ -16,7 +17,7 @@ function filtrar(produtos: Produto[], filtros: FiltrosListagem): Produto[] {
     if (filtros.condicoes?.length && !filtros.condicoes.includes(produto.condicao)) return false;
     if (filtros.marcas?.length && !filtros.marcas.includes(produto.marca)) return false;
     if (filtros.specs && Object.entries(filtros.specs).some(([chave, valores]) =>
-      valores.length > 0 && !valores.includes(produto.especificacoes[chave] ?? ""))) return false;
+      !correspondeFaceta(produto, chave, valores))) return false;
     const pix = produto.precoPix;
     if (filtros.precoMin !== undefined && pix < filtros.precoMin) return false;
     if (filtros.precoMax !== undefined && pix > filtros.precoMax) return false;
@@ -58,7 +59,7 @@ export function criarResultadoListagem(produtos: Produto[], filtros: FiltrosList
   if (filtros.categoria) {
     for (const chave of FACETAS_SPEC[filtros.categoria]) {
       const base = filtrar(produtos, { ...filtros, specs: { ...filtros.specs, [chave]: [] } });
-      specs[chave] = contar(base.map((produto) => produto.especificacoes[chave]).filter(Boolean));
+      specs[chave] = contar(base.map((produto) => valorFaceta(produto, chave)).filter(Boolean));
     }
   }
   const precos = encontrados.map((produto) => produto.precoPix);

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BlocosCategorias } from "@/components/home/blocos-categorias";
+import { BuscaGpu } from "@/components/home/busca-gpu";
 import { Hero } from "@/components/home/hero";
 import { CardProduto } from "@/components/produto/card-produto";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,21 +10,32 @@ import { formatarPreco } from "@/lib/format";
 import { FOTOS_HERO } from "@/lib/fotos";
 
 const FAIXAS = [150, 300, 600, 1000];
+const EM_MODO_MOCK = (process.env.SEBO_API_MODO?.trim().toLowerCase() || "mock") === "mock";
+
+const DIFERENCIAIS = EM_MODO_MOCK
+  ? [
+      ["Dinheiro em custódia", "No mock, o valor fica retido até a confirmação do recebimento."],
+      ["Venda entre pessoas", "Cada anúncio é publicado por um vendedor com condição e testes informados."],
+      ["Disputa protegida", "A demonstração considera até 7 dias para contestar após o recebimento."],
+    ]
+  : [
+      ["Pagamento com regras claras", "Confira as condições de liberação antes de concluir o pedido."],
+      ["Venda entre pessoas", "Cada anúncio é publicado por um vendedor com condição e testes informados."],
+      ["Prazo de contestação", "Consulte as regras aplicáveis antes de concluir a compra."],
+    ];
 
 const ETAPAS = [
   ["Anúncio", "O vendedor descreve a peça, seu estado e os testes realizados."],
   ["Ficha", "Confira as informações disponíveis antes de escolher."],
-  ["Pagamento", "O valor fica protegido até você confirmar o recebimento."],
-  ["Recebimento", "O prazo para contestar vem das regras da loja."],
+  ["Pagamento", "Veja as formas de pagamento e as condições antes de concluir."],
+  ["Recebimento", "Consulte as regras e os prazos de recebimento antes de comprar."],
 ] as const;
 
 export default async function Home() {
-  const [recentes, disponiveis, ofertas, faixas, regras] = await Promise.all([
+  const [recentes, ofertas, faixas] = await Promise.all([
     api.recentes(8),
-    api.listar({ apenasDisponiveis: true, porPagina: 1 }),
     api.listar({ apenasDisponiveis: true, ordenar: "maior-economia", porPagina: 8 }),
     Promise.all(FAIXAS.map((f) => api.listar({ apenasDisponiveis: true, precoMax: f * 100, porPagina: 1 }))),
-    api.regras(),
   ]);
 
   return (
@@ -31,23 +43,19 @@ export default async function Home() {
       <div className="mx-auto w-full max-w-loja px-4 pt-6 md:px-6">
         <h1 className="sr-only">Peças de PC usadas com testes informados pelo vendedor.</h1>
         <Hero />
+        <BuscaGpu />
       </div>
 
-      <section aria-labelledby="confianca" className="mx-auto mt-14 flex w-full max-w-loja flex-col gap-8 px-4 md:px-6 lg:mt-20 lg:flex-row lg:items-end lg:justify-between">
-        <h2 id="confianca" className="max-w-[16ch] text-h2">Compre usado com confiança</h2>
-        <dl className="grid grid-cols-2 gap-x-10 gap-y-6 sm:grid-cols-4">
-          {[
-            [String(disponiveis.total), "peças disponíveis"],
-            [`${Math.round(regras.descontoPix * 100)}%`, "de desconto no Pix"],
-            [`${regras.parcelas.at(-1)?.quantidade ?? 1}×`, "no cartão"],
-            [`${regras.prazoContestacaoDias} dias`, "para contestar o recebimento"],
-          ].map(([valor, rotulo]) => (
-            <div key={rotulo} className="flex flex-col-reverse gap-1">
-              <dt className="text-sm text-tinta-suave">{rotulo}</dt>
-              <dd className="font-display text-4xl leading-none font-bold tabular-nums" style={{ fontStretch: "75%" }}>{valor}</dd>
-            </div>
+      <section aria-labelledby="confianca" className="mx-auto mt-14 w-full max-w-loja px-4 md:px-6 lg:mt-20">
+        <h2 id="confianca" className="text-h2">Compre usado com mais informação</h2>
+        <ul className="mt-6 grid gap-5 border-y border-border py-6 sm:grid-cols-3 sm:gap-8">
+          {DIFERENCIAIS.map(([titulo, texto]) => (
+            <li key={titulo} className="flex flex-col gap-1">
+              <h3 className="font-semibold">{titulo}</h3>
+              <p className="text-sm leading-relaxed text-tinta-suave">{texto}</p>
+            </li>
           ))}
-        </dl>
+        </ul>
       </section>
 
       <div className="mx-auto flex w-full max-w-loja flex-col gap-16 px-4 py-16 md:gap-20 md:px-6">
