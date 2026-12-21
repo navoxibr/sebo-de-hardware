@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, Share2, ShieldCheck, Truck } from "lucide-react";
+import { Check, Heart, Share2, ShieldCheck, Truck, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
@@ -11,20 +11,26 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { Preco } from "@/components/marca/preco";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { useLoja } from "@/lib/carrinho";
+import { useConta } from "@/lib/conta-cliente";
+import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
+import { precoPix } from "@/lib/preco";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produto; prazoContestacaoDias: number }) {
+export function BlocoCompra({ produto }: { produto: Produto }) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
-  const salvo = useLoja((s) => s.salvos.includes(produto.slug));
+  const salvo = useConta((s) => s.salvos.includes(produto.slug));
+  const usuarioConta = useConta((s) => s.usuario);
+  const contaCarregada = useConta((s) => s.carregado);
   const adicionar = useLoja((s) => s.adicionar);
   const abrirMini = useLoja((s) => s.abrirMini);
-  const alternarSalvo = useLoja((s) => s.alternarSalvo);
+  const [salvando, setSalvando] = useState(false);
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
 
@@ -54,6 +60,26 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       toast.success("Link copiado.");
     } catch {
       /* compartilhamento cancelado pelo usuário */
+    }
+  }
+
+  async function aoAlternarSalvo() {
+    if (!usuarioConta) {
+      router.push(`/entrar?volta=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    setSalvando(true);
+    try {
+      const resposta = await requisitarContaCliente<{ salvos: string[] }>("/api/conta/salvos", {
+        metodo: "POST",
+        corpo: { slug: produto.slug, salvo: !salvo },
+      });
+      useConta.setState({ salvos: resposta.salvos });
+      toast.success(salvo ? "Peça removida dos salvos." : "Peça salva na sua conta.");
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível atualizar seus salvos.");
+    } finally {
+      setSalvando(false);
     }
   }
 
@@ -123,9 +149,9 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       </ul>
 
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" aria-pressed={salvo} onClick={() => alternarSalvo(produto.slug)}>
+        <Button variant="outline" size="sm" aria-pressed={salvo} disabled={!contaCarregada || salvando} onClick={() => void aoAlternarSalvo()}>
           <Heart aria-hidden className={salvo ? "fill-current text-destructive" : ""} />
-          {salvo ? "Salva" : "Salvar"}
+          {salvando ? "Salvando…" : salvo ? "Salva" : usuarioConta ? "Salvar" : "Entre para salvar"}
         </Button>
         <Button variant="outline" size="sm" onClick={aoCompartilhar}>
           <Share2 aria-hidden /> Compartilhar
@@ -136,7 +162,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       {indisponivel ? null : (
         <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
           <div className="min-w-0">
-            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(produto.precoPix)}</p>
+            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
             <p className="text-xs">no Pix</p>
           </div>
           {botaoAdicionar}

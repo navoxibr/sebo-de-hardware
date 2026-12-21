@@ -21,10 +21,25 @@ export interface Usuario {
   nome: string;
 }
 
+function removerDadosPessoaisPedidos(pedidos: Pedido[] | undefined): Pedido[] {
+  return (pedidos ?? []).map((pedido) => ({
+    ...pedido,
+    contato: { email: "", nome: "" },
+    endereco: "",
+  }));
+}
+
+function gravarLojaSemDadosDaConta(itens: string[]) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem("sh-loja", JSON.stringify({ state: { itens, contaMigrada: true }, version: 1 }));
+}
+
 interface Estado {
   /** Sessão de demonstração: sem backend, vale só neste navegador. */
   usuario: Usuario | null;
   enderecos: Endereco[];
+  /** Marca que os dados legados já foram migrados ao menos uma vez neste navegador. */
+  contaMigrada: boolean;
   entrar: (email: string) => void;
   sair: () => void;
   atualizarNome: (nome: string) => void;
@@ -32,6 +47,8 @@ interface Estado {
   removerEndereco: (id: string) => void;
   /** Apaga tudo o que este navegador guarda (exclusão de conta). */
   apagarTudo: () => void;
+  dadosLegadosConta: () => { usuario: Usuario | null; enderecos: Endereco[]; salvos: string[]; alertas: Record<string, string> };
+  concluirMigracaoConta: () => void;
   /** Slugs das peças no carrinho. Peça única: nunca repete. */
   itens: string[];
   salvos: string[];
@@ -50,20 +67,30 @@ interface Estado {
 }
 
 /**
- * Estado local do cliente (carrinho, salvos, alertas). `skipHydration` evita
+ * Estado local do cliente (carrinho e dados legados aguardando migração). `skipHydration` evita
  * divergência entre servidor e cliente: HidrataStores reidrata após a montagem.
  */
 export const useLoja = create<Estado>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       usuario: null,
       enderecos: [],
+      contaMigrada: false,
       entrar: (email) => set((s) => ({ usuario: { email, nome: s.usuario?.email === email ? s.usuario.nome : "" } })),
       sair: () => set({ usuario: null }),
       atualizarNome: (nome) => set((s) => (s.usuario ? { usuario: { ...s.usuario, nome } } : s)),
       salvarEndereco: (e) => set((s) => ({ enderecos: s.enderecos.some((x) => x.id === e.id) ? s.enderecos.map((x) => (x.id === e.id ? e : x)) : [...s.enderecos, e] })),
       removerEndereco: (id) => set((s) => ({ enderecos: s.enderecos.filter((x) => x.id !== id) })),
-      apagarTudo: () => set({ usuario: null, enderecos: [], itens: [], salvos: [], alertas: {}, pedidos: [] }),
+      apagarTudo: () => set({ usuario: null, enderecos: [], contaMigrada: true, salvos: [], alertas: {}, pedidos: [] }),
+      dadosLegadosConta: () => {
+        const s = get();
+        return { usuario: s.usuario, enderecos: s.enderecos, salvos: s.salvos, alertas: s.alertas };
+      },
+      concluirMigracaoConta: () => {
+        const itens = get().itens;
+        set({ usuario: null, enderecos: [], salvos: [], alertas: {}, pedidos: [], contaMigrada: true });
+        gravarLojaSemDadosDaConta(itens);
+      },
       itens: [],
       salvos: [],
       alertas: {},
@@ -84,7 +111,17 @@ export const useLoja = create<Estado>()(
       name: "sh-loja",
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: (s) => ({ usuario: s.usuario, enderecos: s.enderecos, itens: s.itens, salvos: s.salvos, alertas: s.alertas, pedidos: s.pedidos }),
+      version: 1,
+      migrate: (persistido) => {
+        const estado = persistido as Partial<Estado>;
+        return { ...estado, pedidos: removerDadosPessoaisPedidos(estado.pedidos) } as Estado;
+      },
+      partialize: (s) => ({
+        itens: s.itens,
+        ...(s.pedidos.length ? { pedidos: removerDadosPessoaisPedidos(s.pedidos) } : {}),
+        contaMigrada: s.contaMigrada,
+        ...(s.contaMigrada ? {} : { usuario: s.usuario, enderecos: s.enderecos, salvos: s.salvos, alertas: s.alertas }),
+      }),
     },
   ),
 );
