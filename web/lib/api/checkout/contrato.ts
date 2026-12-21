@@ -1,4 +1,5 @@
 import type { Produto } from "@/lib/types";
+import type { AcompanhamentoPedido } from "@/lib/pedido";
 
 export type FormaPagamento = "pix" | "cartao" | "boleto";
 
@@ -110,6 +111,7 @@ export interface Pedido {
   parcelas?: number;
   pix?: { copiaECola: string; qrCode: string; expiraEm: string };
   boleto?: { linhaDigitavel: string; venceEm: string; pdfUrl: string };
+  acompanhamento?: AcompanhamentoPedido;
 }
 
 export interface ResumoPedido {
@@ -120,6 +122,7 @@ export interface ResumoPedido {
   itens: ItemPedido[];
   totais: TotaisCheckout;
   vendedores: string[];
+  acompanhamento?: AcompanhamentoPedido;
 }
 
 export function montarSnapshot(

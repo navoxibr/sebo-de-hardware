@@ -72,6 +72,7 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Cupom `BEMVINDO` no modo mock | código de teste confinado a `lib/api/checkout/mock.ts`; validação HTTP aguarda o contrato de cotação do Back |
 | Campo de cupom no checkout | exibido quando a cotação informa `promocoesAtivas: true`; sem promoção ativa, o campo não aparece |
 | Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
+| Acompanhamento do pedido | estados, timeline, rastreio, confirmação e disputa no mock; consultas completas e mutações reais aguardam Back #6/#7/#8/#15/#40/#45/#47 |
 | Status do pedido | status do mock em memória; consulta de pedido, webhook e atualização real aguardam Back #42/#43 |
 | Frete de uma opção na compra direta | linha estática `Envio direto`; cotação e serviço Melhor Envio seguem sem confirmação em homologação |
 | Pedido criado no cliente (`components/checkout/formulario.tsx`, `registrarPedido`) | `POST /pedidos` que valida estoque, reserva a peça única e devolve o id |
@@ -92,6 +93,8 @@ As regras de item único precisam ser aplicadas no Back no próprio checkout: va
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
 - Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
 - Os textos de compra protegida descrevem o fluxo planejado. Confirmar com o Back a custódia do pagamento, a confirmação de recebimento e o fluxo de contestação antes de chamar a integração de real.
+- #54: `GET /store/order-groups` e `GET /store/order-groups/:id` existem em `origin/dev`, com escopo por cliente, mas não retornam timeline, rastreio, prazo de contestação ou autorização para receber/disputar. O endpoint de shipment do vendedor recebe dados de rastreio sem expô-los na resposta do comprador. O mock exercita os estados, rastreio, prazo, confirmação e disputa; upload local simula progresso e guarda só metadados. Contrato completo e mutações aguardam Back #6/#7/#8/#15/#45/#47; API real não testada.
+- Avaliações de clientes: não existem, a aba não foi criada.
 - Perfil público, reputações e formulário de avaliação: no mock há exemplos de avaliação e elegibilidade demonstrativa; no modo HTTP, médias, reputação de comprador, vendas concluídas e elegibilidade ficam indisponíveis até o contrato do Back #13. O formulário não salva nem publica no mock.
 
 ## 4. LGPD

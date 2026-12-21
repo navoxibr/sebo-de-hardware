@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import type { Pedido } from "@/lib/api/checkout/contrato";
 import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA, preencherEntrega, simularViaCep } from "./ajudantes";
 
 const ROTAS = [
@@ -106,9 +107,36 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/privacidade",
     "/conta/verificacao",
   ];
+  const pedido: Pedido = {
+    id: "pedido-acessibilidade",
+    criadoEm: "2026-12-18T12:00:00.000Z",
+    demonstracao: true,
+    pagamento: "pix",
+    statusPagamento: "pago",
+    itens: [{ slug: "samsung-980-500gb-0062", nome: "Samsung 980 500GB", valor: 17790, vendedorId: "vendedor-axe", vendedorNome: "Vendedor de demonstração" }],
+    grupos: [{ id: "vendedor-axe", vendedorId: "vendedor-axe", vendedorNome: "Vendedor de demonstração", itens: [{ slug: "samsung-980-500gb-0062", nome: "Samsung 980 500GB", valor: 17790, vendedorId: "vendedor-axe", vendedorNome: "Vendedor de demonstração" }], frete: 1500, prazoFrete: "2 a 4 dias úteis" }],
+    totais: { subtotal: 17790, frete: 1500, desconto: 0, total: 19290 },
+    email: "axe-conta@exemplo.com",
+    nome: "Ana Souza",
+    endereco: { cep: "01310100", rua: "Avenida Paulista", numero: "100", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" },
+    acompanhamento: {
+      estado: "entregue",
+      historico: [
+        { estado: "pago", ocorridoEm: "2026-12-18T12:00:00.000Z" },
+        { estado: "enviado", ocorridoEm: "2026-12-19T08:30:00.000Z" },
+        { estado: "entregue", ocorridoEm: "2026-12-20T10:15:00.000Z" },
+      ],
+      rastreio: { codigo: "BR123456789", transportadora: "Correios", url: "https://rastreamento.example/pedido" },
+      prazoContestacaoAte: "2027-01-03T23:59:00.000Z",
+      podeConfirmarRecebimento: true,
+      podeAbrirDisputa: true,
+    },
+  };
+  await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
+  const novasRotas = [`/conta/pedidos/${pedido.id}`, `/conta/pedidos/${pedido.id}/disputa`];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
-    for (const rota of rotasConta) {
+    for (const rota of [...rotasConta, ...novasRotas]) {
       await page.goto(rota);
       await page.waitForLoadState("networkidle");
       const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();

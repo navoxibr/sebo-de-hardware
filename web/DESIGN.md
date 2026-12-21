@@ -157,6 +157,11 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
 
+## Referência do card #54
+
+![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
+
+A prévia parte da tela de pedidos existente e mostra a hierarquia da conta, do resumo do pedido e do formulário. Ela não altera os tokens de cor, fonte, raio ou layout definidos acima.
 ## Prévia de composição da página do modelo
 
 ![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
