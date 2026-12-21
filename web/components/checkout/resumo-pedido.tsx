@@ -2,7 +2,6 @@ import Image from "next/image";
 import { ICONE_CATEGORIA } from "@/components/produto/card-produto";
 import { formatarPreco } from "@/lib/format";
 import type { Pagamento, Totais } from "@/lib/pedido";
-import { precoPix } from "@/lib/preco";
 import type { Produto } from "@/lib/types";
 
 export function ResumoPedido({ produtos, totais, pagamento }: { produtos: Produto[]; totais: Totais; pagamento: Pagamento }) {
@@ -24,7 +23,7 @@ export function ResumoPedido({ produtos, totais, pagamento }: { produtos: Produt
                 <p className="text-xs text-tinta-suave">{p.marca}</p>
                 <p className="leading-snug font-semibold">{p.modelo}</p>
               </div>
-              <p className="font-semibold tabular-nums">{formatarPreco(pagamento === "pix" ? precoPix(p) : p.preco)}</p>
+              <p className="font-semibold tabular-nums">{formatarPreco(pagamento === "pix" ? p.precoPix : p.preco)}</p>
             </li>
           );
         })}
@@ -35,6 +34,7 @@ export function ResumoPedido({ produtos, totais, pagamento }: { produtos: Produt
         {totais.desconto > 0 ? (
           <div className="flex justify-between text-sucesso"><dt>Cupom</dt><dd className="tabular-nums">−{formatarPreco(totais.desconto)}</dd></div>
         ) : null}
+        {(totais.juros ?? 0) > 0 ? <div className="flex justify-between"><dt>Juros do parcelamento</dt><dd className="tabular-nums">{formatarPreco(totais.juros!)}</dd></div> : null}
         <div className="flex items-baseline justify-between border-t border-border pt-3 text-base font-semibold">
           <dt>Total</dt>
           <dd className="font-display text-2xl font-extrabold tabular-nums">{formatarPreco(totais.total)}</dd>

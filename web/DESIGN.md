@@ -143,6 +143,12 @@ Curva `cubic-bezier(0.23, 1, 0.32, 1)`; 120 / 200 / 320 ms. Só `transform`, `op
 
 ## Do's and Don'ts
 
-**Faça:** fundo branco; foto em todo card; condição, garantia e comparação com o novo perto do preço; texto técnico e direto.
+**Faça:** fundo branco; foto em todo card; condição, informação de compra protegida e comparação com o novo perto do preço; texto técnico e direto. Identifique claramente quando os testes são informados pelo vendedor.
 
 **Não faça:** blocos de cor saturada como fundo; mascote ou toupeira desenhada; título gigante; pílula em tudo; marquee; texto brincalhão; sombra em todo card; selo colorido repetido em cada card.
+
+## Referência do card #53
+
+A página de compra protegida mantém a estrutura de leitura e os tokens existentes. Esta prévia gerada serviu para orientar a hierarquia e o conteúdo, sem alterar a identidade visual:
+
+![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)

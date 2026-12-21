@@ -1,4 +1,6 @@
-import { CONDICOES, REGRAS } from "../config";
+import { CONDICOES } from "../config";
+import { REGRAS_MOCK } from "../api/regras";
+import { precificarProduto } from "../api/precificar";
 import { fotosDaPeca } from "../fotos";
 import type {
   CategoriaSlug,
@@ -415,6 +417,7 @@ function gerar(): Produto[] {
       const codigo = `${base.marca.slice(0, 2).toUpperCase()}-${base.etiqueta[0].valor}-${base.etiqueta[1].valor}`
         .replace(/[^A-Za-z0-9-]/g, "")
         .toUpperCase();
+      const precoNovo = base.novo * 100;
       itens.push({
         id: `p${String(n).padStart(4, "0")}`,
         slug: `${slugify(nome)}-${String(n).padStart(4, "0")}`,
@@ -424,7 +427,8 @@ function gerar(): Produto[] {
         condicao,
         status: vendido ? "vendido" : "disponivel",
         preco,
-        precoNovo: base.novo * 100,
+        ...precificarProduto(preco, precoNovo, REGRAS_MOCK),
+        precoNovo,
         etiqueta: base.etiqueta,
         codigo,
         especificacoes: base.specs,
@@ -435,7 +439,6 @@ function gerar(): Produto[] {
           usoEstimado: `Cerca de ${anos} ${anos === 1 ? "ano" : "anos"} de uso (estimativa)`,
           recebidoEm: new Date(baseData - dias * 86_400_000).toISOString(),
         },
-        garantiaDias: REGRAS.garantiaDias,
         imagens: fotosDaPeca(categoria, base.etiqueta[0].valor, n),
         fotosIlustrativas: true,
         criadoEm: new Date(baseData - dias * 86_400_000).toISOString(),
