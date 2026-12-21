@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Pedido } from "./pedido";
+import type { CarrinhoSnapshot } from "./api/checkout/contrato";
+import type { Produto } from "./types";
 
 export interface Endereco {
   id: string;
@@ -21,55 +22,43 @@ export interface Usuario {
   nome: string;
 }
 
-function removerDadosPessoaisPedidos(pedidos: Pedido[] | undefined): Pedido[] {
-  return (pedidos ?? []).map((pedido) => ({
-    ...pedido,
-    contato: { email: "", nome: "" },
-    endereco: "",
-  }));
-}
-
-function gravarLojaSemDadosDaConta(itens: string[]) {
+function gravarLojaSemDadosDaConta() {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("sh-loja", JSON.stringify({ state: { itens, contaMigrada: true }, version: 1 }));
+  window.localStorage.setItem("sh-loja", JSON.stringify({ state: { contaMigrada: true }, version: 2 }));
 }
 
 interface Estado {
-  /** Sessão de demonstração: sem backend, vale só neste navegador. */
+  /** Dados legados de conta ficam no navegador até a migração confirmada no login. */
   usuario: Usuario | null;
   enderecos: Endereco[];
-  /** Marca que os dados legados já foram migrados ao menos uma vez neste navegador. */
   contaMigrada: boolean;
   entrar: (email: string) => void;
   sair: () => void;
   atualizarNome: (nome: string) => void;
   salvarEndereco: (e: Endereco) => void;
   removerEndereco: (id: string) => void;
-  /** Apaga tudo o que este navegador guarda (exclusão de conta). */
   apagarTudo: () => void;
   dadosLegadosConta: () => { usuario: Usuario | null; enderecos: Endereco[]; salvos: string[]; alertas: Record<string, string> };
   concluirMigracaoConta: () => void;
-  /** Slugs das peças no carrinho. Peça única: nunca repete. */
+
+  /** Estado em memória do snapshot vindo do servidor. Só o servidor conserva o conteúdo do carrinho. */
+  carrinhoId: string | null;
   itens: string[];
+  produtosCarrinho: Produto[];
+  subtotalCarrinho: number;
+  vendedoresCarrinho: { id: string; nome: string; quantidade: number }[];
+  carrinhoCarregado: boolean;
+  definirCarrinho: (carrinho: CarrinhoSnapshot) => void;
+  limparCarrinhoLocal: () => void;
+
   salvos: string[];
-  /** E-mails por peça vendida (alerta "avise-me"). Mock local até haver backend. */
   alertas: Record<string, string>;
-  pedidos: Pedido[];
-  /** Mini-carrinho aberto. Não persiste. */
   miniAberto: boolean;
   abrirMini: (aberto: boolean) => void;
-  registrarPedido: (p: Pedido) => void;
-  adicionar: (slug: string) => void;
-  remover: (slug: string) => void;
-  limpar: () => void;
   alternarSalvo: (slug: string) => void;
   criarAlerta: (slug: string, email: string) => void;
 }
 
-/**
- * Estado local do cliente (carrinho e dados legados aguardando migração). `skipHydration` evita
- * divergência entre servidor e cliente: HidrataStores reidrata após a montagem.
- */
 export const useLoja = create<Estado>()(
   persist(
     (set, get) => ({
@@ -81,47 +70,59 @@ export const useLoja = create<Estado>()(
       atualizarNome: (nome) => set((s) => (s.usuario ? { usuario: { ...s.usuario, nome } } : s)),
       salvarEndereco: (e) => set((s) => ({ enderecos: s.enderecos.some((x) => x.id === e.id) ? s.enderecos.map((x) => (x.id === e.id ? e : x)) : [...s.enderecos, e] })),
       removerEndereco: (id) => set((s) => ({ enderecos: s.enderecos.filter((x) => x.id !== id) })),
-      apagarTudo: () => set({ usuario: null, enderecos: [], contaMigrada: true, salvos: [], alertas: {}, pedidos: [] }),
+      apagarTudo: () => set({ usuario: null, enderecos: [], contaMigrada: true, salvos: [], alertas: {} }),
       dadosLegadosConta: () => {
         const s = get();
         return { usuario: s.usuario, enderecos: s.enderecos, salvos: s.salvos, alertas: s.alertas };
       },
       concluirMigracaoConta: () => {
-        const itens = get().itens;
-        set({ usuario: null, enderecos: [], salvos: [], alertas: {}, pedidos: [], contaMigrada: true });
-        gravarLojaSemDadosDaConta(itens);
+        set({ usuario: null, enderecos: [], salvos: [], alertas: {}, contaMigrada: true });
+        gravarLojaSemDadosDaConta();
       },
+
+      carrinhoId: null,
       itens: [],
+      produtosCarrinho: [],
+      subtotalCarrinho: 0,
+      vendedoresCarrinho: [],
+      carrinhoCarregado: false,
+      definirCarrinho: (carrinho) => set({
+        carrinhoId: carrinho.id,
+        itens: carrinho.itens.map((produto) => produto.slug),
+        produtosCarrinho: carrinho.itens,
+        subtotalCarrinho: carrinho.subtotal,
+        vendedoresCarrinho: carrinho.vendedores,
+        carrinhoCarregado: true,
+      }),
+      limparCarrinhoLocal: () => set({ carrinhoId: null, itens: [], produtosCarrinho: [], subtotalCarrinho: 0, vendedoresCarrinho: [], carrinhoCarregado: false }),
+
       salvos: [],
       alertas: {},
-      pedidos: [],
       miniAberto: false,
       abrirMini: (aberto) => set({ miniAberto: aberto }),
-      registrarPedido: (p) => set((s) => ({ pedidos: [p, ...s.pedidos], itens: [] })),
-      adicionar: (slug) => set((s) => (s.itens.includes(slug) ? s : { itens: [...s.itens, slug] })),
-      remover: (slug) => set((s) => ({ itens: s.itens.filter((i) => i !== slug) })),
-      limpar: () => set({ itens: [] }),
-      alternarSalvo: (slug) =>
-        set((s) => ({
-          salvos: s.salvos.includes(slug) ? s.salvos.filter((i) => i !== slug) : [...s.salvos, slug],
-        })),
+      alternarSalvo: (slug) => set((s) => ({ salvos: s.salvos.includes(slug) ? s.salvos.filter((i) => i !== slug) : [...s.salvos, slug] })),
       criarAlerta: (slug, email) => set((s) => ({ alertas: { ...s.alertas, [slug]: email } })),
     }),
     {
       name: "sh-loja",
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      version: 1,
+      version: 2,
       migrate: (persistido) => {
-        const estado = persistido as Partial<Estado>;
-        return { ...estado, pedidos: removerDadosPessoaisPedidos(estado.pedidos) } as Estado;
+        const estado = (persistido ?? {}) as Partial<Estado>;
+        return {
+          usuario: estado.usuario ?? null,
+          enderecos: estado.enderecos ?? [],
+          contaMigrada: estado.contaMigrada ?? false,
+          salvos: estado.salvos ?? [],
+          alertas: estado.alertas ?? {},
+          // Carrinhos e pedidos anteriores são migrados ao servidor pela hidratação inicial.
+          itens: estado.itens ?? [],
+        } as Estado;
       },
-      partialize: (s) => ({
-        itens: s.itens,
-        ...(s.pedidos.length ? { pedidos: removerDadosPessoaisPedidos(s.pedidos) } : {}),
-        contaMigrada: s.contaMigrada,
-        ...(s.contaMigrada ? {} : { usuario: s.usuario, enderecos: s.enderecos, salvos: s.salvos, alertas: s.alertas }),
-      }),
+      partialize: (s) => s.contaMigrada
+        ? { contaMigrada: true }
+        : { usuario: s.usuario, enderecos: s.enderecos, salvos: s.salvos, alertas: s.alertas, contaMigrada: false },
     },
   ),
 );
