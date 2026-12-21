@@ -184,3 +184,18 @@ As prévias usam somente cores, fontes e raios existentes. O status mostra as qu
 ![Prévia da fila de revisão do painel da equipe](docs/referencias/equipe-revisao-previa.png)
 
 A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e navegação lateral no ritmo da área da conta. A fila mostra o motivo da revisão e leva a decisão para a tela do anúncio, onde a equipe informa o motivo. Os registros ilustrados são fictícios; conteúdo e decisões reais dependem dos contratos do Back.
+## Prévia de composição da página do modelo
+
+![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
+
+Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
+
+## Referência do card #30
+
+Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçalho compacto sem capa, dados pessoais estritamente públicos, reputações separadas e listagem de anúncios. A barra de navegação e os cartões finais devem continuar usando os componentes reais da loja. As imagens de hardware da prévia foram geradas e não devem ser usadas como fotos de produto.
+
+![Prévia conceitual do perfil público do vendedor](docs/referencias/perfil-vendedor.png)
+
+## Anúncio e checador de compatibilidade
+
+O anúncio mantém sua composição: galeria, preço, vendedor, etiqueta da peça e abas. A ficha inclui defeitos, reparos, acessórios e nota fiscal, com “Não informado” quando o dado falta. A aba Compatibilidade só aparece em placas de vídeo; os campos ficam agrupados e cada resultado mostra ícone, estado e motivo. Verde, creme/cobre e vermelho usam tokens existentes. Capturas do anúncio: `docs/screenshots/produto-gpu-{375,768,1440}.png` e `docs/screenshots/produto-ssd-{375,768,1440}.png`. Capturas do checador aberto: `docs/screenshots/checador-gpu-{375,768,1440}.png`.

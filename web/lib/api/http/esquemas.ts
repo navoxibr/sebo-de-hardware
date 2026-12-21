@@ -51,6 +51,13 @@ const vendedorApiSchema = z.object({
   name: z.string().optional(),
   handle: z.string().optional(),
   logo: z.string().url().nullable().optional(),
+  public_profile: z.object({
+    nickname: z.string().optional(),
+    city: z.string().optional(),
+    state: z.string().optional(),
+    person_type: z.enum(["pf", "pj"]).optional(),
+    account_created_at: z.string().optional(),
+  }).passthrough().optional(),
 }).passthrough();
 
 const precoApiSchema = z.object({
