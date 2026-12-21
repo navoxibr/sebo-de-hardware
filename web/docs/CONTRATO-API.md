@@ -59,10 +59,141 @@ Na leitura de `sebo-backend` em `origin/dev`, não há `GET /store/marketplace-r
 - As imagens precisam usar o host da API ou um domínio incluído em `SEBO_API_IMAGE_HOSTS` antes do build.
 - O endpoint e as regras de pagamento acima aguardam os cards de Back #36 e #15 e validação da equipe.
 
+## Card #57 — vendedor e denúncia no anúncio
+
+`GET /store/offers` já expõe `seller.id`, `seller.name` e `seller.handle`. A consulta atual do front também usa `seller.logo`. Esses campos bastam para identificar publicamente o vendedor, mas não informam cidade/UF nem o tipo de conta (PF/PJ). O front mostra esses campos apenas quando estiverem explicitamente disponíveis; o mock usa dados fictícios completos para demonstrar a tela.
+
+O vendedor público permite `created_at` em `GET /store/sellers/:id`, mas esse campo não está no conjunto permitido para `seller.*` em `GET /store/offers`. O front não usa a data do anúncio como substituta da data de criação da conta. A consulta de perfil público precisa expor `account_created_at` junto da oferta ou permitir resolução em lote antes de preencher o tempo de conta no modo HTTP.
+
+Para cidade/UF, o Back precisa adicionar campos de perfil público com consentimento explícito do vendedor. Não usar `seller.address`, e-mail, CPF, dados de pagamento nem qualquer endereço do cadastro para montar o bloco. O contrato proposto para os campos públicos é:
+
+```json
+{
+  "seller": {
+    "id": "sel_01JB2K8A1B",
+    "name": "Nome público",
+    "handle": "apelido-publico",
+    "public_profile": {
+      "person_type": "pf",
+      "nickname": "Apelido",
+      "city": "Recife",
+      "state": "PE",
+      "account_created_at": "2022-04-11T12:00:00.000Z"
+    }
+  }
+}
+```
+
+O front aceita somente apelido, identificador, cidade, UF, tipo de pessoa e data de criação. Não inclui e-mail, CPF ou endereço em `Produto.vendedor`. Os campos públicos e a disponibilidade da consulta aguardam confirmação dos cards de Back #35 e #48.
+
+O endpoint de denúncia ainda não existe. O contrato a confirmar com o Back (#12 e #48) é `POST /store/offers/{offer_id}/reports` com `reason` e `description`, resposta assíncrona e uma mensagem pública sem dados do denunciante. Enquanto isso, `POST /api/anuncios/denuncia` devolve sucesso somente no modo mock, marcado `persistida: false`; no modo HTTP responde `503`. A simulação não persiste nem encaminha o relato e não declara integração real.
+
+## Card #19 — home, busca e facetas de GPU
+
+A home usa o catálogo do repositório para mostrar atalhos apenas a modelos de GPU com oferta disponível. A busca segue para `/busca?q=...`; os atalhos filtram `/c/placas-de-video` por `spec_Modelo`. As facetas `Modelo`, `Série` e `Memória` são calculadas localmente a partir do modelo e das especificações. `Série` é uma classificação derivada do nome do modelo, e `Memória` usa a capacidade em GB. A leitura do filtro também aceita URLs antigas com o valor completo de memória, como `12GB GDDR6`.
+
+Na home em modo mock, os diferenciais de custódia e prazo de contestação estão identificados como demonstração. Em modo HTTP, a faixa usa texto genérico até a equipe validar as regras reais; não se declara custódia ou prazo de disputa integrado.
+
+A referência visual de hierarquia e espaçamento está em `docs/referencias/home-busca-gpu.png`; as capturas verificadas estão em `docs/screenshots/home-{375,768,1440}.png`, `listagem-placas-de-video-{375,768,1440}.png` e `busca-rtx-{375,768,1440}.png`.
+
+O Back ainda não oferece filtros/facetas de catálogo nem preço de referência. Se um anúncio tiver dados explícitos, o front pode ler os campos abaixo de `metadata` da oferta ou do produto; metadados ausentes ou inválidos não geram selo nem faixa. A faixa é expressa em centavos e não pode ser inferida de `preco_novo`.
+
+```json
+{
+  "metadata": {
+    "selo_anuncio": "declarado",
+    "faixa_referencia": {
+      "minimo_centavos": 85000,
+      "maximo_centavos": 112000,
+      "atualizada_em": "2026-10-01T12:00:00.000Z"
+    }
+  }
+}
+```
+
+`SeloAnuncio` aceita somente `declarado` ou `documentado`. O intervalo aceita somente inteiros não negativos com `maximo_centavos >= minimo_centavos`. O suporte e a origem pública desses metadados aguardam validação do Back (#34); a integração real não foi testada.
+
+## Card #30 — perfil público do vendedor (pendente no Back #13 e #1)
+
+A leitura de `sebo-backend` em `origin/dev` confirma `GET /store/sellers?handle=...`, `GET /store/sellers/:id`, `GET /store/offers?seller_id=...` e `GET /store/sellers/:id/reviews`. As duas rotas de vendedores retornam apenas contas abertas e fora de uma janela de fechamento; conta inexistente, suspensa ou fechada resulta em ausência/404 sem distinguir o motivo. A listagem do vendedor consulta ofertas pelo ID e resolve os produtos correspondentes. A API real não foi chamada por falta de URL, chave e catálogo de homologação.
+
+O payload público de vendedor inclui `metadata`, que é um objeto livre, e campos da loja como descrição, logo e banner. O servidor do front não os encaminha. `lib/api/vendedor-publico.ts` produz um objeto separado e só permite identificador, apelido, cidade, UF e data de entrada; se `metadata.public_profile` trouxer e-mail, CPF, endereço ou texto com padrão de endereço, esses valores são descartados. Notas de avaliações também têm e-mail, CPF e endereço textual removidos antes da renderização. A API atual não garante `public_profile`, cidade/UF nem tipo PF; a data pode vir de `created_at`, se o campo permitido estiver disponível.
+
+`GET /store/sellers/:id/reviews` lista avaliações publicadas do vendedor e é paginado, mas não fornece média agregada nem avaliações da pessoa como compradora. Também não há contagem pública de vendas concluídas. O front calcula as duas reputações e vendas apenas nos dados de demonstração; no modo HTTP, mostra indisponibilidade explícita em vez de transformar ausência de dados em nota ou contagem zero. Métricas públicas agregadas e reputação como comprador aguardam Back #13.
+
+Embora `POST /store/reviews` exista e exija cliente autenticado, a leitura do fluxo em `origin/dev` mostra que ele não verifica se o pedido foi concluído nem se o vendedor avaliado participou do pedido. Não há consulta pública de pedidos elegíveis. Por isso o formulário só aparece no modo mock a partir de um pedido concluído marcado como elegível; a submissão é demonstrativa, sem gravação. O modo HTTP não exibe o formulário nem chama o POST. Elegibilidade de pedido, autoria e bloqueio de repetição por pedido precisam de contrato seguro de Back #13.
+
+O perfil sem avaliações usa “Ainda sem avaliações”; perfis suspensos e inexistentes recebem estados próprios no mock e uma mensagem genérica quando a API não distingue a condição. O estado suspenso não mostra anúncios nem avaliações.
+
 ## Card #32 — identidade e textos PT-BR
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
 
+## Card #20 — página do modelo e preço de referência
+
+`/modelo/{product.handle}` apresenta a ficha do modelo e lista as ofertas retornadas por `GET /store/offers?product_id={product.id}`. O filtro de condição e a ordenação por preço usam somente ofertas ativas recebidas pelo repositório. Cada linha leva a `/p/{product.handle}?oferta={offer.id}`; a rota de unidade resolve esse `offer.id` dentro das ofertas daquele produto. Não existe slug de anúncio no contrato atual.
+
+O Back ainda não fornece agregação de referência por condição nem histórico mensal de seis meses. No modo HTTP, o front deixa esses dados indisponíveis e não deriva preço de referência a partir de `preco_novo` ou do preço de uma oferta. No modo mock, as amostras são determinísticas e a interface marca os números e anúncios como demonstração. O mínimo de cinco amostras é uma regra provisória do mock, a confirmar com o Back.
+
+Proposta a validar com o Back (#2): endpoint de referência por `product_id` e janela de seis meses, com faixas separadas pelos quatro códigos de condição e pontos mensais. Valores monetários devem seguir a resposta existente da API em reais e ser convertidos para centavos no mapeador.
+
+```json
+{
+  "currency_code": "BRL",
+  "minimum_sample_count": 5,
+  "period_start": "2026-07",
+  "period_end": "2026-12",
+  "condition_ranges": [
+    {
+      "condition_code": "good",
+      "sample_count": 11,
+      "minimum_amount": "1250.00",
+      "maximum_amount": "1390.00"
+    }
+  ],
+  "history": [
+    { "month": "2026-07", "sample_count": 8, "average_amount": "1512.00" }
+  ]
+}
+```
+
+Até esse contrato existir, a faixa e o gráfico são demonstração apenas no mock. A integração real não foi testada.
+
+## Card #21 — detalhes do anúncio e compatibilidade de GPU
+
+O front aceita dados declarados em `metadata` da oferta (ou, como fallback, do produto). O mapeador usa allowlists, limita textos e listas e remove entradas com padrões de e-mail, CPF ou endereço antes de expor detalhes ao navegador. Campos ausentes ou inválidos continuam como “Não informado”; o front não inventa medidas nem conectores.
+
+Formato proposto a confirmar com o Back:
+
+```json
+{
+  "metadata": {
+    "detalhes_anuncio": {
+      "defeitos": ["Marcas no backplate"],
+      "reparos": [],
+      "acessorios": ["Caixa original"],
+      "nota_fiscal": "sim"
+    },
+    "selo_anuncio": "declarado",
+    "faixa_referencia": {
+      "minimo_centavos": 125000,
+      "maximo_centavos": 139000
+    },
+    "aceita_proposta": false,
+    "compatibilidade_gpu": {
+      "potencia_minima_fonte_w": 550,
+      "conectores_requeridos": ["8 pinos"],
+      "comprimento_mm": 242
+    }
+  }
+}
+```
+
+`compatibilidade_gpu` é lido apenas em produtos da categoria `placas-de-video`. Valores inteiros precisam ser positivos; conectores aceitos são `6 pinos`, `8 pinos`, `2× 8 pinos`, `12VHPWR` e `12V-2x6`. Um valor ausente ou inválido vira atenção no checador. Dados do mock ficam identificados como demonstração. O resultado não é laudo nem confirmação de compatibilidade do computador completo.
+
+Os metadados de detalhes, aceite de proposta, confiança e requisitos de GPU não foram confirmados em `sebo-backend origin/dev`; a API real não foi chamada. O contrato desses campos aguarda Back #3 (anúncio e catálogo) e a referência agregada aguarda Back #2. A tela de avaliações públicas é reutilizada do card #30; métricas e elegibilidade seguem aguardando Back #13/#1. Chat e proposta ficam desligados em `FUNCIONALIDADES` até o fluxo do card #23 e os contratos de Back #4/#5.
+
+Garantia não faz parte do payload nem da interface, conforme decisão D3. “Documentado” informa somente que o vendedor declarou haver documentação anexada; não equivale a laudo técnico.
 ## Card #51 — sessão e conta
 
 O browser chama somente rotas do Next em `/api/sessao`, `/api/conta` e `/api/alertas`. As rotas Next validam entrada e origem, mantêm a credencial em `sebo_sessao` (`httpOnly`, `secure`, `sameSite=lax`) e encaminham as operações ao Back no modo `http`. A resposta ao browser nunca contém o token.
@@ -142,3 +273,25 @@ O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem f
 | `GET /api/conta/pedidos[/id]` | Listar e consultar pedidos da sessão |
 
 As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
+## Card #18 — CPF, modo vendedor e KYC
+
+Uma busca somente de leitura em `sebo-backend` `origin/dev` encontrou `POST /vendor/sellers` com `professional_details.tax_id` e rotas de payout account que expõem `kyc_status` e onboarding do provedor. Elas exigem `seller_context`; não há contrato confirmado que ligue a sessão da conta por e-mail à identidade de vendedor da loja, nem rota de envio de documento e selfie. O front usa o mock no modo `SEBO_API_MODO=mock`; no modo HTTP propõe as operações abaixo e falha com o erro real da API, sem recorrer ao mock. **Nenhum documento foi enviado ou testado contra a API real.**
+
+| Método e caminho proposto | Entrada / resposta principal | Dependência |
+|---|---|---|
+| `GET /store/customers/me` | `customer.tax_id`, `metadata.seller_mode` e `metadata.cpf_verified` | Back #38: perfil PF, CPF único e status de verificação |
+| `POST /store/customers/me` | `first_name`, `last_name` e `tax_id`; CPF duplicado retorna `409` com `cpf-ja-cadastrado` | Back #38; CPF verificado não pode ser trocado sem revisão manual |
+| `POST /store/customers/me/seller-mode` | associa a conta existente ao perfil de vendedor e devolve `{ customer }` com `metadata.seller_mode` | Back #1/#38: criar/associar o seller correspondente ao `member_id` da conta |
+| `GET /store/customers/me/verification` | `{ status, reason, documents: { identity_document, selfie }, cpf_verified }`; status `pending`, `in_review`, `approved` ou `rejected` | Back #1/#38: revisão de identidade e motivo de reprovação |
+| `POST /store/customers/me/verification/upload-urls` | `{ document_type, content_type, file_size }` → `{ upload_url, file_id }` com URL HTTPS temporária | Back #1/#38: storage privado, URL de uso único e associada à sessão |
+| `PUT <upload_url>` | bytes do documento diretamente do browser ao storage; sem cookie ou chave da API | Back #1/#38: CORS do domínio da loja, validação real de assinatura e limite |
+| `POST /store/customers/me/verification/submit` | `{}` após documento e selfie enviados → status `in_review` | Back #1/#38: iniciar revisão e preservar o motivo em caso de reprovação |
+
+As rotas existentes `POST /vendor/sellers`, `POST /vendor/payout-accounts` e `POST /vendor/payout-accounts/:id/onboarding` pertencem ao contrato do Vendor API; a criação de seller aceita `professional_details.tax_id` e o payout account tem o próprio estado KYC. Elas não substituem o vínculo da sessão de cliente nem o fluxo de envio de documento e selfie pedido neste card.
+
+Contrato de upload esperado pelo front: documento em PDF/JPG/PNG; selfie em JPG/PNG; até 10 MB por arquivo. O browser valida tipo e tamanho, mostra progresso real via `XMLHttpRequest` e não grava os arquivos em storage local. No mock, o endpoint de demonstração lê e valida a assinatura em memória, zera os bytes e persiste somente os indicadores de recebimento. Na API real, o Back deve validar conteúdo, acesso, retenção e remoção dos documentos em conformidade com LGPD; conteúdo, nomes e URL assinada nunca devem entrar em logs. Publicação e saques também precisam ser bloqueados no servidor até `approved` — a interface não substitui essa regra.
+
+### Pendências para comprovar a integração de identidade
+
+- Back #1/#38: criar os endpoints de CPF, ativação de vendedor, estado KYC, URLs temporárias e envio de revisão; definir política de retenção e eliminação de documentos.
+- Fornecer URL, chave e conta de homologação, incluindo cenários de CPF duplicado, envio expirado, aprovação e reprovação. O contrato acima é uma proposta; a integração real continua não testada.

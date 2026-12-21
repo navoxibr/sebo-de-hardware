@@ -9,6 +9,7 @@ import { AviseMe } from "./avise-me";
 import { Frete } from "./frete";
 import { ComparaNovo } from "@/components/marca/compara-novo";
 import { Preco } from "@/components/marca/preco";
+import { ComparaReferencia } from "@/components/produto/compara-referencia";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
@@ -16,11 +17,16 @@ import { adicionarCarrinhoCliente, ErroCarrinhoCliente } from "@/lib/carrinho-cl
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
 import { formatarPreco } from "@/lib/format";
-import { produtoEstaDisponivel, type Produto } from "@/lib/types";
+import { FUNCIONALIDADES } from "@/lib/config";
+import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produto; prazoContestacaoDias: number }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia }: {
+  produto: Produto;
+  prazoContestacaoDias: number;
+  referencia?: ReferenciaModelo | null;
+}) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -118,6 +124,7 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       <div className="flex flex-col gap-2">
         <Preco produto={produto} tamanho="lg" />
         <ComparaNovo produto={produto} />
+        <ComparaReferencia produto={produto} referencia={referencia} />
       </div>
 
       {indisponivel ? (
@@ -138,6 +145,22 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          {FUNCIONALIDADES.chatVendedor && produto.vendedor?.id ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}
+            >
+              Perguntar ao vendedor
+            </Link>
+          ) : null}
+          {FUNCIONALIDADES.propostas && produto.aceitaProposta ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}
+            >
+              Fazer proposta
+            </Link>
+          ) : null}
         </>
       )}
 
@@ -146,7 +169,10 @@ export function BlocoCompra({ produto, prazoContestacaoDias }: { produto: Produt
       <ul className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-2">
           <ShieldCheck aria-hidden className="size-4 text-sucesso" />
-          <Link href="/compra-protegida" className="underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+          <div className="flex min-w-0 flex-col">
+            <Link href="/compra-protegida" className="w-fit underline underline-offset-4">Compra protegida: conteste em até {prazoContestacaoDias} dias do recebimento</Link>
+            <span className="text-tinta-suave">O pagamento fica retido até você confirmar o recebimento.</span>
+          </div>
         </li>
         <li className="flex items-center gap-2">
           <Truck aria-hidden className="size-4 text-sucesso" />

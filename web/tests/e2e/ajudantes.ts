@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 /** Peças do catálogo mock (gerado de forma determinística). */
 export const PECA_DISPONIVEL = "/p/samsung-980-500gb-0062";
 export const PECA_VENDIDA = "/p/fortrek-ps-500w-0079";
+export const MODELO_COM_DADOS = "/modelo/nvidia-geforce-rtx-3060-12gb-0007";
+export const MODELO_SEM_ANUNCIOS = "/modelo/nvidia-geforce-rtx-3070-8gb-0009";
 
 /** ViaCEP sai da rede; nos testes a resposta é fixa para o resultado não depender da internet. */
 export async function simularViaCep(page: Page) {
