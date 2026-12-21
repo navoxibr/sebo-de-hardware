@@ -3,10 +3,11 @@ import { expect, test } from "@playwright/test";
 import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
 
 const ROTAS = [
-  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
-  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/carrinho", "/checkout",
-  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe", "/vendedor/nanda.garimpa",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
+  "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
+  "/carrinho", "/checkout", "/entrar", "/categorias", "/como-testamos",
+  "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas",
+  "/nao-existe", "/vendedor/nanda.garimpa",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -22,6 +23,20 @@ for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
         expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
       });
     }
+  });
+}
+
+for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 375, height: 812 }]] as const) {
+  test(`axe checador GPU aberto (${nome})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/p/nvidia-geforce-rtx-3060-12gb-0007");
+    await page.getByRole("tab", { name: "Compatibilidade" }).click();
+    const painel = page.getByRole("tabpanel", { name: "Compatibilidade" });
+    await painel.getByRole("spinbutton", { name: "Potência da fonte (W)" }).fill("500");
+    await painel.getByRole("checkbox", { name: "8 pinos", exact: true }).check();
+    await painel.getByRole("spinbutton", { name: "Espaço no gabinete (mm)" }).fill("242");
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
   });
 }
 

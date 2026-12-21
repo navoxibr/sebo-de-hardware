@@ -43,6 +43,22 @@ export interface ReferenciaModelo {
   historico: PontoHistoricoReferencia[];
 }
 
+export type ConectorAlimentacaoGpu = "6 pinos" | "8 pinos" | "2× 8 pinos" | "12VHPWR" | "12V-2x6";
+
+export interface RequisitosCompatibilidadeGpu {
+  /** Recomendação mínima declarada para a fonte, em watts. */
+  potenciaMinimaFonteW: number | null;
+  conectoresRequeridos: ConectorAlimentacaoGpu[] | null;
+  comprimentoMm: number | null;
+}
+
+export interface DetalhesAnuncio {
+  defeitos?: string[];
+  reparos?: string[];
+  acessorios?: string[];
+  notaFiscal?: "sim" | "nao";
+}
+
 export interface ModeloHardware {
   id: string;
   slug: string;
@@ -54,6 +70,7 @@ export interface ModeloHardware {
   fotosIlustrativas: boolean;
   origem: "demonstracao" | "api";
   referencia: ReferenciaModelo | null;
+  compatibilidadeGpu?: RequisitosCompatibilidadeGpu | null;
   ofertas: Produto[];
 }
 
@@ -118,6 +135,12 @@ export interface Produto {
   seloAnuncio?: SeloAnuncio;
   /** Faixa de preço de referência confirmada pela fonte; nunca derivada do preço novo. */
   faixaReferencia?: FaixaReferencia;
+  /** Campos declarados no anúncio; ausência significa que o vendedor não informou. */
+  detalhesAnuncio?: DetalhesAnuncio;
+  /** O vendedor aceita propostas quando este campo vem explicitamente como true. */
+  aceitaProposta?: boolean;
+  /** Requisitos de compatibilidade explícitos do modelo de GPU. */
+  compatibilidadeGpu?: RequisitosCompatibilidadeGpu | null;
   /** Preço de lista em centavos (cartão). */
   preco: number;
   /** Preço Pix já calculado pelo repositório. */

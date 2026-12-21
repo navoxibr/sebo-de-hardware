@@ -2,26 +2,30 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Heart, Share2, ShieldCheck, Truck, Undo2 } from "lucide-react";
+import { Check, Heart, Share2, ShieldCheck, Truck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AviseMe } from "./avise-me";
 import { Frete } from "./frete";
 import { ComparaNovo } from "@/components/marca/compara-novo";
 import { Preco } from "@/components/marca/preco";
+import { ComparaReferencia } from "@/components/produto/compara-referencia";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { requisitarContaCliente } from "@/lib/api/conta/cliente";
 import { useLoja } from "@/lib/carrinho";
 import { useConta } from "@/lib/conta-cliente";
-import { REGRAS } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
-import { precoPix } from "@/lib/preco";
-import { produtoEstaDisponivel, type Produto } from "@/lib/types";
+import { FUNCIONALIDADES } from "@/lib/config";
+import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/lib/types";
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto }: { produto: Produto }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia }: {
+  produto: Produto;
+  prazoContestacaoDias: number;
+  referencia?: ReferenciaModelo | null;
+}) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -109,6 +113,7 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       <div className="flex flex-col gap-2">
         <Preco produto={produto} tamanho="lg" />
         <ComparaNovo produto={produto} />
+        <ComparaReferencia produto={produto} referencia={referencia} />
       </div>
 
       {indisponivel ? (
@@ -129,6 +134,22 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
             </Button>
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
+          {FUNCIONALIDADES.chatVendedor && produto.vendedor?.id ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}
+            >
+              Perguntar ao vendedor
+            </Link>
+          ) : null}
+          {FUNCIONALIDADES.propostas && produto.aceitaProposta ? (
+            <Link
+              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
+              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}
+            >
+              Fazer proposta
+            </Link>
+          ) : null}
         </>
       )}
 
@@ -162,7 +183,7 @@ export function BlocoCompra({ produto }: { produto: Produto }) {
       {indisponivel ? null : (
         <div className="fixed inset-x-0 bottom-[3.75rem] z-30 flex items-center gap-3 border-t border-border bg-papel px-4 py-3 md:hidden">
           <div className="min-w-0">
-            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(precoPix(produto))}</p>
+            <p className="font-display text-2xl leading-none font-extrabold tabular-nums">{formatarPreco(produto.precoPix)}</p>
             <p className="text-xs">no Pix</p>
           </div>
           {botaoAdicionar}
