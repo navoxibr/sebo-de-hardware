@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { visivel } from "./ajudantes";
+import { MODELO_COM_DADOS, visivel } from "./ajudantes";
 
 test("home mostra o hero, as seções e o link para pular o menu", async ({ page }) => {
   await page.goto("/");
@@ -78,7 +78,7 @@ test("FAQ abre uma resposta", async ({ page }) => {
 test("sem rolagem horizontal no mobile", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
-  for (const rota of ["/", "/c/memorias", "/busca?q=rtx", "/p/samsung-980-500gb-0062", "/carrinho", "/checkout", "/entrar", "/ajuda"]) {
+  for (const rota of ["/", "/c/memorias", "/busca?q=rtx", "/p/samsung-980-500gb-0062", MODELO_COM_DADOS, "/carrinho", "/checkout", "/entrar", "/ajuda"]) {
     await page.goto(rota);
     const [sw, cw] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(sw, `${rota} estoura a largura`).toBe(cw);

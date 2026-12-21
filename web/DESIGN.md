@@ -104,10 +104,6 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
-## Prévia de verificação de identidade
-
-`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
-
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |
@@ -157,6 +153,12 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
 
+## Referência do card #55
+
+A prévia de `/vender/anunciar` orienta uma coluna, sete etapas, progresso discreto e uma ação por vez. A cor, fonte, logo, bordas e controles seguem os tokens e componentes existentes; a publicação fica desativada por configuração até a equipe confirmar o modelo de venda.
+
+![Referência da etapa de categoria e modelo do anúncio](docs/referencias/vender-anunciar.png)
+
 ## Referência do card #54
 
 ![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
@@ -184,3 +186,67 @@ As prévias usam somente cores, fontes e raios existentes. O status mostra as qu
 ![Prévia da fila de revisão do painel da equipe](docs/referencias/equipe-revisao-previa.png)
 
 A prévia usa a marca e os tokens existentes, com cabeçalho interno próprio e navegação lateral no ritmo da área da conta. A fila mostra o motivo da revisão e leva a decisão para a tela do anúncio, onde a equipe informa o motivo. Os registros ilustrados são fictícios; conteúdo e decisões reais dependem dos contratos do Back.
+## Prévia de composição da página do modelo
+
+![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
+
+Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
+
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
+
+## Referência do card #54
+
+![Prévia de referência da tela de disputa](docs/referencias/disputa-pedido.png)
+
+A prévia parte da tela de pedidos existente e mostra a hierarquia da conta, do resumo do pedido e do formulário. Ela não altera os tokens de cor, fonte, raio ou layout definidos acima.
+
+## Referências do card #25
+
+![Prévia da lista Minhas vendas](docs/referencias/minhas-vendas-lista.png)
+
+![Prévia do detalhe de uma venda](docs/referencias/minhas-vendas-detalhe.png)
+
+As referências mantêm o cabeçalho e a navegação da conta. Na lista, cada venda é uma linha com produto, estado, próximo passo e prazo, ordenada pela postagem que vence primeiro. No detalhe, o resumo do produto vem antes da custódia; etiqueta, endereço e fotos ficam em seções abertas, com as fotos exigidas antes de marcar o envio. A ramificação “Em disputa” é uma alternativa após “Entregue”, separada de “Concluído”. Endereço e dados do comprador só aparecem depois do pagamento. Os tokens existentes continuam iguais.
+
+## Prévia do card #56 — Carteira do vendedor
+
+![Prévia gerada para a carteira do vendedor](docs/referencias/carteira-vendedor-previa.png)
+
+A prévia demonstra a ordem de leitura da carteira: saldo e bloqueios antes do extrato paginado, dentro da estrutura atual da conta. Os valores e linhas são fictícios e não são contrato nem dados financeiros; a implementação usa exclusivamente valores devolvidos pela API selecionada. Cadastro de chave Pix e saque ficam para o card #27.
+
+## Prévia do card #27 — Chave Pix e saque
+
+![Prévia de referência da carteira com chave Pix e saque](docs/referencias/carteira-vendedor-saque-previa.png)
+
+A prévia mantém o cabeçalho e a navegação atuais. Ela sugere os quatro saldos, a chave parcialmente mascarada, uma ação de saque e a composição de cada repasse. Os valores são ilustrativos; preço, comissão, taxa Pix e líquido precisam vir da API sem cálculo ou percentual fixo no front. No celular, os saldos e a chave se reorganizam em uma coluna e a composição aparece em linhas roláveis sem rolagem horizontal da página.
+
+## Prévia de composição da página do modelo
+
+![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
+
+Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
+
+## Referência do card #30
+
+Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçalho compacto sem capa, dados pessoais estritamente públicos, reputações separadas e listagem de anúncios. A barra de navegação e os cartões finais devem continuar usando os componentes reais da loja. As imagens de hardware da prévia foram geradas e não devem ser usadas como fotos de produto.
+
+![Prévia conceitual do perfil público do vendedor](docs/referencias/perfil-vendedor.png)
+
+## Anúncio e checador de compatibilidade
+
+O anúncio mantém sua composição: galeria, preço, vendedor, etiqueta da peça e abas. A ficha inclui defeitos, reparos, acessórios e nota fiscal, com “Não informado” quando o dado falta. A aba Compatibilidade só aparece em placas de vídeo; os campos ficam agrupados e cada resultado mostra ícone, estado e motivo. Verde, creme/cobre e vermelho usam tokens existentes. Capturas do anúncio: `docs/screenshots/produto-gpu-{375,768,1440}.png` e `docs/screenshots/produto-ssd-{375,768,1440}.png`. Capturas do checador aberto: `docs/screenshots/checador-gpu-{375,768,1440}.png`.
+
+## Referência do card #22
+
+A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, usa linhas abertas para listar anúncios e reserva a cor de ação para o item ativo e para o CTA. Os estados e contagens mostrados são demonstração; a tela precisa identificar essa origem e não declarar integração de propostas no modo HTTP.
+
+![Prévia da área de anúncios do vendedor](docs/referencias/meus-anuncios.png)
+## Referência do card #23
+
+A prévia orienta somente a composição de `/conta/mensagens`: navegação de conta existente, lista compacta de conversas, anúncio fixo no topo da conversa, aviso de proteção e mensagens em texto. As bolhas usam cinza e petróleo dos tokens atuais; a prévia não define conteúdo comercial nem estados reais. Propostas, bloqueio de contato e reserva vêm do contrato da API, e o modo mock fica identificado como demonstração.
+
+![Prévia de composição do chat e propostas](docs/referencias/chat-propostas-previa.png)
