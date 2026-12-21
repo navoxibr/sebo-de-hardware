@@ -3,11 +3,13 @@
 O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 19/12/2026.
 
 ## Testes automatizados
-`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **93 testes Playwright passaram** (≈30 s na última execução em 19/12/2026).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **97 testes Playwright passaram** (≈33 s na última execução em 19/12/2026).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **97 testes Playwright passaram** (≈30 s na última execução em 19/12/2026).
 - Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
 - Produto e vendedor: apelido, cidade/UF e data pública de entrada no mock; ficha e testes identificados como informados pelo vendedor; denúncia em sucesso de demonstração e erro; HTML sem e-mail ou CPF.
+- Página de modelo: ficha, preço de referência por condição e amostras, histórico de seis meses com tabela equivalente, filtro e ordenação de anúncios, links de volta à unidade.
 - Perfil público (`/vendedor/[apelido]`): anúncios ativos com `CardProduto`, avaliações paginadas, reputações independentes de vendedor e comprador, estado sem avaliações sem nota zero, perfis suspenso/inexistente, formulário de pedido elegível somente no mock e sanitização de e-mail, CPF e endereço.
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
 - Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade; KYC com CPF inválido/repetido, modo vendedor na mesma conta, quatro status, bloqueio de publicar/sacar, arquivo acima do limite, envio válido e rejeição do upload.
@@ -58,3 +60,15 @@ Capturas atualizadas para `/`, `/c/placas-de-video` e `/busca?q=rtx` em 375, 768
 Chrome DevTools, viewport 375 × 812, CPU 4×, Slow 4G e cache limpo: home LCP 1,22 s / CLS 0; categoria LCP 1,18 s / CLS 0; busca LCP 1,12 s / CLS 0. Console sem erros ou avisos. Medições locais do build de produção; API real não testada.
 
 As skills `frontend-design`, `impeccable`, `image-to-code`, `shadcn`, `migrate-radix-to-base`, `emil-design-eng`, `web-design-guidelines`, `webapp-testing`, `playwright-cli` e `chrome-devtools` foram aplicadas. O detector Impeccable final retornou 0 achados. A versão instalada do CLI não oferece os subcomandos `layout` e `distill`; as duas revisões foram feitas manualmente conforme as referências lidas.
+
+## Card #20 — página do modelo com referência
+
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: 97 testes passaram. Os testes cobrem modelo com dados, condição com menos de cinco amostras, modelo sem anúncios, rota inexistente, filtro, ordenação, tooltip por teclado e navegação do anúncio à unidade. Axe passou sem violações em 17 rotas no desktop e no mobile.
+
+Capturas da rota `/modelo/nvidia-geforce-rtx-3060-12gb-0007`: [375 px](docs/screenshots/modelo-375.png), [768 px](docs/screenshots/modelo-768.png) e [1440 px](docs/screenshots/modelo-1440.png). No mobile, a tabela informa que pode ser deslizada; os valores mês a mês continuam disponíveis na tabela sob o gráfico.
+
+Chrome DevTools no build de produção, 375 × 812, CPU 4×, Slow 4G e cache ignorado: LCP 2,26 s, CLS 0, sem overflow horizontal e console sem mensagens. A rota carregou 306,7 kB de JavaScript codificado em 26 recursos Next (296,3 kB transferidos); o gráfico usa SVG inline, sem biblioteca nem bundle de gráfico.
+
+Skills e resultados: `frontend-design` definiu uma página técnica dentro da identidade existente; `impeccable` aplicou as referências Shape e Typeset, mas o carregador CLI falhou ao ser iniciado de `web`, então o contexto e as referências foram lidos manualmente e não houve nova tentativa; `image-to-code` gerou a prévia de estrutura em `docs/referencias/pagina-modelo-previa.png`; `shadcn` confirmou a tabela, tabs e tooltip existentes e que chart não está instalado, portanto foi usado SVG; `migrate-radix-to-base` confirmou Base UI e nenhum import Radix novo; `emil-design-eng` guiou tooltip instantâneo ao focar e passar o ponteiro, com teclado; `web-design-guidelines` revisou todos os arquivos de interface, corrigiu legibilidade e indicação de rolagem mobile e confirmou os estados por axe; `webapp-testing` cobriu os quatro estados e os comportamentos do modelo; `playwright-cli` percorreu e capturou a rota nos três tamanhos acima; `chrome-devtools` mediu JavaScript, LCP, CLS, overflow e console.
+
+O modo HTTP carrega modelo e anúncios, mas não recebeu faixas nem histórico porque a API ainda não expõe esses dados. Nenhum preço de referência da API foi inventado; as amostras do mock estão identificadas como demonstração. A proposta do contrato e a dependência Back #2 constam em `docs/CONTRATO-API.md`; não houve teste na API real.

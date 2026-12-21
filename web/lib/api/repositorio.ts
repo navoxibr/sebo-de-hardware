@@ -1,6 +1,7 @@
 import type {
   Categoria,
   FiltrosListagem,
+  ModeloHardware,
   Produto,
   ResultadoListagem,
 } from "../types";
@@ -14,9 +15,11 @@ export interface Repositorio {
   regras(): Promise<Regras>;
   categorias(): Promise<Categoria[]>;
   listar(filtros?: FiltrosListagem): Promise<ResultadoListagem>;
+  buscarModeloPorSlug(slug: string): Promise<ModeloHardware | null>;
   /** Anúncios ativos de um vendedor, sem consolidar ofertas de outras contas. */
   anunciosDoVendedor(vendedorId: string): Promise<Produto[]>;
   buscarPorSlug(slug: string): Promise<Produto | null>;
+  buscarOfertaPorId(slug: string, ofertaId: string): Promise<Produto | null>;
   /** Peças parecidas ou compatíveis (mesma categoria, preço próximo). */
   relacionados(produto: Produto, quantidade?: number): Promise<Produto[]>;
   recentes(quantidade?: number): Promise<Produto[]>;

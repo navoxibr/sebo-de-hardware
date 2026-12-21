@@ -128,6 +128,35 @@ O perfil sem avaliações usa “Ainda sem avaliações”; perfis suspensos e i
 
 Não depende de rota da API. O contato público usa a configuração opcional `NEXT_PUBLIC_EMAIL_SUPORTE`; sem valor, o link fica oculto. Os textos jurídicos finais de Termos e Privacidade aguardam aprovação humana.
 
+## Card #20 — página do modelo e preço de referência
+
+`/modelo/{product.handle}` apresenta a ficha do modelo e lista as ofertas retornadas por `GET /store/offers?product_id={product.id}`. O filtro de condição e a ordenação por preço usam somente ofertas ativas recebidas pelo repositório. Cada linha leva a `/p/{product.handle}?oferta={offer.id}`; a rota de unidade resolve esse `offer.id` dentro das ofertas daquele produto. Não existe slug de anúncio no contrato atual.
+
+O Back ainda não fornece agregação de referência por condição nem histórico mensal de seis meses. No modo HTTP, o front deixa esses dados indisponíveis e não deriva preço de referência a partir de `preco_novo` ou do preço de uma oferta. No modo mock, as amostras são determinísticas e a interface marca os números e anúncios como demonstração. O mínimo de cinco amostras é uma regra provisória do mock, a confirmar com o Back.
+
+Proposta a validar com o Back (#2): endpoint de referência por `product_id` e janela de seis meses, com faixas separadas pelos quatro códigos de condição e pontos mensais. Valores monetários devem seguir a resposta existente da API em reais e ser convertidos para centavos no mapeador.
+
+```json
+{
+  "currency_code": "BRL",
+  "minimum_sample_count": 5,
+  "period_start": "2026-07",
+  "period_end": "2026-12",
+  "condition_ranges": [
+    {
+      "condition_code": "good",
+      "sample_count": 11,
+      "minimum_amount": "1250.00",
+      "maximum_amount": "1390.00"
+    }
+  ],
+  "history": [
+    { "month": "2026-07", "sample_count": 8, "average_amount": "1512.00" }
+  ]
+}
+```
+
+Até esse contrato existir, a faixa e o gráfico são demonstração apenas no mock. A integração real não foi testada.
 ## Card #51 — sessão e conta
 
 O browser chama somente rotas do Next em `/api/sessao`, `/api/conta` e `/api/alertas`. As rotas Next validam entrada e origem, mantêm a credencial em `sebo_sessao` (`httpOnly`, `secure`, `sameSite=lax`) e encaminham as operações ao Back no modo `http`. A resposta ao browser nunca contém o token.

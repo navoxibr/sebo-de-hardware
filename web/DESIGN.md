@@ -157,6 +157,11 @@ A página de compra protegida mantém a estrutura de leitura e os tokens existen
 
 ![Prévia de referência da página de compra protegida](docs/referencias/compra-protegida.png)
 
+## Prévia de composição da página do modelo
+
+![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)
+
+Esta prévia orienta a ordem e a proporção entre ficha do modelo, preço de referência, histórico e anúncios. Os números, atributos e textos nela são fictícios e não são contrato nem dado de catálogo. A implementação usa as quatro condições do Sebo, a marca oficial e os tokens definidos neste documento; os dados do mock ficam identificados como demonstração.
 ## Referência do card #30
 
 Esta prévia orienta somente a hierarquia do perfil público de pessoa: cabeçalho compacto sem capa, dados pessoais estritamente públicos, reputações separadas e listagem de anúncios. A barra de navegação e os cartões finais devem continuar usando os componentes reais da loja. As imagens de hardware da prévia foram geradas e não devem ser usadas como fotos de produto.

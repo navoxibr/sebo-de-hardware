@@ -21,6 +21,42 @@ export interface FaixaReferencia {
   atualizadaEm?: string;
 }
 
+export interface AmostraCondicaoReferencia {
+  condicao: Condicao;
+  amostras: number;
+  inicio: string;
+  fim: string;
+  minimo: number | null;
+  maximo: number | null;
+}
+
+export interface PontoHistoricoReferencia {
+  mes: string;
+  valorMedio: number;
+  amostras: number;
+}
+
+export interface ReferenciaModelo {
+  origem: "demonstracao" | "api";
+  minimoAmostras: number;
+  condicoes: AmostraCondicaoReferencia[];
+  historico: PontoHistoricoReferencia[];
+}
+
+export interface ModeloHardware {
+  id: string;
+  slug: string;
+  categoria: CategoriaSlug;
+  marca: string;
+  modelo: string;
+  especificacoes: Record<string, string>;
+  imagens: string[];
+  fotosIlustrativas: boolean;
+  origem: "demonstracao" | "api";
+  referencia: ReferenciaModelo | null;
+  ofertas: Produto[];
+}
+
 export interface VendedorProduto {
   id: string;
   nome: string;
