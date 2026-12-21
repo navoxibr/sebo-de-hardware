@@ -11,4 +11,5 @@ if (modo !== "mock" && modo !== "http") {
 }
 
 export const api: Repositorio = modo === "http" ? repositorioHttp : repositorioMock;
+export const apiModo: "mock" | "http" = modo;
 export type { Repositorio } from "./repositorio";

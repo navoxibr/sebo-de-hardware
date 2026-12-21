@@ -15,6 +15,8 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { EtiquetaGarimpo } from "@/components/marca/etiqueta-garimpo";
 import { Preco } from "@/components/marca/preco";
 import { SeloCondicao } from "@/components/marca/selo-condicao";
+import { Badge } from "@/components/ui/badge";
+import { rotuloPosicaoReferencia } from "@/lib/gpu";
 import { produtoEstaDisponivel, type CategoriaSlug, type Produto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,7 @@ export function CardProduto({
   className,
   titulo: Titulo = "h3",
   prioridade = false,
+  interativo = true,
 }: {
   produto: Produto;
   className?: string;
@@ -45,10 +48,13 @@ export function CardProduto({
   titulo?: "h2" | "h3";
   /** Foto acima da dobra: carrega primeiro (melhora o LCP). */
   prioridade?: boolean;
+  /** Em prévias de rascunho, o cartão informa sem navegar para um anúncio que ainda não existe. */
+  interativo?: boolean;
 }) {
   const Icone = ICONE_CATEGORIA[produto.categoria];
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
+  const posicaoReferencia = rotuloPosicaoReferencia(produto.precoPix, produto.faixaReferencia);
   return (
     <article
       className={cn(
@@ -60,10 +66,11 @@ export function CardProduto({
         {produto.imagens[0] ? (
           <Image
             src={produto.imagens[0]}
-            alt={`${produto.marca} ${produto.modelo}`}
             fill
             priority={prioridade}
+            unoptimized={produto.imagens[0]?.startsWith("blob:") ?? false}
             sizes="(min-width: 1024px) 22vw, 46vw"
+            alt={produto.imagensAlt?.[0] || `${produto.marca} ${produto.modelo}`}
             className={cn("object-cover", indisponivel && "opacity-50 grayscale")}
           />
         ) : (
@@ -79,6 +86,11 @@ export function CardProduto({
               Peça única
             </span>
           )}
+          {produto.seloAnuncio ? (
+            <Badge variant="outline" className="h-6 rounded-md bg-papel/95">
+              {produto.seloAnuncio === "declarado" ? "Declarado" : "Documentado"}
+            </Badge>
+          ) : null}
         </div>
       </div>
 
@@ -88,12 +100,14 @@ export function CardProduto({
         <div className="min-w-0">
           <p className="text-xs text-tinta-suave">{produto.marca}</p>
           <Titulo className="text-base leading-snug font-semibold">
-            <Link
-              href={`/p/${produto.slug}`}
-              className="line-clamp-2 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-petroleo"
-            >
-              {produto.modelo}
-            </Link>
+            {interativo ? (
+              <Link
+                href={`/p/${produto.slug}`}
+                className="line-clamp-2 outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-petroleo"
+              >
+                {produto.modelo}
+              </Link>
+            ) : <span className="line-clamp-2">{produto.modelo}</span>}
           </Titulo>
         </div>
 
@@ -101,6 +115,7 @@ export function CardProduto({
 
         <div className="mt-auto flex flex-col gap-1.5">
           <Preco produto={produto} />
+          {posicaoReferencia ? <p className="text-xs text-tinta-suave">{posicaoReferencia}</p> : null}
           <ComparaNovo produto={produto} />
         </div>
       </div>

@@ -18,7 +18,7 @@ export default function ContaLayout({ children }: LayoutProps<"/conta">) {
   return (
     <div className="mx-auto flex w-full max-w-loja flex-col gap-8 px-4 py-8 md:px-6">
       <h1 className="text-h1">Minha conta</h1>
-      <Suspense fallback={<p role="status">Verificando sua sessão…</p>}>
+      <Suspense fallback={<p role="status" className="min-h-[55rem] text-sm md:min-h-[47rem]">Verificando sua sessão…</p>}>
         <SessaoConta>{children}</SessaoConta>
       </Suspense>
     </div>
