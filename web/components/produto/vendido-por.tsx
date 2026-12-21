@@ -33,6 +33,7 @@ export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false 
       <div className="flex items-center justify-between gap-3">
         <h2 id="vendedor-titulo" className="text-base font-semibold">{previsualizacao ? "Perfil do vendedor" : "Vendido por"}</h2>
         {selo ? <Badge variant="outline">{selo === "declarado" ? "Declarado" : "Documentado"}</Badge> : null}
+        <h2 id="vendedor-titulo" className="text-base font-semibold">Vendido por</h2>
       </div>
 
       <div className="mt-3 flex items-center gap-3">

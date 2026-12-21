@@ -94,6 +94,9 @@ No cadastro de anúncio, o Chrome DevTools mediu 375 × 812, CPU 4× e Fast 4G, 
 
 ## Revisão de interface
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect --json --changed`: 0 achados. Nenhuma referência `@radix-ui/*` em código do app, componentes, libs ou testes.
+
+Playwright CLI percorreu o login em 375 × 812 e autenticou no modo mock. O Chrome DevTools confirmou console sem erros; `GET /api/sessao` respondeu `200 {"usuario":null}` para visitante. Depois do login, o cookie `sebo_sessao` foi conferido como `HttpOnly`, `Secure` e `SameSite=Lax`; o `localStorage` continha apenas o carrinho e a flag de migração, sem dados pessoais.
+
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect --json --changed`: 0 achados. Zero `@radix-ui/*`.
 
 Playwright CLI percorreu o login em 375 × 812 e autenticou no modo mock. O Chrome DevTools confirmou console sem erros; `GET /api/sessao` respondeu `200 {"usuario":null}` para visitante. Depois do login, o cookie `sebo_sessao` foi conferido como `HttpOnly`, `Secure` e `SameSite=Lax`; o `localStorage` continha apenas o carrinho e a flag de migração, sem dados pessoais.
@@ -112,6 +115,8 @@ Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e camp
 ## Pendências conhecidas
 - Fotos: as 61 do Unsplash são ilustrativas da categoria. Antes do lançamento, trocar por fotos reais de cada peça. Categorias com poucas fotos (armazenamento 3, fontes 2, headsets 2, webcams 1) repetem imagem.
 - Rotas de produto ou categoria inexistentes mostram a página de "não encontrada" com status 200 (limitação do Cache Components do Next 16).
+- Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. Cidade/UF e data de conta do vendedor aguardam perfil público no Back (#35 e #48). O endpoint de denúncia aguarda Back #12 e #48; o modo mock não persiste relatos. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
+
 - Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
 - #52/#24: carrinho, compra direta, cotação, criação de pedido, Pix, boleto e pedidos da conta usam contrato e mock locais; endpoints de cotação/checkout/pagamento e compatibilidade de carrinho aguardam Back #40–44, #7 e #8. Cartão permanece indisponível até existir gateway seguro. Custódia, confirmação de recebimento e contestação aguardam validação do Back #6 e das rotas de checkout/pagamento. Nenhuma integração real foi declarada.
 - #52: carrinho, cotação, criação de pedido, Pix, boleto e pedidos da conta usam contrato e mock locais; endpoints de cotação/checkout/pagamento e compatibilidade de carrinho aguardam Back #40–44, #7 e #8. Cartão permanece indisponível até existir gateway seguro. Nenhuma integração real foi declarada.
