@@ -447,19 +447,41 @@ function gerar(): Produto[] {
       }
 
       const nome = `${base.marca} ${base.modelo}`;
+      const slug = `${slugify(nome)}-${String(n).padStart(4, "0")}`;
       const codigo = `${base.marca.slice(0, 2).toUpperCase()}-${base.etiqueta[0].valor}-${base.etiqueta[1].valor}`
         .replace(/[^A-Za-z0-9-]/g, "")
         .toUpperCase();
       const precoNovo = base.novo * 100;
       itens.push({
         id: `p${String(n).padStart(4, "0")}`,
-        slug: `${slugify(nome)}-${String(n).padStart(4, "0")}`,
+        slug,
         categoria,
         marca: base.marca,
         modelo: base.modelo,
         condicao,
         status: vendido ? "vendido" : "disponivel",
         vendedor: VENDEDORES_MOCK[(n - 1) % VENDEDORES_MOCK.length],
+        ...(slug === "nvidia-geforce-rtx-3060-12gb-0007"
+          ? {
+              seloAnuncio: "declarado" as const,
+              detalhesAnuncio: {
+                defeitos: ["Marcas leves no backplate"],
+                reparos: [],
+                acessorios: ["Caixa original"],
+                notaFiscal: "sim" as const,
+              },
+            }
+          : {}),
+        ...(slug === "samsung-980-500gb-0062"
+          ? {
+              detalhesAnuncio: {
+                defeitos: [],
+                reparos: [],
+                acessorios: ["Dissipador original"],
+                notaFiscal: "nao" as const,
+              },
+            }
+          : {}),
         preco,
         ...precificarProduto(preco, precoNovo, REGRAS_MOCK),
         precoNovo,

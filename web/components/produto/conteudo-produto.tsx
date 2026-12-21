@@ -136,8 +136,8 @@ export function ConteudoProduto({
           </div>
           {produto.detalhesAnuncio ? (
             <dl className="mt-6 grid max-w-3xl gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
-              {produto.detalhesAnuncio.defeitos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Defeitos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{produto.detalhesAnuncio.defeitos}</dd></div> : null}
-              {produto.detalhesAnuncio.reparos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Reparos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{produto.detalhesAnuncio.reparos}</dd></div> : null}
+              {produto.detalhesAnuncio.defeitos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Defeitos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{Array.isArray(produto.detalhesAnuncio.defeitos) ? produto.detalhesAnuncio.defeitos.join(", ") : produto.detalhesAnuncio.defeitos}</dd></div> : null}
+              {produto.detalhesAnuncio.reparos ? <div className="min-w-0"><dt className="text-sm text-tinta-suave">Reparos declarados</dt><dd className="mt-1 break-words whitespace-pre-wrap">{Array.isArray(produto.detalhesAnuncio.reparos) ? produto.detalhesAnuncio.reparos.join(", ") : produto.detalhesAnuncio.reparos}</dd></div> : null}
               {typeof produto.detalhesAnuncio.usadaEmMineracao === "boolean" ? <div><dt className="text-sm text-tinta-suave">Uso em mineração</dt><dd className="mt-1">{produto.detalhesAnuncio.usadaEmMineracao ? "Sim" : "Não"}</dd></div> : null}
               {typeof produto.detalhesAnuncio.temNotaFiscal === "boolean" ? <div><dt className="text-sm text-tinta-suave">Nota fiscal</dt><dd className="mt-1">{produto.detalhesAnuncio.temNotaFiscal ? "Incluída" : "Não informada"}</dd></div> : null}
               {typeof produto.detalhesAnuncio.temCaixa === "boolean" ? <div><dt className="text-sm text-tinta-suave">Caixa</dt><dd className="mt-1">{produto.detalhesAnuncio.temCaixa ? "Incluída" : "Não incluída"}</dd></div> : null}

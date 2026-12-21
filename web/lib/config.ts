@@ -3,6 +3,12 @@ import type { Categoria, CategoriaSlug, Condicao } from "./types";
 /** Sem e-mail configurado, o rodapé não exibe um canal de suporte inexistente. */
 export const EMAIL_SUPORTE = process.env.NEXT_PUBLIC_EMAIL_SUPORTE?.trim() ?? "";
 
+/** Chat e propostas só aparecem quando os fluxos do card #23 estiverem prontos. */
+export const FUNCIONALIDADES = {
+  chatVendedor: false,
+  propostas: false,
+} as const;
+
 export const CATEGORIAS: Categoria[] = [
   { slug: "placas-de-video", nome: "Placas de vídeo", etiquetaChaves: ["Memória", "Consumo", "Slot"] },
   { slug: "processadores", nome: "Processadores", etiquetaChaves: ["Núcleos", "Clock", "Socket"] },
