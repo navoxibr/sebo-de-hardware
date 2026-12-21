@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useCep } from "@/hooks/use-cep";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { OpcaoFrete } from "@/lib/api/checkout/contrato";
@@ -14,6 +15,7 @@ export function Frete({ slug }: { slug: string }) {
   const [cep, setCep] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [pendente, setPendente] = useState(false);
+  const { consultar: buscarCep } = useCep();
 
   async function calcular(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -24,16 +26,15 @@ export function Frete({ slug }: { slug: string }) {
     }
     setPendente(true);
     try {
-      const consultaCep = await fetch(`https://viacep.com.br/ws/${digitos}/json/`, { cache: "no-store" });
-      const endereco = await consultaCep.json() as { erro?: boolean; localidade?: string; uf?: string };
-      if (!consultaCep.ok || endereco.erro || !endereco.localidade || !endereco.uf) {
+      const endereco = await buscarCep(digitos);
+      if (!endereco?.cidade || !endereco.uf) {
         setResultado({ tipo: "erro", mensagem: "Não achamos esse CEP. Confira os números." });
         return;
       }
       const resposta = await fetch("/api/frete", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ slug, cep: digitos, cidade: endereco.localidade, uf: endereco.uf }),
+        body: JSON.stringify({ slug, cep: digitos, cidade: endereco.cidade, uf: endereco.uf }),
       });
       const dados = await resposta.json() as {
         grupos?: { opcoes: OpcaoFrete[] }[];
@@ -48,7 +49,7 @@ export function Frete({ slug }: { slug: string }) {
         setResultado({ tipo: "erro", mensagem: "Não há opções de entrega para esse CEP. Confira o endereço ou tente outro CEP." });
         return;
       }
-      setResultado({ tipo: "ok", local: `${endereco.localidade}, ${endereco.uf}`, opcoes });
+      setResultado({ tipo: "ok", local: `${endereco.cidade}, ${endereco.uf}`, opcoes });
     } catch {
       setResultado({ tipo: "erro", mensagem: "Não deu para consultar o frete agora. Tente de novo." });
     } finally {

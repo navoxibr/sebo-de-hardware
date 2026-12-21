@@ -10,7 +10,11 @@ export function HeaderScroll({ children }: { children: ReactNode }) {
   const [compacto, setCompacto] = useState(false);
 
   useEffect(() => {
-    const aoRolar = () => setCompacto(window.scrollY > 64);
+    const aoRolar = () => {
+      const rolagem = window.scrollY;
+      setCompacto((atual) => rolagem > (atual ? 32 : 64));
+    };
+    aoRolar();
     window.addEventListener("scroll", aoRolar, { passive: true });
     return () => window.removeEventListener("scroll", aoRolar);
   }, []);

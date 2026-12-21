@@ -14,16 +14,22 @@ import { Texto } from "@/components/ui/campo-texto";
 import { CampoCartao } from "./campo-cartao";
 import { ResumoPedido } from "./resumo-pedido";
 import { removerCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { useCep } from "@/hooks/use-cep";
 import { useLoja } from "@/lib/carrinho";
-import type { CotacaoCheckout, FormaPagamento, Pedido } from "@/lib/api/checkout/contrato";
+import type { CarrinhoSnapshot, CotacaoCheckout, FormaPagamento, Pedido } from "@/lib/api/checkout/contrato";
 import type { Regras } from "@/lib/api/regras";
 import { formatarCep, formatarCpf, formatarPreco } from "@/lib/format";
 import { esquemaCheckout, type DadosCheckout } from "@/lib/validacao";
 
 const estiloOpcao = "flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-papel p-4 has-data-checked:border-2 has-data-checked:border-petroleo";
 
-export function Formulario({ regras }: { regras: Regras }) {
+export function Formulario({ regras, modo = "carrinho", demonstracao = true }: {
+  regras: Regras;
+  modo?: "carrinho" | "direto";
+  demonstracao?: boolean;
+}) {
   const router = useRouter();
+  const compraDireta = modo === "direto";
   const itens = useLoja((s) => s.produtosCarrinho);
   const slugs = useLoja((s) => s.itens);
   const carrinhoCarregado = useLoja((s) => s.carrinhoCarregado);
@@ -38,7 +44,11 @@ export function Formulario({ regras }: { regras: Regras }) {
   const [cotando, setCotando] = useState(false);
   const [tokenPagamento, setTokenPagamento] = useState<string | null>(null);
   const [revisaoCarrinho, setRevisaoCarrinho] = useState(0);
+  const [carrinhoDireto, setCarrinhoDireto] = useState<CarrinhoSnapshot | null>(null);
+  const [carregandoDireto, setCarregandoDireto] = useState(compraDireta);
+  const [erroDireto, setErroDireto] = useState<string | null>(null);
   const sequenciaCotacao = useRef(0);
+  const { consultar: consultarCep, estado: cepEstado, mensagem: cepMensagem } = useCep();
 
   const {
     register,
@@ -60,6 +70,9 @@ export function Formulario({ regras }: { regras: Regras }) {
 
   const pagamento = useWatch({ control, name: "pagamento" }) as FormaPagamento;
   const parcelas = useWatch({ control, name: "parcelas" });
+  const itensDaCompra = compraDireta ? carrinhoDireto?.itens ?? [] : itens;
+  const slugsDaCompra = compraDireta ? carrinhoDireto?.itens.map((produto) => produto.slug) ?? [] : slugs;
+  const carrinhoPronto = compraDireta ? !carregandoDireto : carrinhoCarregado;
   const fretesChave = JSON.stringify(fretes);
   const chaveCotacao = useMemo(
     () => JSON.stringify([cepCotado, pagamento, cupomAplicado, fretesChave, revisaoCarrinho]),
@@ -67,7 +80,27 @@ export function Formulario({ regras }: { regras: Regras }) {
   );
   const cotacao = cotacaoEstado?.dados ?? null;
   const cotacaoAtual = cotacaoEstado?.chave === chaveCotacao;
-  const meiosDisponiveis = cotacaoAtual ? cotacao?.meiosDisponiveis ?? [] : regras.meiosPagamento.filter((meio) => meio !== "cartao");
+  const meiosDisponiveis = cotacaoAtual ? cotacao?.meiosDisponiveis ?? [] : regras.meiosPagamento;
+
+  useEffect(() => {
+    if (!compraDireta) return;
+    const controller = new AbortController();
+    void fetch("/api/checkout/compra-direta", { headers: { accept: "application/json" }, signal: controller.signal })
+      .then(async (resposta) => {
+        const dados = await resposta.json() as CarrinhoSnapshot & { erro?: string };
+        if (!resposta.ok) throw new Error(dados.erro ?? "Esta compra direta não está mais disponível.");
+        setCarrinhoDireto(dados);
+        setErroDireto(null);
+      })
+      .catch((erro: unknown) => {
+        if (erro instanceof DOMException && erro.name === "AbortError") return;
+        setErroDireto(erro instanceof Error ? erro.message : "Esta compra direta não está mais disponível.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCarregandoDireto(false);
+      });
+    return () => controller.abort();
+  }, [compraDireta]);
 
   useEffect(() => {
     const sequencia = ++sequenciaCotacao.current;
@@ -76,16 +109,40 @@ export function Formulario({ regras }: { regras: Regras }) {
     void fetch("/api/checkout/cotacao", {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ cep: cepCotado, pagamento, cupom: cupomAplicado || undefined, fretes: fretesSelecionados }),
+      body: JSON.stringify({ cep: cepCotado, pagamento, cupom: cupomAplicado || undefined, fretes: fretesSelecionados, modo }),
     }).then(async (resposta) => {
       const dados = await resposta.json() as CotacaoCheckout & { erro?: string; codigo?: string };
+      if (sequencia !== sequenciaCotacao.current) return;
       if (!resposta.ok) {
         if (dados.codigo === "cupom-invalido") setCupomErro(dados.erro ?? "Esse cupom não existe ou já venceu. Confira o código.");
         else setErroGeral(dados.erro ?? "Não foi possível atualizar o total. Tente novamente.");
         return;
       }
+      if (compraDireta && dados.indisponiveis.length) {
+        setErroDireto("Esta peça ficou indisponível. Seu carrinho original continua intacto; volte ao anúncio para ver outras opções.");
+        return;
+      }
+      const fretesAutomaticos = dados.grupos.flatMap((grupo) =>
+        !grupo.selecionada && grupo.opcoes.length === 1 && !fretesSelecionados[grupo.id]
+          ? [[grupo.id, grupo.opcoes[0].id] as const]
+          : [],
+      );
+      if (fretesAutomaticos.length) {
+        setCotando(true);
+        setFretes((atual) => ({ ...atual, ...Object.fromEntries(fretesAutomaticos) }));
+        return;
+      }
       setCupomErro(null);
-      setCotacaoEstado({ chave: chaveCotacao, dados });
+      const grupos = dados.grupos.map((grupo) => {
+        const idSelecao = grupo.selecionada ?? fretesSelecionados[grupo.id] ?? (grupo.opcoes.length === 1 ? grupo.opcoes[0].id : undefined);
+        return idSelecao && grupo.opcoes.some((opcao) => opcao.id === idSelecao) ? { ...grupo, selecionada: idSelecao } : grupo;
+      });
+      const dadosAtualizados = { ...dados, grupos };
+      setCotacaoEstado({ chave: chaveCotacao, dados: dadosAtualizados });
+      if (dados.meiosDisponiveis.length && !dados.meiosDisponiveis.includes(pagamento)) {
+        const proximaForma = dados.meiosDisponiveis.includes("pix") ? "pix" : dados.meiosDisponiveis[0];
+        setValue("pagamento", proximaForma, { shouldDirty: false, shouldValidate: true });
+      }
     }).catch(() => {
       if (sequencia === sequenciaCotacao.current) setErroGeral("Não foi possível consultar a loja agora. Confira a conexão e tente novamente.");
     }).finally(() => {
@@ -94,7 +151,7 @@ export function Formulario({ regras }: { regras: Regras }) {
     return () => {
       sequenciaCotacao.current += 1;
     };
-  }, [cepCotado, pagamento, cupomAplicado, fretesChave, chaveCotacao]);
+  }, [cepCotado, pagamento, cupomAplicado, fretesChave, chaveCotacao, modo, compraDireta, setValue]);
 
   async function buscarCep(valor: string) {
     const digitos = valor.replace(/\D/g, "");
@@ -104,29 +161,22 @@ export function Formulario({ regras }: { regras: Regras }) {
       return;
     }
     setCotando(true);
-    try {
-      const resposta = await fetch(`https://viacep.com.br/ws/${digitos}/json/`, { cache: "no-store" });
-      const endereco = await resposta.json() as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (!resposta.ok || endereco.erro) {
-        setCepCotado("");
-        setCotando(false);
-        setErroGeral("Não achamos esse CEP. Confira os números ou preencha o endereço.");
-        return;
-      }
-      const opcoes = { shouldValidate: true } as const;
-      setValue("rua", endereco.logradouro ?? "", opcoes);
-      setValue("bairro", endereco.bairro ?? "", opcoes);
-      setValue("cidade", endereco.localidade ?? "", opcoes);
-      setValue("uf", endereco.uf ?? "", opcoes);
-      setErroGeral(null);
-      setCepCotado(digitos);
-      setFretes({});
-      setFocus("numero");
-    } catch {
+    const endereco = await consultarCep(digitos);
+    if (!endereco) {
       setCepCotado("");
       setCotando(false);
-      setErroGeral("Não deu para consultar o CEP agora. Você pode preencher o endereço à mão.");
+      setErroGeral("Não achamos esse CEP. Confira os números ou preencha o endereço.");
+      return;
     }
+    const opcoes = { shouldValidate: true } as const;
+    setValue("rua", endereco.logradouro, opcoes);
+    setValue("bairro", endereco.bairro, opcoes);
+    setValue("cidade", endereco.cidade, opcoes);
+    setValue("uf", endereco.uf, opcoes);
+    setErroGeral(null);
+    setCepCotado(digitos);
+    setFretes({});
+    setFocus("numero");
   }
 
   function aplicarCupom() {
@@ -167,6 +217,7 @@ export function Formulario({ regras }: { regras: Regras }) {
           pagamento: dados.pagamento,
           cupom: atual.cupom?.codigo,
           fretes: Object.fromEntries(atual.grupos.flatMap((grupo) => grupo.selecionada ? [[grupo.id, grupo.selecionada]] : [])),
+          modo,
           ...(dados.pagamento === "cartao" ? { parcela: Number(parcelas) } : {}),
           ...(dados.pagamento === "cartao" && tokenPagamento ? { tokenPagamento } : {}),
         }),
@@ -175,40 +226,54 @@ export function Formulario({ regras }: { regras: Regras }) {
       if (!resposta.ok || !retorno.pedido) {
         if (resposta.status === 409 && retorno.detalhes?.slugs?.length) {
           const afetados = retorno.detalhes.slugs;
-          const nomes = itens.filter((produto) => afetados.includes(produto.slug)).map((produto) => `${produto.marca} ${produto.modelo}`);
-          setErroGeral(`${nomes.length ? nomes.join(", ") : "Uma peça"} ficou indisponível durante o checkout. Remova a peça e confira o total atualizado.`);
-          await Promise.all(afetados.map((slug) => removerCarrinhoCliente(slug)));
-          setCotando(true);
-          setRevisaoCarrinho((revisao) => revisao + 1);
+          if (compraDireta) {
+            await fetch("/api/checkout/compra-direta", { method: "DELETE" });
+            setErroDireto("Esta peça ficou indisponível durante o checkout. Seu carrinho original continua intacto; volte ao anúncio para ver outras opções.");
+          } else {
+            const nomes = itensDaCompra.filter((produto) => afetados.includes(produto.slug)).map((produto) => `${produto.marca} ${produto.modelo}`);
+            setErroGeral(`${nomes.length ? nomes.join(", ") : "Uma peça"} ficou indisponível durante o checkout. Remova a peça e confira o total atualizado.`);
+            await Promise.all(afetados.map((slug) => removerCarrinhoCliente(slug)));
+            setCotando(true);
+            setRevisaoCarrinho((revisao) => revisao + 1);
+          }
         } else {
           setErroGeral(retorno.erro ?? "Não foi possível criar o pedido. Confira os dados e tente novamente.");
         }
         return;
       }
-      limparCarrinho();
+      if (!compraDireta) limparCarrinho();
       router.push(`/pedido/${encodeURIComponent(retorno.pedido.id)}/obrigado`);
     } catch {
       setErroGeral("A conexão caiu antes de confirmar o pedido. Tente novamente; o envio usa uma chave idempotente.");
     }
   }
 
-  if (!carrinhoCarregado) return <p role="status">Carregando carrinho…</p>;
-  if (slugs.length === 0) {
+  if (!carrinhoPronto) return <p role="status">{compraDireta ? "Preparando a compra direta…" : "Carregando carrinho…"}</p>;
+  if (erroDireto) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
-        <h2 className="text-h2">Seu carrinho está vazio.</h2>
-        <p>Escolha uma peça antes de finalizar a compra.</p>
+        <h2 className="text-h2">Não foi possível continuar com esta peça.</h2>
+        <p>{erroDireto}</p>
+        <Link href="/busca?ordenar=recentes" className={buttonVariants({ size: "lg" })}>Ver peças disponíveis</Link>
+      </div>
+    );
+  }
+  if (slugsDaCompra.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
+        <h2 className="text-h2">{compraDireta ? "A compra direta expirou." : "Seu carrinho está vazio."}</h2>
+        <p>{compraDireta ? "Volte ao anúncio para preparar a compra novamente." : "Escolha uma peça antes de finalizar a compra."}</p>
         <Link href="/busca?ordenar=recentes" className={buttonVariants({ size: "lg" })}>Ver o que chegou</Link>
       </div>
     );
   }
-  if (itens.length === 0) return <p role="status">Atualizando peças do carrinho…</p>;
-  if (itens.every((produto) => produto.status !== "disponivel")) {
+  if (itensDaCompra.length === 0) return <p role="status">Atualizando peças do carrinho…</p>;
+  if (itensDaCompra.every((produto) => produto.status !== "disponivel")) {
     return (
       <div className="flex flex-col items-start gap-4 rounded-bloco border border-border bg-papel p-8">
-        <h2 className="text-h2">As peças do carrinho estão indisponíveis.</h2>
-        <p>Confira o carrinho e remova as peças reservadas ou vendidas antes de continuar.</p>
-        <Link href="/carrinho" className={buttonVariants({ size: "lg" })}>Revisar carrinho</Link>
+        <h2 className="text-h2">{compraDireta ? "Esta peça não está mais disponível." : "As peças do carrinho estão indisponíveis."}</h2>
+        <p>{compraDireta ? "Volte ao anúncio para conferir outras peças." : "Confira o carrinho e remova as peças reservadas ou vendidas antes de continuar."}</p>
+        <Link href={compraDireta ? "/busca?ordenar=recentes" : "/carrinho"} className={buttonVariants({ size: "lg" })}>{compraDireta ? "Ver peças disponíveis" : "Revisar carrinho"}</Link>
       </div>
     );
   }
@@ -256,7 +321,7 @@ export function Formulario({ regras }: { regras: Regras }) {
                   inputMode="numeric"
                   autoComplete="postal-code"
                   placeholder="00000-000"
-                  aria-invalid={!!errors.cep}
+                  aria-invalid={!!errors.cep || cepEstado === "erro"}
                   aria-describedby="cep-msg"
                   className="h-11 rounded-xl bg-papel px-4"
                   {...register("cep", {
@@ -270,7 +335,7 @@ export function Formulario({ regras }: { regras: Regras }) {
                     },
                   })}
                 />
-                <div id="cep-msg" aria-live="polite">{errors.cep ? <FieldError>{errors.cep.message}</FieldError> : null}</div>
+                <div id="cep-msg" aria-live="polite">{cepEstado === "buscando" ? <p className="text-sm text-tinta-suave">Buscando endereço…</p> : null}{cepEstado === "erro" && cepMensagem ? <FieldError>{cepMensagem}</FieldError> : null}{errors.cep ? <FieldError>{errors.cep.message}</FieldError> : null}</div>
               </Field>
               <Texto id="rua" rotulo="Endereço" autoComplete="address-line1" erro={errors.rua?.message} {...register("rua")} />
             </div>
@@ -286,13 +351,21 @@ export function Formulario({ regras }: { regras: Regras }) {
           </FieldGroup>
 
           <div className="mt-3 flex flex-col gap-3">
-            <h3 className="text-sm font-semibold">Entrega por vendedor</h3>
+            <p className="text-sm font-semibold">{compraDireta ? "Envio" : "Entrega por vendedor"}</p>
             {!cepCotado ? <p className="text-sm text-tinta-suave">Informe um CEP para consultar as opções de entrega da API.</p> : null}
             {cotacaoAtual && cotacao?.grupos.map((grupo) => (
               <fieldset key={grupo.id} className="flex flex-col gap-2">
                 <legend className="mb-2 text-sm font-semibold">{grupo.vendedorNome} · {grupo.slugs.length} {grupo.slugs.length === 1 ? "peça" : "peças"}</legend>
                 {grupo.opcoes.length === 0 ? (
                   <p className="rounded-xl bg-creme-escuro p-3 text-sm">Não há opções de entrega para esse CEP neste vendedor. Confira o CEP ou tente outro endereço.</p>
+                ) : grupo.opcoes.length === 1 ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-papel p-4">
+                    <span className="flex-1">
+                      <span className="block font-semibold">Envio direto</span>
+                      <span className="text-sm text-tinta-suave">{grupo.opcoes[0].prazo}</span>
+                    </span>
+                    <span className="font-semibold tabular-nums">{formatarPreco(grupo.opcoes[0].valor)}</span>
+                  </div>
                 ) : (
                   <RadioGroup
                     value={grupo.selecionada ?? ""}
@@ -340,36 +413,38 @@ export function Formulario({ regras }: { regras: Regras }) {
           {cotacao?.grupos.length && cotacao.grupos.length > 1 ? <p className="rounded-xl bg-creme-escuro p-4 text-sm">Os vendedores enviam separadamente. Ao concluir, a API cria um pedido por vendedor e reúne tudo no mesmo grupo.</p> : null}
         </FieldSet>
 
-        <FieldSet>
-          <FieldLegend className="font-display! text-2xl! font-extrabold">Cupom</FieldLegend>
-          <Field data-invalid={cupomErro ? true : undefined}>
-            <div className="flex gap-2">
-              <label htmlFor="cupom" className="sr-only">Cupom de desconto</label>
-              <Input
-                id="cupom"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Código do cupom…"
-                value={cupomTexto}
-                onChange={(evento) => setCupomTexto(evento.target.value)}
-                onKeyDown={(evento) => {
-                  if (evento.key === "Enter") {
-                    evento.preventDefault();
-                    aplicarCupom();
-                  }
-                }}
-                aria-invalid={!!cupomErro}
-                aria-describedby="cupom-msg"
-                className="h-11 flex-1 rounded-full bg-papel px-4"
-              />
-              <Button type="button" variant="outline" size="lg" disabled={cotando} onClick={aplicarCupom}>{cotando ? "Atualizando…" : "Aplicar"}</Button>
-            </div>
-            <div id="cupom-msg" aria-live="polite">
-              {cupomErro ? <FieldError>{cupomErro}</FieldError> : null}
-              {cotacaoAtual && cotacao?.cupom ? <p className="text-sm font-medium text-sucesso">Cupom {cotacao.cupom.codigo} aplicado: {cotacao.cupom.descricao}.</p> : null}
-            </div>
-          </Field>
-        </FieldSet>
+        {cotacao?.promocoesAtivas ? (
+          <FieldSet>
+            <FieldLegend className="font-display! text-2xl! font-extrabold">Cupom</FieldLegend>
+            <Field data-invalid={cupomErro ? true : undefined}>
+              <div className="flex gap-2">
+                <label htmlFor="cupom" className="sr-only">Cupom de desconto</label>
+                <Input
+                  id="cupom"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Código do cupom…"
+                  value={cupomTexto}
+                  onChange={(evento) => setCupomTexto(evento.target.value)}
+                  onKeyDown={(evento) => {
+                    if (evento.key === "Enter") {
+                      evento.preventDefault();
+                      aplicarCupom();
+                    }
+                  }}
+                  aria-invalid={!!cupomErro}
+                  aria-describedby="cupom-msg"
+                  className="h-11 flex-1 rounded-full bg-papel px-4"
+                />
+                <Button type="button" variant="outline" size="lg" disabled={cotando} onClick={aplicarCupom}>{cotando ? "Atualizando…" : "Aplicar"}</Button>
+              </div>
+              <div id="cupom-msg" aria-live="polite">
+                {cupomErro ? <FieldError>{cupomErro}</FieldError> : null}
+                {cotacao.cupom ? <p className="text-sm font-medium text-sucesso">Cupom {cotacao.cupom.codigo} aplicado: {cotacao.cupom.descricao}.</p> : null}
+              </div>
+            </Field>
+          </FieldSet>
+        ) : null}
 
         <FieldSet>
           <FieldLegend className="font-display! text-2xl! font-extrabold">Pagamento</FieldLegend>
@@ -378,22 +453,22 @@ export function Formulario({ regras }: { regras: Regras }) {
             name="pagamento"
             render={({ field }) => (
               <RadioGroup value={field.value} onValueChange={(valor) => { setCotando(Boolean(cepCotado)); setErroGeral(null); field.onChange(valor); }} className="gap-2" aria-label="Forma de pagamento">
-                {regras.meiosPagamento.includes("pix") ? <label className={estiloOpcao}>
+                {meiosDisponiveis.includes("pix") ? <label className={estiloOpcao}>
                   <RadioGroupItem value="pix" disabled={cotacaoAtual && !meiosDisponiveis.includes("pix")} />
                   <span className="flex-1"><span className="block font-semibold">Pix</span><span className="text-sm font-medium text-sucesso">{Math.round(regras.descontoPix * 100)}% de desconto · conclua em até {regras.expiracaoPixHoras} h</span></span>
                 </label> : null}
-                {regras.meiosPagamento.includes("boleto") ? <label className={estiloOpcao}>
+                {meiosDisponiveis.includes("boleto") ? <label className={estiloOpcao}>
                   <RadioGroupItem value="boleto" disabled={cotacaoAtual && !meiosDisponiveis.includes("boleto")} />
                   <span className="flex-1"><span className="block font-semibold">Boleto</span><span className="text-sm text-tinta-suave">Vence em {regras.vencimentoBoletoDiasUteis} dias úteis</span></span>
                 </label> : null}
-                <label className={`${estiloOpcao} ${cotacao?.cartaoDisponivel ? "" : "cursor-not-allowed"}`}>
+                {meiosDisponiveis.includes("cartao") ? <label className={`${estiloOpcao} ${cotacao?.cartaoDisponivel ? "" : "cursor-not-allowed"}`}>
                   <RadioGroupItem value="cartao" disabled={!cotacaoAtual || !cotacao?.cartaoDisponivel} />
-                  <span className="flex-1"><span className="block font-semibold">Cartão de crédito</span><span className="text-sm text-tinta-suave">Temporariamente indisponível</span></span>
-                </label>
+                  <span className="flex-1"><span className="block font-semibold">Cartão de crédito</span><span className="text-sm text-tinta-suave">{cotacao?.cartaoDisponivel ? "Disponível" : "Em breve"}</span></span>
+                </label> : null}
               </RadioGroup>
             )}
           />
-          <p className="mt-3 text-sm text-tinta-suave">Cartão temporariamente indisponível enquanto o gateway seguro não estiver configurado. A loja não pede número nem código de segurança.</p>
+          {meiosDisponiveis.includes("cartao") && !cotacao?.cartaoDisponivel ? <p className="mt-3 text-sm text-tinta-suave">O cartão estará disponível quando houver uma integração segura. A loja não pede número nem código de segurança.</p> : null}
           {pagamento === "cartao" ? (
             <FieldGroup className="mt-4">
               <CampoCartao gatewayDisponivel={cotacaoAtual && (cotacao?.cartaoDisponivel ?? false)} tokenPagamento={tokenPagamento} aoReceberToken={setTokenPagamento} />
@@ -405,9 +480,17 @@ export function Formulario({ regras }: { regras: Regras }) {
               </Field>
             </FieldGroup>
           ) : null}
-          {cotacaoAtual && cotacao?.parcelas.length ? <p className="mt-3 text-sm text-tinta-suave">As opções de parcela são definidas pela API. O cartão permanece bloqueado enquanto não houver gateway configurado.</p> : null}
+          {cotacaoAtual && cotacao?.cartaoDisponivel && cotacao.parcelas.length ? <p className="mt-3 text-sm text-tinta-suave">As opções de parcela são definidas pela API.</p> : null}
           {cotacaoAtual && !meiosDisponiveis.includes(pagamento) ? <p role="status" className="mt-3 text-sm text-destructive">Essa forma de pagamento não está disponível para o pedido atual.</p> : null}
+          {cotacaoAtual && meiosDisponiveis.length === 0 ? <p role="status" className="mt-3 text-sm text-destructive">Nenhuma forma de pagamento está disponível para esta cotação.</p> : null}
         </FieldSet>
+
+        <section aria-labelledby="custodia" className="flex flex-col gap-2 rounded-xl border border-border bg-papel p-4 text-sm">
+          <h2 id="custodia" className="font-semibold">Compra protegida</h2>
+          <p>No fluxo previsto, o valor fica retido até você confirmar o recebimento ou por até {regras.prazoContestacaoDias} dias após a entrega.</p>
+          <p>Se uma disputa for aceita, os custos definidos para o caso saem do valor retido da compra.</p>
+          <p className="text-tinta-suave">A custódia real ainda aguarda validação. {demonstracao ? "Este pagamento é de demonstração e nenhum valor será cobrado." : "A API ainda não confirmou esta operação."}</p>
+        </section>
 
         <Button type="submit" size="lg" disabled={isSubmitting || cotando} className="h-14 text-base">
           {isSubmitting ? <><Spinner data-icon="inline-start" /> Confirmando pedido…</> : cotando ? <><Spinner data-icon="inline-start" /> Atualizando total…</> : cotacao?.totais.total === null || !cotacao ? "Finalizar compra · frete pendente" : `Finalizar compra · ${formatarPreco(cotacao.totais.total)}`}
