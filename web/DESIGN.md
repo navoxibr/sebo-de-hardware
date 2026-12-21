@@ -104,6 +104,10 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
+## Prévia de verificação de identidade
+
+`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
+
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |

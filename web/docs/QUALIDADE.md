@@ -9,13 +9,13 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
 - Produto e vendedor: apelido, cidade/UF e data pública de entrada no mock; ficha e testes identificados como informados pelo vendedor; denúncia em sucesso de demonstração e erro; HTML sem e-mail ou CPF.
 - Checkout: validação, CPF, CEP, cupom, Pix, cartão inválido e válido, peça vendida no carrinho.
-- Conta: guarda de login, redirecionamento seguro, pedidos, salvos, endereços, privacidade.
+- Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade; KYC com CPF inválido/repetido, modo vendedor na mesma conta, quatro status, bloqueio de publicar/sacar, arquivo acima do limite, envio válido e rejeição do upload.
 - PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
 - Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, mais estados abertos (gaveta, popover, mega-menu, mini-carrinho e diálogo de denúncia). O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
-0 violações do axe nas 17 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+0 violações do axe nas 24 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
 As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
@@ -33,8 +33,12 @@ As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluind
 
 Conferência adicional do Chrome DevTools em 19/12/2026, build local em viewport móvel (375 × 812), CPU 4×, Slow 4G e cache ignorado. Este trace usa perfil diferente do Lighthouse acima e não é comparação direta: `/` LCP 2,66 s / CLS 0,01; `/c/placas-de-video` 2,19 s / CLS 0; `/p/samsung-980-500gb-0062` 2,30 s / CLS 0. Console sem avisos ou erros. Para o card #57, o botão de denúncia permaneceu acima da barra fixa de compra ao rolar o bloco em 375 × 812; console sem mensagens. As requisições do navegador ficaram no próprio Next; nenhuma chamada direta à API Medusa apareceu. A API real não foi verificada por falta de URL, chave e catálogo de homologação.
 
+No KYC, o Chrome DevTools confirmou viewport 375 × 812, CPU 4× e Slow 4G; a página não teve overflow horizontal nem mensagens no console. O navegador só chamou as rotas locais do Next para verificação; Cache Storage estava vazio e o localStorage não continha CPF, e-mail nem nome de arquivo. O carregamento de arquivo pelo DevTools foi bloqueado pela restrição de raiz de arquivos da ferramenta; envio válido e falha HTTP foram exercitados pelos testes Playwright em `tests/e2e/verificacao.spec.ts`.
+
 ## Revisão de interface
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect` sobre todo o código (exceto `components/ui`): 0 achados. Zero `@radix-ui/*`.
+
+Playwright CLI percorreu o login em 375 × 812 e autenticou no modo mock. O Chrome DevTools confirmou console sem erros; `GET /api/sessao` respondeu `200 {"usuario":null}` para visitante. Depois do login, o cookie `sebo_sessao` foi conferido como `HttpOnly`, `Secure` e `SameSite=Lax`; o `localStorage` continha apenas o carrinho e a flag de migração, sem dados pessoais.
 
 ## Mudanças do v2 verificadas
 Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e campos com raio pequeno; card com foto; filtros laterais; textos profissionais; removidos faixa rolante, toupeira ilustrada, animações decorativas, blocos de cor saturada e a página `/design-system`.
