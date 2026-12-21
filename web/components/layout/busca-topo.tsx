@@ -25,7 +25,7 @@ function lerHistorico(): string[] {
 }
 
 /** Busca do cabeçalho: sugestões enquanto digita e as últimas buscas ao focar vazio. */
-export function BuscaTopo() {
+export function BuscaTopo({ contexto = "cabecalho" }: { contexto?: "cabecalho" | "gpu" }) {
   const router = useRouter();
   const [texto, setTexto] = useState("");
   const [sugestoes, setSugestoes] = useState<string[]>([]);
@@ -65,6 +65,7 @@ export function BuscaTopo() {
   return (
     <form
       role="search"
+      aria-label={contexto === "gpu" ? "Busca de GPU" : "Busca do cabeçalho"}
       className="order-3 w-full md:order-none md:max-w-xl md:flex-1"
       onSubmit={(e) => {
         e.preventDefault();
@@ -82,10 +83,10 @@ export function BuscaTopo() {
         <ComboboxInput
           type="search"
           name="q"
-          aria-label="Buscar peças"
+          aria-label={contexto === "gpu" ? "Buscar modelo de placa de vídeo" : "Buscar peças"}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Buscar peças, marcas ou modelos…"
+          placeholder={contexto === "gpu" ? "Ex.: RTX 4060 ou RX 6600…" : "Buscar peças, marcas ou modelos…"}
           showTrigger={false}
           onFocus={() => setHistorico(lerHistorico())}
           onKeyDown={(e) => {
