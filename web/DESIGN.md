@@ -104,6 +104,10 @@ Uma loja de hardware séria: limpa, organizada e confiável. A peça e os dados 
 
 Fora de uso: mostarda, terra e tomate como fundo de seção. Ainda existem como tokens enquanto as Fases C e D do plano v2 trocam os componentes antigos.
 
+## Prévia de verificação de identidade
+
+`docs/previews/verificacao-identidade.png` é a referência de implementação para `/conta/verificacao`. Ela mantém o formulário de uma coluna da conta, os campos e botões existentes e usa os tokens atuais. O estado mostrado na prévia é pendente, antes do envio dos arquivos.
+
 ## Typography
 
 | Papel | Fonte | Tamanho (desktop / mobile) |
@@ -262,3 +266,15 @@ A prévia de `/conta/anuncios` mantém o cabeçalho e a navegação da conta, us
 A prévia orienta somente a composição de `/conta/mensagens`: navegação de conta existente, lista compacta de conversas, anúncio fixo no topo da conversa, aviso de proteção e mensagens em texto. As bolhas usam cinza e petróleo dos tokens atuais; a prévia não define conteúdo comercial nem estados reais. Propostas, bloqueio de contato e reserva vêm do contrato da API, e o modo mock fica identificado como demonstração.
 
 ![Prévia de composição do chat e propostas](docs/referencias/chat-propostas-previa.png)
+
+## Prévia do card #56 — Carteira do vendedor
+
+![Prévia gerada para a carteira do vendedor](docs/referencias/carteira-vendedor-previa.png)
+
+A prévia demonstra a ordem de leitura da carteira: saldo e bloqueios antes do extrato paginado, dentro da estrutura atual da conta. Os valores e linhas são fictícios e não são contrato nem dados financeiros; a implementação usa exclusivamente valores devolvidos pela API selecionada. Cadastro de chave Pix e saque ficam para o card #27.
+
+## Prévia do card #27 — Chave Pix e saque
+
+![Prévia de referência da carteira com chave Pix e saque](docs/referencias/carteira-vendedor-saque-previa.png)
+
+A prévia mantém o cabeçalho e a navegação atuais. Ela sugere os quatro saldos, a chave parcialmente mascarada, uma ação de saque e a composição de cada repasse. Os valores são ilustrativos; preço, comissão, taxa Pix e líquido precisam vir da API sem cálculo ou percentual fixo no front. No celular, os saldos e a chave se reorganizam em uma coluna e a composição aparece em linhas roláveis sem rolagem horizontal da página.

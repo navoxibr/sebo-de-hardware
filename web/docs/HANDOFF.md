@@ -7,6 +7,8 @@ O front roda com dados de demonstração por padrão. Os adaptadores HTTP de cat
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
+pnpm test:e2e            # Playwright com o projeto mock (precisa do build)
+pnpm test:e2e:api        # roteiros reais; requer homologação e seed do Back
 pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
 pnpm test:e2e            # suíte Playwright (precisa do build); executar para o estado atual
 pnpm test:e2e            # suíte Playwright (precisa do build); atualize a contagem após executar
@@ -14,6 +16,8 @@ pnpm test:e2e            # suíte Playwright (precisa do build); 93 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
+
+O projeto `api` lê `SEBO_API_URL`, `SEBO_API_PUBLISHABLE_KEY`, `SEBO_API_REGION_ID` e `SEBO_E2E_API_SEED_ID` do ambiente. Sem contratos e seed isolado de homologação, os cinco fluxos aparecem como `skipped`; isso não comprova integração real. Consulte a seção do Card #59 em `docs/CONTRATO-API.md`.
 
 ## Arquitetura em uma tela
 - `app/(loja)`: vitrine com cabeçalho, rodapé e navegação. `app/(checkout)`: checkout sem distrações.
@@ -67,6 +71,8 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 ## 2. O que hoje é simulado no navegador e precisa de backend
 | Hoje | Trocar por |
 |---|---|
+| Login: e-mail + código fixo `123456` (`components/conta/entrar.tsx`) | envio real de código por e-mail, sessão em cookie `httpOnly` |
+| `usuario`, `enderecos` no `localStorage` | API de conta; ler no servidor |
 | Conta usa adaptador mock padrão; o código de teste fica só no módulo mock | OTP e sessão reais do Back #37; token apenas em cookie `httpOnly`, `secure`, `sameSite=lax` |
 | Dados antigos de conta podem existir em `localStorage` antes do login | migrar uma vez para API e limpar após confirmação; sessão atual em memória |
 | Pedido criado no cliente (`components/checkout/formulario.tsx`, `registrarPedido`) | `POST /pedidos` que valida estoque, reserva a peça única e devolve o id |
@@ -95,6 +101,10 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
 | Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
 | Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
+| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
+| Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
+| Chat e propostas | `lib/api/mensagens` e a UI mock cobrem conversas, bloqueio, propostas, três rodadas, vencimento, reserva de duas horas e checkout demonstrativo; endpoints e bloqueio autoritativo aguardam Back #4/#5, integração real não testada |
 | Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
 | Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
 | Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
@@ -119,6 +129,7 @@ A caixa de mensagens é acessível pela conta e pelo anúncio. O chat fixa o an�
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
 - Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
 - Os textos de compra protegida descrevem o fluxo planejado. Confirmar com o Back a custódia do pagamento, a confirmação de recebimento e o fluxo de contestação antes de chamar a integração de real.
+- #54: `GET /store/order-groups` e `GET /store/order-groups/:id` existem em `origin/dev`, com escopo por cliente, mas não retornam timeline, rastreio, prazo de contestação ou autorização para receber/disputar. O endpoint de shipment do vendedor recebe dados de rastreio sem expô-los na resposta do comprador. O mock exercita os estados, rastreio, prazo, confirmação e disputa; upload local simula progresso e guarda só metadados. Contrato completo e mutações aguardam Back #6/#7/#8/#15/#45/#47; API real não testada.
 - Avaliações de clientes: não existem, a aba não foi criada.
 - Perfil público, reputações e formulário de avaliação: no mock há exemplos de avaliação e elegibilidade demonstrativa; no modo HTTP, médias, reputação de comprador, vendas concluídas e elegibilidade ficam indisponíveis até o contrato do Back #13. O formulário não salva nem publica no mock.
 
@@ -151,10 +162,11 @@ O modo vendedor ativo mostra `Minhas vendas`. A lista prioriza prazos de postage
 
 No modo HTTP, a área falha com `501 contrato-vendas-pendente`, sem simular sucesso. O Back #46 precisa publicar uma leitura de vendas do seller ligada à sessão da conta, fotos de embalagem, mutação de envio e, se desejado, PDF de etiqueta. A rota Vendor de shipment observada no snapshot pode servir de base, mas não foi chamada em homologação. Custódia, entrega e disputa ainda aguardam os contratos Back #6/#8. API real não testada.
 
-## Card #26 — evidências e resultado da disputa
+## Card #59 — verificação final dos testes
 
-O formulário apresenta cinco motivos e exige evidências por motivo; `item_diferente` aceita exatamente um MP4. A assinatura do conteúdo é verificada no servidor do mock, assim como tipo e tamanho. A revisão pede confirmação dos avisos; a tela de acompanhamento expõe estado, resultado e valores devolvidos pela resposta, sem calcular decisões localmente. Na visão do vendedor, o repasse bloqueado vem acompanhado de motivo e próxima ação. A disputa não substitui direitos previstos em lei.
+O projeto Playwright `mock` mantém a suíte da loja na porta 4700. O projeto `api`, na porta 4701, existe para os cinco fluxos de homologação, mas aguarda seed e endpoints de teste de Back #33/#37/#43/#45/#47/#35. Não declarar integração real até todos os roteiros executarem e passarem contra a API fornecida. A decisão #55 mantém rascunhos permitidos e publicação desligada por configuração até o modelo de venda ser confirmado.
 
+Na verificação final de 20/12/2026, o mock passou duas vezes (222/222 em cada rodada). A suíte API foi executada duas vezes, com os cinco roteiros explicitamente `skipped` por falta de configuração e contratos de homologação. Lighthouse móvel e traces finais estão em `docs/QUALIDADE.md`; nenhum deles comprova a API real.
 O teste completo passou com 122 casos, incluindo exigências por motivo, MP4 ausente, assinatura inválida, checkbox, resultados, repasse e cancelamento do envio enquanto está em andamento. Em DevTools, com Slow 3G e CPU 4×, um MP4 de 16 MB criado em memória foi removido durante o POST e a solicitação abortou. O browser de automação não permitiu escolher um arquivo do disco por estar fora da raiz configurada; os uploads, falha e retry foram exercitados em E2E. Capturas estão em `docs/screenshots/disputa-{form,revisao,status,vendedor,ajuda}-{375,768,1440}.png`.
 
 O snapshot somente de leitura do Back `origin/dev` não contém endpoints de disputa. `docs/CONTRATO-API.md` descreve o contrato pendente, e o mock permite exercitar as telas. A API real não foi chamada; aguarda Back #6/#10/#11/#47. A verificação de continuidade e ausência de cortes em vídeo MP4 depende de análise humana do conteúdo. O texto de frete de retorno/custo de análise precisa de validação jurídica antes de produção. A revisão `impeccable` foi manual porque o CLI não está disponível neste workspace.

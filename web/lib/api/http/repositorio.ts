@@ -245,6 +245,7 @@ export const repositorioHttp: Repositorio = {
     });
   },
 
+
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
 
