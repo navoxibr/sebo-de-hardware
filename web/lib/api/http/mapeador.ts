@@ -1,7 +1,8 @@
 import { CATEGORIAS } from "@/lib/config";
 import { REGRAS_MOCK, type Regras } from "@/lib/api/regras";
+import { removerDadosPessoais } from "@/lib/api/vendedor-publico";
 import { precificarProduto } from "@/lib/api/precificar";
-import type { CategoriaSlug, Condicao, Produto, VendedorProduto } from "@/lib/types";
+import type { CategoriaSlug, Condicao, ConectorAlimentacaoGpu, DetalhesAnuncio, FaixaReferencia, ModeloHardware, Produto, RequisitosCompatibilidadeGpu, SeloAnuncio, VendedorProduto } from "@/lib/types";
 import { ErroApi } from "./erro";
 import type { OfertaApi, ProdutoApi, RespostaRegrasApi } from "./esquemas";
 
@@ -10,6 +11,72 @@ const paraTexto = (valor: unknown): string | undefined => {
   if (typeof valor === "number" && Number.isFinite(valor)) return String(valor);
   return undefined;
 };
+
+function mapearSeloAnuncio(valor: unknown): SeloAnuncio | undefined {
+  return valor === "declarado" || valor === "documentado" ? valor : undefined;
+}
+
+function mapearFaixaReferencia(valor: unknown): FaixaReferencia | undefined {
+  if (!valor || typeof valor !== "object") return undefined;
+  const faixa = valor as Record<string, unknown>;
+  const minimo = faixa.minimo_centavos;
+  const maximo = faixa.maximo_centavos;
+  if (
+    typeof minimo !== "number" || !Number.isSafeInteger(minimo) || minimo < 0 ||
+    typeof maximo !== "number" || !Number.isSafeInteger(maximo) || maximo < minimo
+  ) return undefined;
+  const atualizadaEm = paraTexto(faixa.atualizada_em);
+  return { minimo, maximo, ...(atualizadaEm ? { atualizadaEm } : {}) };
+}
+
+const CONECTORES_GPU: ConectorAlimentacaoGpu[] = ["6 pinos", "8 pinos", "2× 8 pinos", "12VHPWR", "12V-2x6"];
+
+function inteiroPositivo(valor: unknown): number | null {
+  return typeof valor === "number" && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+}
+
+function mapearCompatibilidadeGpu(valor: unknown, categoria: CategoriaSlug): RequisitosCompatibilidadeGpu | undefined {
+  if (categoria !== "placas-de-video" || !valor || typeof valor !== "object" || Array.isArray(valor)) return undefined;
+  const bruto = valor as Record<string, unknown>;
+  const lista = bruto.conectores_requeridos;
+  let conectoresRequeridos: ConectorAlimentacaoGpu[] | null = null;
+  if (Array.isArray(lista) && lista.every((item) =>
+    typeof item === "string" && CONECTORES_GPU.includes(item as ConectorAlimentacaoGpu),
+  )) {
+    conectoresRequeridos = [...new Set(lista as ConectorAlimentacaoGpu[])];
+  }
+  return {
+    potenciaMinimaFonteW: inteiroPositivo(bruto.potencia_minima_fonte_w),
+    conectoresRequeridos,
+    comprimentoMm: inteiroPositivo(bruto.comprimento_mm),
+  };
+}
+
+function mapearDetalhesAnuncio(valor: unknown): DetalhesAnuncio | undefined {
+  if (!valor || typeof valor !== "object" || Array.isArray(valor)) return undefined;
+  const bruto = valor as Record<string, unknown>;
+  const lista = (campo: unknown) => {
+    if (!Array.isArray(campo)) return undefined;
+    const itens = campo.flatMap((item) => {
+      if (typeof item !== "string") return [];
+      const seguro = removerDadosPessoais(item.trim(), 120);
+      if (!seguro || /\[(?:contato|documento|endereço) removido\]/i.test(seguro)) return [];
+      return [seguro];
+    }).slice(0, 10);
+    return itens.length ? itens : undefined;
+  };
+  const defeitos = lista(bruto.defeitos);
+  const reparos = lista(bruto.reparos);
+  const acessorios = lista(bruto.acessorios);
+  const notaFiscal = bruto.nota_fiscal === "sim" || bruto.nota_fiscal === "nao" ? bruto.nota_fiscal : undefined;
+  const detalhes: DetalhesAnuncio = {
+    ...(defeitos ? { defeitos } : {}),
+    ...(reparos ? { reparos } : {}),
+    ...(acessorios ? { acessorios } : {}),
+    ...(notaFiscal ? { notaFiscal } : {}),
+  };
+  return Object.keys(detalhes).length ? detalhes : undefined;
+}
 
 /** Medusa envia os valores monetários em reais; o domínio do front guarda centavos. */
 export function reaisParaCentavos(valor: number | string): number {
@@ -78,6 +145,32 @@ function mapaEspecificacoes(produto: ProdutoApi): Record<string, string> {
     }
   }
   return especificacoes;
+}
+
+export function mapearDadosModeloApi(
+  produto: ProdutoApi,
+): Omit<ModeloHardware, "origem" | "referencia" | "ofertas"> {
+  const categoria = mapearCategoria(produto);
+  const marcaDoTitulo = produto.title.trim().split(/\s+/)[0] ?? produto.title;
+  const marca = paraTexto(produto.metadata?.marca ?? produto.metadata?.brand) ?? marcaDoTitulo;
+  const modelo = paraTexto(produto.metadata?.modelo ?? produto.metadata?.model ?? produto.subtitle)
+    ?? (produto.title.trim().slice(marca.length).trim() || produto.title.trim());
+  const imagens = [...new Set([
+    ...(produto.images ?? []).map((imagem) => imagem.url),
+    ...(produto.thumbnail ? [produto.thumbnail] : []),
+  ])];
+
+  return {
+    id: produto.id,
+    slug: produto.handle,
+    categoria,
+    marca,
+    modelo,
+    especificacoes: mapaEspecificacoes(produto),
+    imagens,
+    fotosIlustrativas: produto.metadata?.fotos_ilustrativas === true || imagens.length === 0,
+    compatibilidadeGpu: mapearCompatibilidadeGpu(produto.metadata?.compatibilidade_gpu, categoria),
+  };
 }
 
 function mapearCondicao(oferta: OfertaApi, produto: ProdutoApi): Condicao {
@@ -150,6 +243,10 @@ export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi, regr
   const modelo = paraTexto(produto.metadata?.modelo ?? produto.metadata?.model ?? produto.subtitle)
     ?? (titulo.slice(marca.length).trim() || titulo);
   const metadata = produto.metadata ?? {};
+  const metadataOferta = oferta.metadata ?? {};
+  const compatibilidadeGpu = mapearCompatibilidadeGpu(metadata.compatibilidade_gpu, categoriaSlug);
+  const detalhesAnuncio = mapearDetalhesAnuncio(metadataOferta.detalhes_anuncio ?? metadata.detalhes_anuncio);
+  const aceitaProposta = metadataOferta.aceita_proposta ?? metadata.aceita_proposta;
   const imagens = [...new Set([
     ...(produto.images ?? []).map((imagem) => imagem.url),
     ...(produto.thumbnail ? [produto.thumbnail] : []),
@@ -184,6 +281,15 @@ export function mapearOfertaProduto(oferta: OfertaApi, produto: ProdutoApi, regr
     condicao: mapearCondicao(oferta, produto),
     status,
     ...(mapearVendedor(oferta) ? { vendedor: mapearVendedor(oferta) } : {}),
+    ...(mapearSeloAnuncio(metadataOferta.selo_anuncio ?? metadata.selo_anuncio)
+      ? { seloAnuncio: mapearSeloAnuncio(metadataOferta.selo_anuncio ?? metadata.selo_anuncio) }
+      : {}),
+    ...(mapearFaixaReferencia(metadataOferta.faixa_referencia ?? metadata.faixa_referencia)
+      ? { faixaReferencia: mapearFaixaReferencia(metadataOferta.faixa_referencia ?? metadata.faixa_referencia) }
+      : {}),
+    ...(detalhesAnuncio ? { detalhesAnuncio } : {}),
+    ...(compatibilidadeGpu ? { compatibilidadeGpu } : {}),
+    ...(typeof aceitaProposta === "boolean" ? { aceitaProposta } : {}),
     preco,
     ...precificarProduto(preco, precoNovoFinal, regras),
     precoNovo: precoNovoFinal,

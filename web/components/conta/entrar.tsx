@@ -11,6 +11,7 @@ import { requisitarContaCliente, ErroContaCliente } from "@/lib/api/conta/client
 import type { ResumoConta, UsuarioConta } from "@/lib/api/conta/contrato";
 import { useConta } from "@/lib/conta-cliente";
 import { useLoja } from "@/lib/carrinho";
+import { mesclarCarrinhoCliente } from "@/lib/carrinho-cliente";
 import { useHidratado } from "@/hooks/use-hidratado";
 
 type Etapa = "email" | "codigo";
@@ -107,6 +108,11 @@ export function Entrar() {
       definirConta(resultado.conta);
       useLoja.getState().concluirMigracaoConta();
       toast.success("Você entrou.");
+      try {
+        await mesclarCarrinhoCliente();
+      } catch {
+        toast.error("Você entrou, mas não foi possível mesclar o carrinho agora. Tente atualizar o carrinho.");
+      }
       window.location.replace(volta);
     } catch (erro) {
       setErroCodigo(mensagem(erro, "Não foi possível confirmar o código. Tente novamente."));

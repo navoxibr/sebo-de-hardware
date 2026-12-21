@@ -15,6 +15,8 @@ import { ComparaNovo } from "@/components/marca/compara-novo";
 import { EtiquetaGarimpo } from "@/components/marca/etiqueta-garimpo";
 import { Preco } from "@/components/marca/preco";
 import { SeloCondicao } from "@/components/marca/selo-condicao";
+import { Badge } from "@/components/ui/badge";
+import { rotuloPosicaoReferencia } from "@/lib/gpu";
 import { produtoEstaDisponivel, type CategoriaSlug, type Produto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +54,7 @@ export function CardProduto({
   const Icone = ICONE_CATEGORIA[produto.categoria];
   const indisponivel = !produtoEstaDisponivel(produto.status);
   const reservado = produto.status === "reservado";
+  const posicaoReferencia = rotuloPosicaoReferencia(produto.precoPix, produto.faixaReferencia);
   return (
     <article
       className={cn(
@@ -83,6 +86,11 @@ export function CardProduto({
               Peça única
             </span>
           )}
+          {produto.seloAnuncio ? (
+            <Badge variant="outline" className="h-6 rounded-md bg-papel/95">
+              {produto.seloAnuncio === "declarado" ? "Declarado" : "Documentado"}
+            </Badge>
+          ) : null}
         </div>
       </div>
 
@@ -107,6 +115,7 @@ export function CardProduto({
 
         <div className="mt-auto flex flex-col gap-1.5">
           <Preco produto={produto} />
+          {posicaoReferencia ? <p className="text-xs text-tinta-suave">{posicaoReferencia}</p> : null}
           <ComparaNovo produto={produto} />
         </div>
       </div>

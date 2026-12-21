@@ -5,7 +5,7 @@ import { EMAIL_SUPORTE } from "@/lib/config";
 
 const COLUNAS = [
   { titulo: "Comprar", links: [["Chegou essa semana", "/busca?ordenar=recentes"], ["Ofertas", "/ofertas"], ["Placas de vídeo", "/c/placas-de-video"], ["Memórias RAM", "/c/memorias"]] },
-  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Perguntas frequentes", "/ajuda"]] },
+  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Pedidos e disputas", "/ajuda"]] },
   { titulo: "Sua conta", links: [["Meus pedidos", "/conta/pedidos"], ["Salvos", "/conta/salvos"], ["Alertas de peça", "/conta/alertas"], ["Preferências de privacidade", "/conta/privacidade"]] },
   {
     titulo: "Informações",
@@ -35,7 +35,7 @@ export async function Rodape() {
               <ul className="mt-3 flex flex-col gap-2 text-sm text-tinta-suave">
                 {c.links.map(([rotulo, href]) => (
                   <li key={rotulo}>
-                    <Link href={href} className="underline-offset-4 hover:text-foreground hover:underline">
+                    <Link href={href} className="inline-flex min-h-6 items-center underline-offset-4 hover:text-foreground hover:underline">
                       {rotulo}
                     </Link>
                   </li>
@@ -45,7 +45,7 @@ export async function Rodape() {
           ))}
         </div>
         <p className="mt-10 border-t border-border pt-6 text-sm text-tinta-suave">
-          Pix com {Math.round(regras.descontoPix * 100)}% de desconto e cartão em até {regras.parcelas.at(-1)?.quantidade ?? 1}×. Consulte as condições de juros no produto. Todos os preços em reais.
+          Pix com {Math.round(regras.descontoPix * 100)}% de desconto. Os meios e condições disponíveis aparecem no checkout. Todos os preços em reais.
         </p>
       </div>
     </footer>
