@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { reaisParaCentavos } from "@/lib/api/http/mapeador";
 import { ErroCheckout } from "./erro";
 import type { CotacaoCheckout, EntradaPedido, Pedido } from "./contrato";
+import type { AnexoDisputa, MotivoDisputa } from "@/lib/pedido";
 import type { Produto } from "@/lib/types";
 
 const respostaCarrinhoSchema = z.object({
@@ -43,7 +44,8 @@ async function requisitar<T>(
     accept: "application/json",
     "x-publishable-api-key": chave,
   });
-  if (corpo !== undefined) cabecalhos.set("content-type", "application/json");
+  const multipart = typeof FormData !== "undefined" && corpo instanceof FormData;
+  if (corpo !== undefined && !multipart) cabecalhos.set("content-type", "application/json");
   if (extras.token) cabecalhos.set("authorization", `Bearer ${extras.token}`);
   if (extras.chaveIdempotencia) cabecalhos.set("Idempotency-Key", extras.chaveIdempotencia);
 
@@ -56,7 +58,7 @@ async function requisitar<T>(
       resposta = await fetch(url, {
         method: metodo,
         headers: cabecalhos,
-        ...(corpo !== undefined ? { body: JSON.stringify(corpo) } : {}),
+        ...(corpo !== undefined ? { body: multipart ? corpo as FormData : JSON.stringify(corpo) } : {}),
         cache: "no-store",
         signal: controller.signal,
       });
@@ -248,6 +250,28 @@ export async function cotarCheckoutHttp(
   };
 }
 
+const eventoPedidoSchema = z.object({
+  estado: z.string().min(1),
+  ocorridoEm: z.string().min(1),
+  motivo: z.string().optional(),
+}).passthrough();
+
+const acompanhamentoPedidoSchema = z.object({
+  estado: z.string().min(1),
+  historico: z.array(eventoPedidoSchema).default([]),
+  rastreio: z.object({ codigo: z.string(), transportadora: z.string(), url: z.string() }).optional(),
+  prazoContestacaoAte: z.string().nullable().optional(),
+  podeConfirmarRecebimento: z.boolean().optional(),
+  podeAbrirDisputa: z.boolean().optional(),
+  valorRetido: z.number().nonnegative().optional(),
+  disputa: z.object({
+    criadaEm: z.string().min(1),
+    motivo: z.enum(["produto_com_defeito", "diferente_do_anunciado", "pedido_incompleto", "outro"]),
+    descricao: z.string(),
+    anexos: z.array(z.object({ id: z.string(), nome: z.string(), tipo: z.string(), tamanho: z.number().nonnegative() })),
+  }).optional(),
+}).passthrough();
+
 const pedidoSchema = z.object({
   id: z.string().min(1),
   criadoEm: z.string().min(1),
@@ -259,6 +283,7 @@ const pedidoSchema = z.object({
   email: z.string(),
   nome: z.string(),
   endereco: z.object({ cep: z.string(), rua: z.string(), numero: z.string(), complemento: z.string().optional(), bairro: z.string(), cidade: z.string(), uf: z.string() }),
+  acompanhamento: acompanhamentoPedidoSchema.optional(),
 }).passthrough();
 
 function validarPedido(valor: unknown): Pedido {
@@ -332,5 +357,47 @@ export async function listarPedidosHttp(token: string): Promise<Pedido[]> {
 
 export async function obterPedidoContaHttp(id: string, token: string): Promise<Pedido> {
   const resposta = await requisitar<{ order?: unknown }>(`store/customers/me/orders/${encodeURIComponent(id)}`, "GET", undefined, { token });
+  return validarPedido(resposta?.order);
+}
+
+const anexoDisputaSchema = z.object({ id: z.string().min(1), nome: z.string().min(1), tipo: z.string().min(1), tamanho: z.number().int().positive() });
+
+function validarAnexo(valor: unknown): AnexoDisputa {
+  const parsed = anexoDisputaSchema.safeParse(valor);
+  if (!parsed.success) throw new ErroCheckout("A loja devolveu um anexo em formato inesperado.", "resposta-invalida", 502);
+  return parsed.data;
+}
+
+export async function confirmarRecebimentoHttp(id: string, token: string): Promise<Pedido> {
+  const resposta = await requisitar<{ order?: unknown }>(`store/customers/me/orders/${encodeURIComponent(id)}/confirm-receipt`, "POST", {}, { token });
+  return validarPedido(resposta?.order);
+}
+
+export async function enviarAnexoDisputaHttp(id: string, token: string, arquivo: File): Promise<AnexoDisputa> {
+  const form = new FormData();
+  form.set("arquivo", arquivo, arquivo.name);
+  const resposta = await requisitar<{ attachment?: unknown; anexo?: unknown }>(
+    `store/customers/me/orders/${encodeURIComponent(id)}/disputes/attachments`,
+    "POST",
+    form,
+    { token },
+  );
+  return validarAnexo(resposta?.attachment ?? resposta?.anexo);
+}
+
+export async function removerAnexoDisputaHttp(id: string, token: string, anexoId: string): Promise<void> {
+  await requisitar(`store/customers/me/orders/${encodeURIComponent(id)}/disputes/attachments/${encodeURIComponent(anexoId)}`, "DELETE", undefined, { token });
+}
+
+export async function abrirDisputaHttp(
+  id: string,
+  token: string,
+  entrada: { motivo: MotivoDisputa; descricao: string; anexos: string[] },
+): Promise<Pedido> {
+  const resposta = await requisitar<{ order?: unknown }>(`store/customers/me/orders/${encodeURIComponent(id)}/disputes`, "POST", {
+    reason: entrada.motivo,
+    description: entrada.descricao,
+    attachment_ids: entrada.anexos,
+  }, { token });
   return validarPedido(resposta?.order);
 }

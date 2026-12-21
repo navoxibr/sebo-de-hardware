@@ -8,6 +8,8 @@ pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
 pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
+pnpm test:e2e            # suíte Playwright (precisa do build); atualize a contagem após executar
+pnpm test:e2e            # suíte Playwright (precisa do build); 93 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
@@ -20,9 +22,12 @@ Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/c
 - `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.
 - `lib/api/mensagens`: contrato, mock por sessão e adapter HTTP para conversas, mensagens e propostas. As rotas Next exigem sessão; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e fica desligado por padrão no modo HTTP até Back #4/#5.
 - `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
+- `lib/carrinho.ts`: carrinho local; dados antigos de conta ficam apenas até migrarem no primeiro login. Perfil, endereços, salvos e alertas da sessão ficam em memória no cliente e são lidos/escritos pela API do Next.
+- `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
+- `lib/config.ts`: regras comerciais provisórias (`REGRAS`), categorias, condições, facetas de filtro e o e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` (o link do rodapé fica oculto quando vazio).
 
 ## 1. Catálogo
-A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers`, `GET /store/product-categories` e o contrato pendente `GET /store/marketplace-rules`, valida respostas com Zod e mantém a chave publicável no servidor.
+A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. O modo HTTP usa `GET /store/products`, `GET /store/offers` e `GET /store/product-categories`, valida respostas com Zod e mantém a chave publicável no servidor.
 
 | Método | Usado por |
 |---|---|
@@ -46,6 +51,7 @@ Modelo `Produto` (resumo): `slug`, `categoria`, `marca`, `modelo`, `condicao` (4
 ### Configuração do adaptador
 Copie `.env.example` para o ambiente local e preencha as variáveis do servidor. O modo é `mock` se `SEBO_API_MODO` estiver vazio. Para HTTP, informe `SEBO_API_URL` e `SEBO_API_PUBLISHABLE_KEY`; informe `SEBO_API_SALES_CHANNEL_ID` para disponibilidade por canal e `SEBO_API_IMAGE_HOSTS` para CDN separada. Configure o mesmo segredo em `SEBO_REVALIDATE_SECRET` no front e `STOREFRONT_REVALIDATE_SECRET` no Back. Nunca publique valores reais no repositório.
 
+## 2. Estado do checkout e o que ainda depende do Back
 ### Perfil público do vendedor (`/vendedor/[apelido]`)
 
 - O adaptador consulta `GET /store/sellers?handle=...`, anúncios em `GET /store/offers?seller_id=...` e avaliações publicadas em `GET /store/sellers/:id/reviews`. O perfil filtra os campos do vendedor e remove padrões de e-mail, CPF e endereço das avaliações antes de renderizar.
@@ -59,6 +65,21 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 |---|---|
 | Login: e-mail + código fixo `123456` (`components/conta/entrar.tsx`) | envio real de código por e-mail, sessão em cookie `httpOnly` |
 | `usuario`, `enderecos` no `localStorage` | API de conta; ler no servidor |
+| Conta usa adaptador mock padrão; o código de teste fica só no módulo mock | OTP e sessão reais do Back #37; token apenas em cookie `httpOnly`, `secure`, `sameSite=lax` |
+| Dados antigos de conta podem existir em `localStorage` antes do login | migrar uma vez para API e limpar após confirmação; sessão atual em memória |
+| Carrinho e pedido em estado persistido no browser | carrinho do servidor e cookie `sebo_carrinho` `httpOnly`; sem carrinho/pedidos no `localStorage` |
+| Botão “Comprar agora” levava ao checkout com o carrinho inteiro | rota `/checkout/direto` com carrinho de servidor separado em `sebo_compra_direta` (`httpOnly`, caminho `/api`, 30 min); a compra usa apenas a peça do anúncio e preserva `sebo_carrinho` |
+| Totais, cupom, desconto Pix e frete | cotação devolvida pelo servidor; contrato proposto `POST /store/carts/:id/checkout-quote` aguardando Back #40/#41/#44 |
+| Criação e idempotência do pedido | rota Next `POST /api/pedidos`, com chave idempotente e resposta `409` para peça indisponível; endpoint de checkout e reserva atômica aguardam Back #40/#43/#44 |
+| Pix e boleto no modo mock | QR, copia-e-cola, status, regeneração, linha digitável e PDF só de demonstração; APIs reais de pagamento aguardam Back #42 |
+| Cartão | fica indisponível enquanto não houver gateway hospedado/tokenizado; a loja não coleta PAN nem CVV. Gateway e parcelas reais aguardam Back #42 |
+| Frete por vendedor e no produto | mock local no modo mock; `store/shipping-options` e opções de frete existem no código do Back, mas a integração não foi exercitada em homologação |
+| Cupom `BEMVINDO` no modo mock | código de teste confinado a `lib/api/checkout/mock.ts`; validação HTTP aguarda o contrato de cotação do Back |
+| Campo de cupom no checkout | exibido quando a cotação informa `promocoesAtivas: true`; sem promoção ativa, o campo não aparece |
+| Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
+| Acompanhamento do pedido | estados, timeline, rastreio, confirmação e disputa no mock; consultas completas e mutações reais aguardam Back #6/#7/#8/#15/#40/#45/#47 |
+| Status do pedido | status do mock em memória; consulta de pedido, webhook e atualização real aguardam Back #42/#43 |
+| Frete de uma opção na compra direta | linha estática `Envio direto`; cotação e serviço Melhor Envio seguem sem confirmação em homologação |
 | Pedido criado no cliente (`components/checkout/formulario.tsx`, `registrarPedido`) | `POST /pedidos` que valida estoque, reserva a peça única e devolve o id |
 | Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
 | Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
@@ -82,10 +103,12 @@ A caixa de mensagens é acessível pela conta e pelo anúncio. O chat fixa o an�
 ## 3. Conteúdo e assets que dependem do cliente
 - Fotos reais das peças: hoje são fotos ilustrativas do Unsplash (`public/fotos`, créditos em `public/fotos/CREDITOS.md`; campo `fotosIlustrativas` no modelo).
 - Logo e fonte já são os oficiais (Figma do cliente e Mozilla Headline): `docs/FONTES-E-LOGO.md`.
-- Regras comerciais do contrato `GET /store/marketplace-rules`: meios de pagamento, desconto Pix, juros por parcela, validade do Pix, vencimento do boleto e prazo para contestar o recebimento. O endpoint ainda aguarda implementação no Back. Mock: Pix expira em 2 h, boleto vence em 3 dias úteis, até 12 parcelas sem juros e 7 dias corridos para contestação.
+- Regras comerciais em `lib/config.ts` (`REGRAS`): desconto Pix, parcelas sem juros, garantia, prazo de devolução, frete grátis.
 - Checklist de testes por categoria (`TESTES` em `lib/mocks/catalogo.ts`) e escala final de condição (`CONDICOES`).
 - Textos legais aprovados (`/termos`, `/privacidade`) e canal de atendimento. As páginas públicas informam que estão em revisão; configure `NEXT_PUBLIC_EMAIL_SUPORTE` para mostrar contato no rodapé. A cor verde de "sucesso" também depende do cliente.
 - Os textos de compra protegida descrevem o fluxo planejado. Confirmar com o Back a custódia do pagamento, a confirmação de recebimento e o fluxo de contestação antes de chamar a integração de real.
+- #54: `GET /store/order-groups` e `GET /store/order-groups/:id` existem em `origin/dev`, com escopo por cliente, mas não retornam timeline, rastreio, prazo de contestação ou autorização para receber/disputar. O endpoint de shipment do vendedor recebe dados de rastreio sem expô-los na resposta do comprador. O mock exercita os estados, rastreio, prazo, confirmação e disputa; upload local simula progresso e guarda só metadados. Contrato completo e mutações aguardam Back #6/#7/#8/#15/#45/#47; API real não testada.
+- Avaliações de clientes: não existem, a aba não foi criada.
 - Perfil público, reputações e formulário de avaliação: no mock há exemplos de avaliação e elegibilidade demonstrativa; no modo HTTP, médias, reputação de comprador, vendas concluídas e elegibilidade ficam indisponíveis até o contrato do Back #13. O formulário não salva nem publica no mock.
 
 ## 4. LGPD

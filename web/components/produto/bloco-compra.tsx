@@ -21,7 +21,12 @@ import { produtoEstaDisponivel, type Produto, type ReferenciaModelo } from "@/li
 
 type Fase = "parado" | "pendente" | "feito";
 
-export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: { produto: Produto; prazoContestacaoDias: number; referencia?: ReferenciaModelo | null; mensagensAtivas?: boolean }) {
+export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensagensAtivas = false }: {
+  produto: Produto;
+  prazoContestacaoDias: number;
+  referencia?: ReferenciaModelo | null;
+  mensagensAtivas?: boolean;
+}) {
   const router = useRouter();
   const [fase, setFase] = useState<Fase>("parado");
   const noCarrinho = useLoja((s) => s.itens.includes(produto.slug));
@@ -149,18 +154,12 @@ export function BlocoCompra({ produto, prazoContestacaoDias, referencia, mensage
           </div>
           <p className="text-sm text-tinta-suave">Peça única: ela não fica reservada no carrinho.</p>
           {mensagensAtivas && produto.vendedor?.id ? (
-            <Link
-              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
-              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}
-            >
+            <Link className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })} href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}`}>
               Perguntar ao vendedor
             </Link>
           ) : null}
           {mensagensAtivas && produto.aceitaProposta ? (
-            <Link
-              className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })}
-              href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}
-            >
+            <Link className={buttonVariants({ variant: "outline", size: "lg", className: "w-full md:w-fit" })} href={`/conta/mensagens?anuncio=${encodeURIComponent(produto.id)}&acao=proposta`}>
               Fazer proposta
             </Link>
           ) : null}

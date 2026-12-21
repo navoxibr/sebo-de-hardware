@@ -4,6 +4,31 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 
 ## Testes automatizados
 `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **175 testes Playwright passaram** (≈1,4 min na última execução em 20/12/2026).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 106/106 testes na rodada final após o card #54.
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 103/103 testes na rodada final do card #24.
+- Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
+- Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
+- Produto: carrinho via rotas do Next, salvar, compartilhar, opções de frete, peça vendida e "Avise-me", lightbox.
+- Compra: carrinho identificado por cookie `httpOnly`; compra direta em carrinho separado com cookie `sebo_compra_direta`, preservando o carrinho original; cotação de frete por vendedor; preço, cupom e totais calculados no servidor; campo de cupom controlado por `promocoesAtivas`; meios de pagamento da cotação com Pix padrão; frete de uma opção sem seletor; pedido Pix demonstrativo, expiração local e contagem recalculada ao voltar à aba; regeneração e pausa de consulta em aba oculta; boleto demonstrativo e PDF; cartão bloqueado no servidor com `409 gateway-indisponivel`, sem coleta de PAN/CVV; duas lojas no mesmo pedido; duplo envio idempotente; item removido tratado como conflito.
+- Conta: sessão e cookie `httpOnly`, redirecionamento seguro, OTP (validação, expiração, reenvio e limite de tentativas), migração de dados legados, pedidos, salvos, alertas, CRUD de endereços e privacidade.
+- Pedidos: histórico de estados com fallback neutro, rastreio HTTPS, confirmação com consequência explícita, prazo de contestação, upload mock com progresso e limites, remoção de arquivo e abertura de disputa no mock.
+- PT-BR: rótulos dos componentes, moeda, fuso de São Paulo, links do rodapé e páginas públicas de Termos e Privacidade.
+- Catálogo HTTP: mapeamento de produto/oferta/vendedor e regras, cálculo de preço, conversão de reais em centavos, estado reservado, chave publicável e `401` quando o segredo de revalidação está incorreto. Testes usam resposta local simulada; a API real ainda aguarda credenciais e catálogo/contrato de regras do Back.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas públicas e 8 rotas/estados da conta em desktop e mobile; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
+
+## Acessibilidade
+0 violações do axe nas 25 rotas/estados em desktop e mobile (50 verificações) na rodada final. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+
+O script percorreu e capturou 27 estados em cada viewport de 375, 768 e 1440 px (81 capturas principais) em `docs/screenshots`, e gerou o fluxo em `docs/video/fluxo-de-compra.webm`. A rodada inclui conta, lista e detalhe dos pedidos, abertura de disputa, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/termos`, `/privacidade`, carrinho, checkout e confirmação de pedido. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+- Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, além de checkout direto cotado nos dois tamanhos; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
+
+## Acessibilidade
+0 violações do axe nas 17 rotas em desktop e mobile, mais checkout direto cotado nos dois viewports (36 verificações). No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+
+O script percorreu e capturou 26 estados em cada viewport de 375, 768 e 1440 px (78 capturas principais) em `docs/screenshots`, incluindo `/checkout/direto` e a confirmação da compra direta. Também gerou o fluxo em `docs/video/fluxo-de-compra.webm`. A rodada inclui conta, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/termos`, `/privacidade`, carrinho, checkout e confirmação de pedido. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+O script percorreu e capturou 24 estados em cada viewport de 375, 768 e 1440 px (72 capturas principais) em `docs/screenshots`, e gerou o fluxo em `docs/video/fluxo-de-compra.webm`. A rodada inclui conta, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/termos`, `/privacidade`, carrinho, checkout e confirmação de pedido. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **97 testes Playwright passaram** (≈33 s na última execução em 19/12/2026).
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e`: **97 testes Playwright passaram** (≈30 s na última execução em 19/12/2026).
 - Navegação, mega-menu, 404, compra protegida, redirecionamento permanente da rota antiga e páginas de confiança; sem rolagem horizontal no mobile.
 - Busca, filtros pela URL (coluna lateral no desktop, gaveta e chips no mobile), ordenação, "carregar mais", sugestões e histórico.
 - Produto: carrinho persistente, salvar, compartilhar, frete, peça vendida e "Avise-me", lightbox.
@@ -22,6 +47,7 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 0 violações do axe nas 18 rotas e estados acima. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
 As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/vendedor/nanda.garimpa` (`perfil-vendedor-*`), `/conta/anuncios` e `/vender/anunciar`, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
+As capturas 375, 768 e 1440 px foram atualizadas em `docs/screenshots`, incluindo `/vendedor/nanda.garimpa` (`perfil-vendedor-*`), `/compra-protegida`, `/como-testamos`, `/ajuda`, `/p/[slug]` disponível e vendido (`produto-vendedor-*`, `produto-vendido-vendedor-*`), `/termos` e `/privacidade`. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 
 ## Desempenho (Lighthouse, perfil mobile com simulação de rede e CPU, com fotos)
 | Rota | Perf | A11y | Boas práticas | SEO | LCP | CLS | TBT |
@@ -42,12 +68,18 @@ Para o card #30, Chrome DevTools abriu `/vendedor/nanda.garimpa`: console sem er
 ## Revisão de interface
 Sem `<img>` sem dimensões, `transition: all`, `onPaste`, `user-scalable=no` ou `div` clicável. `impeccable detect` sobre todo o código (exceto `components/ui`): 0 achados. Zero `@radix-ui/*`.
 
+No card #54, Playwright CLI percorreu `/conta/pedidos`, `/conta/pedidos/[id]` e `/conta/pedidos/[id]/disputa` em 375, 768 e 1440 px e atualizou as capturas correspondentes. No Chrome DevTools em 375 × 812, o console ficou limpo; `GET /api/conta/pedidos` respondeu 200. A árvore de acessibilidade expõe cada evento da timeline como estado, data e motivo em ordem, antes do rastreio e das ações. O upload interrompido e a nova tentativa passaram no Playwright E2E; o seletor de arquivo do DevTools recusou o caminho local por estar fora das raízes configuradas pela ferramenta.
+
 ## Mudanças do v2 verificadas
 Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e campos com raio pequeno; card com foto; filtros laterais; textos profissionais; removidos faixa rolante, toupeira ilustrada, animações decorativas, blocos de cor saturada e a página `/design-system`.
 
 ## Pendências conhecidas
 - Fotos: as 61 do Unsplash são ilustrativas da categoria. Antes do lançamento, trocar por fotos reais de cada peça. Categorias com poucas fotos (armazenamento 3, fontes 2, headsets 2, webcams 1) repetem imagem.
 - Rotas de produto ou categoria inexistentes mostram a página de "não encontrada" com status 200 (limitação do Cache Components do Next 16).
+- Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
+- #52/#24: carrinho, compra direta, cotação, criação de pedido, Pix, boleto e pedidos da conta usam contrato e mock locais; endpoints de cotação/checkout/pagamento e compatibilidade de carrinho aguardam Back #40–44, #7 e #8. Cartão permanece indisponível até existir gateway seguro. Custódia, confirmação de recebimento e contestação aguardam validação do Back #6 e das rotas de checkout/pagamento. Nenhuma integração real foi declarada.
+- #52: carrinho, cotação, criação de pedido, Pix, boleto e pedidos da conta usam contrato e mock locais; endpoints de cotação/checkout/pagamento e compatibilidade de carrinho aguardam Back #40–44, #7 e #8. Cartão permanece indisponível até existir gateway seguro. Nenhuma integração real foi declarada.
+- #54: `GET /store/order-groups` e `GET /store/order-groups/:id` existem em `origin/dev` e restringem a leitura ao cliente autenticado, mas a resposta atual não traz timeline, rastreio, prazo de contestação ou autorização para receber/disputar. O endpoint de shipment do vendedor aceita tracking, mas a resposta do comprador não o expõe. Consulta completa, custódia, regras e disputa aguardam Back #6/#7/#8/#15/#45/#47. O mock valida autorização, estado e prazo; upload local simula progresso e guarda apenas metadados. API real não testada.
 - Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. Cidade/UF e data de conta do vendedor aguardam perfil público no Back (#35 e #48). O endpoint de denúncia aguarda Back #12 e #48; o modo mock não persiste relatos. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
 
 ## Card #19 — home e busca de GPUs
