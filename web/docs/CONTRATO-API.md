@@ -227,7 +227,7 @@ O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expir
 
 ## Card #52 — carrinho, frete e checkout
 
-O browser chama somente as rotas do Next. O identificador do carrinho fica em `sebo_carrinho` (`httpOnly`, `sameSite=lax`, `secure` em produção); produtos, totais e pedidos não são persistidos no `localStorage`. `SEBO_API_REGION_ID` é obrigatório para criar carrinho no modo HTTP. O valor precisa ser o ID de região BR fornecido pelo Back.
+O browser chama somente as rotas do Next. O identificador do carrinho fica em `sebo_carrinho` (`httpOnly`, `sameSite=lax`, `secure` em produção); produtos, totais e pedidos não são persistidos no `localStorage`. `SEBO_API_REGION_ID` é obrigatório para criar carrinho no modo HTTP. O valor precisa ser o ID de região BR fornecido pelo Back. O card #24 também mantém uma compra direta isolada em `sebo_compra_direta`, cookie `httpOnly` com caminho `/api` e validade de 30 minutos; começar ou concluir essa compra não altera `sebo_carrinho`.
 
 No checkout, o mock devolve uma cotação autoritativa por vendedor, opções de frete, cupom, desconto Pix, parcelas e total. O browser apenas apresenta os valores e envia os IDs de frete selecionados. O pedido usa uma chave idempotente opaca do carrinho. Se uma peça ficar indisponível no envio, a rota devolve `409` com `detalhes.slugs`; o front remove os itens indicados e solicita nova cotação. O cartão é bloqueado no servidor até existir gateway hospedado/tokenizado. Pix e boleto no mock são demonstrações e não recebem dinheiro.
 
@@ -249,7 +249,7 @@ O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem f
 
 | Método e caminho proposto | Entrada / resposta principal | Estado |
 |---|---|---|
-| `POST /store/carts/:id/checkout-quote` | CEP, meio de pagamento, cupom e IDs de frete → produtos disponíveis/indisponíveis, grupos por vendedor, opções, meios ativos, parcelas e totais em centavos | Aguarda Back #40/#41/#44 |
+| `POST /store/carts/:id/checkout-quote` | CEP, meio de pagamento, cupom e IDs de frete → produtos disponíveis/indisponíveis, grupos por vendedor, opções, meios ativos, flag `promocoesAtivas`, parcelas e totais em centavos | Aguarda Back #40/#41/#44 |
 | `POST /store/carts/:id/checkout` | contato, CPF, endereço, pagamento tokenizado, IDs de frete e `Idempotency-Key` → pedido/grupo, totais e instrução de pagamento | Aguarda Back #40/#42/#43/#44; validar reserva atômica e repetição de chave |
 | `GET /store/order-groups/:id/checkout` | pedido agrupado com status de pagamento, Pix ou boleto | Aguarda Back #43/#44 |
 | `POST /store/order-groups/:id/payments/pix` | renovar Pix vencido → novos dados e `expires_at` | Aguarda Back #42 |
@@ -265,14 +265,23 @@ O modo HTTP implementa o adapter abaixo para que os erros da API apareçam sem f
 |---|---|
 | `GET` / `POST /api/carrinho` | Ler snapshot e adicionar/remover/migrar itens para o carrinho de servidor |
 | `POST /api/carrinho/mesclar` | Mesclar o carrinho visitante após login |
+| `POST`, `GET` e `DELETE /api/checkout/compra-direta` | Preparar, ler e encerrar o carrinho isolado de uma peça |
 | `POST /api/frete` | Cotar uma peça a partir do CEP |
-| `POST /api/checkout/cotacao` | Cotar checkout sem aceitar total calculado no browser |
-| `POST /api/pedidos` | Criar pedido com validação, chave idempotente e erro `409` para peça indisponível |
+| `POST /api/checkout/cotacao` | Cotar checkout sem aceitar total calculado no browser; `modo: "direto"` seleciona o carrinho isolado |
+| `POST /api/pedidos` | Criar pedido com validação, chave idempotente, erro `409` para peça indisponível e `modo: "direto"` opcional |
 | `GET /api/pedidos/:id` / `POST /api/pedidos/:id/pix` | Ler pedido e renovar Pix |
 | `GET /api/pedidos/:id/boleto.pdf` | Baixar PDF de boleto |
 | `GET /api/conta/pedidos[/id]` | Listar e consultar pedidos da sessão |
 
 As rotas verificam formato/origem nas mutações e usam `Cache-Control: no-store`. Nenhuma dessas rotas foi validada contra uma API real; no modo padrão elas usam o mock isolado do servidor.
+
+### Card #24 — compra direta
+
+`POST /api/checkout/compra-direta` recebe `{ slug }`, valida disponibilidade e prepara um carrinho de servidor com apenas aquele anúncio. `GET` devolve o snapshot associado a `sebo_compra_direta`; `DELETE` encerra a referência. As rotas Next de cotação e pedido recebem `modo: "direto"` para usar esse cookie. Sem o modo, continuam no carrinho normal. O cookie isolado vence em 30 minutos e nunca é gravado no estado do carrinho do cliente.
+
+Na cotação, `promocoesAtivas: boolean` informa se a interface deve mostrar o campo de cupom. A interface mostra `Envio direto` sem seletor quando o vendedor retorna uma única opção e usa exclusivamente os meios que a cotação devolve; Pix é selecionado por padrão quando disponível. A contagem do Pix usa `expiraEm` fornecido pelo pedido e pausa as consultas de status em aba oculta; ao voltar, recalcula a duração pela data de expiração.
+
+O mock cobre o isolamento da compra, frete, meios e pagamentos de demonstração. Custódia, confirmação de recebimento, disputa e custo descontado do valor retido continuam sendo o fluxo previsto e dependem de Back #6 e da confirmação dos contratos de checkout/pagamento #40–44/#42. Nenhuma operação de #24 foi testada contra API real; o texto de checkout informa essa limitação.
 ## Card #18 — CPF, modo vendedor e KYC
 
 Uma busca somente de leitura em `sebo-backend` `origin/dev` encontrou `POST /vendor/sellers` com `professional_details.tax_id` e rotas de payout account que expõem `kyc_status` e onboarding do provedor. Elas exigem `seller_context`; não há contrato confirmado que ligue a sessão da conta por e-mail à identidade de vendedor da loja, nem rota de envio de documento e selfie. O front usa o mock no modo `SEBO_API_MODO=mock`; no modo HTTP propõe as operações abaixo e falha com o erro real da API, sem recorrer ao mock. **Nenhum documento foi enviado ou testado contra a API real.**

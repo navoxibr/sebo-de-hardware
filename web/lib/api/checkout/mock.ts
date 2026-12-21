@@ -29,6 +29,7 @@ interface BancoMock {
 }
 
 const ambiente = globalThis as typeof globalThis & { __seboCheckoutMock?: BancoMock };
+const PROMOCOES_MOCK = ["BEMVINDO"];
 const banco = ambiente.__seboCheckoutMock ??= {
   carrinhos: new Map(),
   pedidos: new Map(),
@@ -154,7 +155,10 @@ export async function cotarCheckoutMock(
   const gruposBase = agrupar(disponiveis);
   const grupos: GrupoFrete[] = gruposBase.map((grupo, indice) => {
     const opcoes = opcoesFrete(entrada.cep, grupo.id, indice);
-    const selecionada = entrada.fretes[grupo.id];
+    const solicitada = entrada.fretes[grupo.id];
+    const selecionada = opcoes.some((opcao) => opcao.id === solicitada)
+      ? solicitada
+      : opcoes.length === 1 ? opcoes[0].id : undefined;
     return {
       id: grupo.id,
       vendedorId: grupo.id,
@@ -174,7 +178,7 @@ export async function cotarCheckoutMock(
   let descontoCupom = 0;
   let cupom: CotacaoCheckout["cupom"];
   if (entrada.cupom) {
-    if (entrada.cupom.trim().toUpperCase() !== "BEMVINDO") {
+    if (!PROMOCOES_MOCK.includes(entrada.cupom.trim().toUpperCase())) {
       return erro("Esse cupom não existe ou já venceu. Confira o código.", "cupom-invalido", 422);
     }
     cupom = { codigo: "BEMVINDO", descricao: "R$ 20 de desconto" };
@@ -185,8 +189,8 @@ export async function cotarCheckoutMock(
     : null;
   const desconto = descontoPix + descontoCupom;
   const total = frete === null ? null : Math.max(0, subtotalTabela + frete - desconto);
-  const meiosDisponiveis = ["pix", ...(REGRAS_MOCK.meiosPagamento.includes("boleto") ? ["boleto"] : [])] as CotacaoCheckout["meiosDisponiveis"];
-  if (!meiosDisponiveis.includes(entrada.pagamento) && entrada.pagamento !== "cartao") {
+  const meiosDisponiveis = REGRAS_MOCK.meiosPagamento;
+  if (!meiosDisponiveis.includes(entrada.pagamento)) {
     return erro("Essa forma de pagamento está indisponível.", "pagamento-indisponivel", 409);
   }
 
@@ -197,6 +201,7 @@ export async function cotarCheckoutMock(
     grupos,
     pagamento: entrada.pagamento,
     ...(cupom ? { cupom } : {}),
+    promocoesAtivas: PROMOCOES_MOCK.length > 0,
     meiosDisponiveis,
     cartaoDisponivel: false,
     totais: { subtotal: subtotalTabela, frete, desconto, total },

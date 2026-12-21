@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA } from "./ajudantes";
+import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA, preencherEntrega, simularViaCep } from "./ajudantes";
 
 const ROTAS = [
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
@@ -26,6 +26,19 @@ for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
   });
 }
 
+test("checkout direto com cotação sem violações em desktop e mobile", async ({ page }) => {
+  await simularViaCep(page);
+  await page.goto(PECA_DISPONIVEL);
+  await page.getByRole("button", { name: "Comprar agora" }).click();
+  await expect(page).toHaveURL(/\/checkout\/direto$/);
+  await preencherEntrega(page);
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `checkout direto em ${viewport.width}px`).toEqual([]);
+  }
+});
 for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 375, height: 812 }]] as const) {
   test(`axe checador GPU aberto (${nome})`, async ({ page }) => {
     await page.setViewportSize(viewport);
