@@ -184,7 +184,7 @@ export function HeroCarrossel({ slides, peca }: { slides: SlideHero[]; peca: Pro
             onClick={() => ir(i)}
             aria-label={`Ir para o destaque ${i + 1} de ${n}`}
             aria-current={i === atual}
-            className="grid h-9 min-w-6 place-items-center px-1"
+            className="grid size-11 place-items-center rounded-full"
           >
             <span className={cn("relative block h-1.5 overflow-hidden rounded-full bg-white/40 transition-[width] duration-(--dur-lenta) ease-saida", i === atual ? "w-12" : "w-1.5")}>
               {i === atual ? (

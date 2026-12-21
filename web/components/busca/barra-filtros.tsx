@@ -18,6 +18,7 @@ import {
 import { CONDICOES, ORDENACOES } from "@/lib/config";
 import { formatarPreco } from "@/lib/format";
 import { contarAtivos, montarQuery } from "@/lib/filtros";
+import { alternarFaceta, facetaEstaAtiva } from "@/lib/gpu";
 import type { Condicao, FiltrosListagem, Ordenacao, ResultadoListagem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +41,7 @@ export function BarraFiltros({ filtros, facetas, parte = "topo" }: Props) {
 
   function aplicar(mudanca: Partial<FiltrosListagem>) {
     const q = montarQuery({ ...filtros, ...mudanca, porPagina: undefined });
-    iniciar(() => router.replace(q ? `${caminho}?${q}` : caminho, { scroll: false }));
+    iniciar(() => router.push(q ? `${caminho}?${q}` : caminho, { scroll: false }));
   }
 
   function alternar<T extends string>(atual: T[] | undefined, valor: T) {
@@ -91,10 +92,10 @@ export function BarraFiltros({ filtros, facetas, parte = "topo" }: Props) {
         valor: v.valor,
         nome: v.valor,
         quantidade: v.quantidade,
-        marcado: !!filtros.specs?.[chave]?.includes(v.valor),
+        marcado: facetaEstaAtiva(chave, filtros.specs?.[chave] ?? [], v.valor),
       }))}
       aoAlternar={(v) =>
-        aplicar({ specs: { ...filtros.specs, [chave]: alternar(filtros.specs?.[chave], v) } })
+        aplicar({ specs: { ...filtros.specs, [chave]: alternarFaceta(chave, filtros.specs?.[chave] ?? [], v) } })
       }
     />
   ));
