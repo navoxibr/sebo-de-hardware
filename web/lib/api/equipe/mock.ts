@@ -2,6 +2,7 @@ import { REGRAS_MOCK } from "@/lib/api/regras";
 import type {
   AnuncioEquipe,
   ConfiguracaoEquipe,
+  ConfiguracoesNegocioEquipe,
   DecisaoAnuncio,
   DecisaoDenuncia,
   DecisaoDisputa,
@@ -10,6 +11,10 @@ import type {
   FiltroEquipe,
   FiltroSinaisEquipe,
   FiltroTicketsEquipe,
+  HistoricoConfiguracaoEquipe,
+  MetricasEquipe,
+  PeriodoMetricasEquipe,
+  DestaquesEquipe,
   PaginaEquipe,
   RegistroDecisaoEquipe,
   SessaoEquipe,
@@ -182,6 +187,17 @@ function criarBanco(): BancoEquipe {
         { id: "cup-10", codigo: "GARIMPO10", percentual: 10, minimoCentavos: 15_000, ativo: true, versao: 1 },
         { id: "cup-5", codigo: "PRIMEIRACOMPRA", percentual: 5, minimoCentavos: 10_000, ativo: true, versao: 1 },
       ],
+      configuracoesNegocio: {
+        reservaMinutos: null,
+        validadePropostaDias: null,
+        rodadasProposta: null,
+        pisoPropostaPercentual: null,
+        prazoPostagemDias: null,
+        liberacaoAutomaticaDias: null,
+        custoAnaliseDisputaCentavos: null,
+      },
+      publicacaoPagaHabilitada: false,
+      historicoAlteracoes: [],
       versao: 1,
       atualizadaEm: "2026-12-20T08:00:00-03:00",
       atualizadaPor: "Sistema de demonstração",
@@ -391,10 +407,121 @@ export function atualizarConfiguracaoEquipe(
     if (!anterior) throw new ErroEquipe("O cupom não foi encontrado.", "cupom-nao-encontrado", 404);
     return { ...cupom, versao: anterior.versao + 1 };
   });
+  const formatarParcelas = (parcelas: ConfiguracaoEquipe["regras"]["parcelas"]) => parcelas.map((parcela) => `${parcela.quantidade}x ${parcela.taxaJuros}%`).join(", ");
+  const formatarCupons = (itens: ConfiguracaoEquipe["cupons"]) => itens.map((cupom) => `${cupom.codigo}: ${cupom.percentual}% · mínimo R$ ${(cupom.minimoCentavos / 100).toFixed(2)} · ${cupom.ativo ? "ativo" : "pausado"}`).join("; ");
+  const alteracoes = [
+    { campo: "Desconto no Pix", antes: `${Math.round(configuracao.regras.descontoPix * 100)}%`, depois: `${Math.round(entrada.regras.descontoPix * 100)}%` },
+    { campo: "Prazo de contestação", antes: `${configuracao.regras.prazoContestacaoDias} dias`, depois: `${entrada.regras.prazoContestacaoDias} dias` },
+    { campo: "Expiração do Pix", antes: `${configuracao.regras.expiracaoPixHoras} h`, depois: `${entrada.regras.expiracaoPixHoras} h` },
+    { campo: "Vencimento do boleto", antes: `${configuracao.regras.vencimentoBoletoDiasUteis} dias úteis`, depois: `${entrada.regras.vencimentoBoletoDiasUteis} dias úteis` },
+    { campo: "Meios de pagamento", antes: configuracao.regras.meiosPagamento.join(", "), depois: entrada.regras.meiosPagamento.join(", ") },
+    { campo: "Parcelas", antes: formatarParcelas(configuracao.regras.parcelas), depois: formatarParcelas(entrada.regras.parcelas) },
+    { campo: "Cupons", antes: formatarCupons(configuracao.cupons), depois: formatarCupons(cupons) },
+  ].filter((item) => item.antes !== item.depois);
+  if (!alteracoes.length) throw new ErroEquipe("Não há alterações para salvar.", "sem-alteracoes", 400);
   configuracao.regras = copiar(entrada.regras);
   configuracao.cupons = copiar(cupons);
+  const atualizadaEm = new Date().toISOString();
+  registrarHistoricoConfiguracao(configuracao, alteracoes, entrada.motivo, equipe, atualizadaEm);
   configuracao.versao += 1;
-  configuracao.atualizadaEm = new Date().toISOString();
+  configuracao.atualizadaEm = atualizadaEm;
   configuracao.atualizadaPor = equipe.nome;
   return copiar(configuracao);
+}
+
+function formatarValorNegocio(chave: keyof ConfiguracoesNegocioEquipe, valor: number | null): string {
+  if (valor === null) return "Sem configuração";
+  if (chave === "custoAnaliseDisputaCentavos") {
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor / 100);
+  }
+  const unidades: Record<Exclude<keyof ConfiguracoesNegocioEquipe, "custoAnaliseDisputaCentavos">, string> = {
+    reservaMinutos: "min",
+    validadePropostaDias: "dias",
+    rodadasProposta: "rodadas",
+    pisoPropostaPercentual: "%",
+    prazoPostagemDias: "dias",
+    liberacaoAutomaticaDias: "dias",
+  };
+  return `${valor} ${unidades[chave]}`;
+}
+
+function registrarHistoricoConfiguracao(
+  configuracao: ConfiguracaoEquipe,
+  alteracoes: { campo: string; antes: string; depois: string }[],
+  motivo: string,
+  equipe: SessaoEquipe,
+  alteradoEm: string,
+): void {
+  const registros: HistoricoConfiguracaoEquipe[] = alteracoes.map((item) => ({
+    id: `cfg-${crypto.randomUUID()}`,
+    ...item,
+    motivo,
+    alteradoEm,
+    alteradoPor: equipe.nome,
+  }));
+  configuracao.historicoAlteracoes = [...registros, ...configuracao.historicoAlteracoes].slice(0, 100);
+}
+
+export function atualizarConfiguracoesNegocioEquipe(
+  entrada: { versaoEsperada: number; configuracoesNegocio: ConfiguracoesNegocioEquipe; motivo: string },
+  equipe: SessaoEquipe,
+): ConfiguracaoEquipe {
+  const configuracao = banco().configuracao;
+  if (entrada.versaoEsperada !== configuracao.versao) {
+    throw new ErroEquipe("As configurações foram alteradas por outra pessoa. Atualize a página e confira os valores atuais.", "configuracao-desatualizada", 409);
+  }
+  const chaves: { chave: keyof ConfiguracoesNegocioEquipe; campo: string }[] = [
+    { chave: "reservaMinutos", campo: "Prazo da reserva" },
+    { chave: "validadePropostaDias", campo: "Validade da proposta" },
+    { chave: "rodadasProposta", campo: "Rodadas da proposta" },
+    { chave: "pisoPropostaPercentual", campo: "Piso padrão da proposta" },
+    { chave: "prazoPostagemDias", campo: "Prazo para postagem" },
+    { chave: "liberacaoAutomaticaDias", campo: "Liberação automática" },
+    { chave: "custoAnaliseDisputaCentavos", campo: "Custo da análise de disputa" },
+  ];
+  const alteracoes = chaves.flatMap(({ chave, campo }) => {
+    const antes = configuracao.configuracoesNegocio[chave];
+    const depois = entrada.configuracoesNegocio[chave];
+    return antes === depois ? [] : [{ campo, antes: formatarValorNegocio(chave, antes), depois: formatarValorNegocio(chave, depois) }];
+  });
+  if (!alteracoes.length) throw new ErroEquipe("Não há alterações para salvar.", "sem-alteracoes", 400);
+  configuracao.configuracoesNegocio = copiar(entrada.configuracoesNegocio);
+  const atualizadaEm = new Date().toISOString();
+  registrarHistoricoConfiguracao(configuracao, alteracoes, entrada.motivo, equipe, atualizadaEm);
+  configuracao.versao += 1;
+  configuracao.atualizadaEm = atualizadaEm;
+  configuracao.atualizadaPor = equipe.nome;
+  return copiar(configuracao);
+}
+
+export function obterMetricasEquipe(periodo: PeriodoMetricasEquipe): MetricasEquipe {
+  return {
+    periodo,
+    dadosDisponiveis: false,
+    comparacaoDisponivel: false,
+    indicadores: [
+      { id: "pedidos-concluidos", nome: "Pedidos concluídos", valor: null, unidade: "pedidos", definicao: "Pedidos pagos e finalizados dentro do período selecionado." },
+      { id: "conversao", nome: "Conversão", valor: null, unidade: "%", definicao: "Parcela das visitas elegíveis que terminou em pedido concluído." },
+      { id: "tempo-venda", nome: "Tempo até a venda", valor: null, unidade: "dias", definicao: "Mediana entre a publicação do anúncio e a confirmação da primeira venda." },
+      { id: "taxa-disputa", nome: "Taxa de disputa", valor: null, unidade: "%", definicao: "Pedidos concluídos que tiveram uma disputa aberta no período." },
+      { id: "margem-pedido", nome: "Margem por pedido", valor: null, unidade: "R$", definicao: "Valor líquido médio após comissão, pagamento e custos operacionais confirmados." },
+    ],
+  };
+}
+
+export function obterDestaquesEquipe(): DestaquesEquipe {
+  return {
+    publicacaoPagaHabilitada: banco().configuracao.publicacaoPagaHabilitada,
+    campanhas: [],
+    espacos: [
+      { id: "inicio", nome: "Destaque da página inicial", local: "Página inicial" },
+      { id: "categoria", nome: "Destaque de categoria", local: "Página de categoria" },
+      { id: "busca", nome: "Destaque nos resultados", local: "Resultados de busca" },
+    ],
+    estados: [
+      { valor: "agendado", rotulo: "Agendado", definicao: "A veiculação tem uma data futura confirmada." },
+      { valor: "ativo", rotulo: "Ativo", definicao: "A veiculação está dentro do período confirmado." },
+      { valor: "encerrado", rotulo: "Encerrado", definicao: "O período de veiculação terminou." },
+    ],
+  };
 }

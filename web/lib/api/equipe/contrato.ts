@@ -143,12 +143,60 @@ export interface CupomEquipe {
   versao: number;
 }
 
+export interface ConfiguracoesNegocioEquipe {
+  reservaMinutos: number | null;
+  validadePropostaDias: number | null;
+  rodadasProposta: number | null;
+  pisoPropostaPercentual: number | null;
+  prazoPostagemDias: number | null;
+  liberacaoAutomaticaDias: number | null;
+  custoAnaliseDisputaCentavos: number | null;
+}
+
+export interface HistoricoConfiguracaoEquipe {
+  id: string;
+  campo: string;
+  antes: string;
+  depois: string;
+  motivo: string;
+  alteradoEm: string;
+  alteradoPor: string;
+}
+
 export interface ConfiguracaoEquipe {
   regras: Regras;
   cupons: CupomEquipe[];
+  configuracoesNegocio: ConfiguracoesNegocioEquipe;
+  publicacaoPagaHabilitada: false;
+  historicoAlteracoes: HistoricoConfiguracaoEquipe[];
   versao: number;
   atualizadaEm: string;
   atualizadaPor: string;
+}
+
+export const periodosMetricasEquipe = ["7d", "30d", "90d"] as const;
+export type PeriodoMetricasEquipe = (typeof periodosMetricasEquipe)[number];
+
+export interface IndicadorMetricaEquipe {
+  id: string;
+  nome: string;
+  valor: null;
+  unidade: string;
+  definicao: string;
+}
+
+export interface MetricasEquipe {
+  periodo: PeriodoMetricasEquipe;
+  dadosDisponiveis: false;
+  comparacaoDisponivel: false;
+  indicadores: IndicadorMetricaEquipe[];
+}
+
+export interface DestaquesEquipe {
+  publicacaoPagaHabilitada: false;
+  campanhas: [];
+  espacos: { id: string; nome: string; local: string }[];
+  estados: { valor: "agendado" | "ativo" | "encerrado"; rotulo: string; definicao: string }[];
 }
 
 export const motivoDecisaoSchema = z.string().trim().min(10, "Explique o motivo em pelo menos 10 caracteres.").max(500, "O motivo pode ter até 500 caracteres.");
@@ -227,6 +275,24 @@ export const atualizarConfiguracaoSchema = z.object({
   motivo: motivoDecisaoSchema,
 });
 
+const configuracoesNegocioSchema = z.object({
+  reservaMinutos: z.number().int().min(5).max(10_080).nullable(),
+  validadePropostaDias: z.number().int().min(1).max(30).nullable(),
+  rodadasProposta: z.number().int().min(1).max(5).nullable(),
+  pisoPropostaPercentual: z.number().int().min(50).max(95).nullable(),
+  prazoPostagemDias: z.number().int().min(1).max(30).nullable(),
+  liberacaoAutomaticaDias: z.number().int().min(1).max(30).nullable(),
+  custoAnaliseDisputaCentavos: z.number().int().min(0).max(1_000_000).nullable(),
+});
+
+export const atualizarConfiguracoesNegocioSchema = z.object({
+  versaoEsperada: z.number().int().positive(),
+  configuracoesNegocio: configuracoesNegocioSchema,
+  motivo: motivoDecisaoSchema,
+});
+
+export const periodoMetricasEquipeSchema = z.enum(periodosMetricasEquipe);
+
 export type FiltroEquipe = z.infer<typeof filtroEquipeSchema>;
 export type FiltroSinaisEquipe = z.infer<typeof filtroSinaisEquipeSchema>;
 export type FiltroTickets = z.infer<typeof filtroTicketsEquipeSchema>;
@@ -235,6 +301,7 @@ export type DecisaoAnuncio = z.infer<typeof decisaoAnuncioSchema>;
 export type DecisaoDenuncia = z.infer<typeof decisaoDenunciaSchema>;
 export type DecisaoDisputa = z.infer<typeof decisaoDisputaSchema>;
 export type AtualizacaoConfiguracao = z.infer<typeof atualizarConfiguracaoSchema>;
+export type AtualizacaoConfiguracoesNegocio = z.infer<typeof atualizarConfiguracoesNegocioSchema>;
 
 export interface PaginaEquipe<T> {
   itens: T[];
