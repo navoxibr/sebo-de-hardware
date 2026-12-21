@@ -1,5 +1,5 @@
-import { MapPin } from "lucide-react";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Confianca } from "@/components/produto/confianca";
@@ -33,6 +33,7 @@ export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false 
       <div className="flex items-center justify-between gap-3">
         <h2 id="vendedor-titulo" className="text-base font-semibold">{previsualizacao ? "Perfil do vendedor" : "Vendido por"}</h2>
         {selo ? <Badge variant="outline">{selo === "declarado" ? "Declarado" : "Documentado"}</Badge> : null}
+        <h2 id="vendedor-titulo" className="text-base font-semibold">Vendido por</h2>
       </div>
 
       <div className="mt-3 flex items-center gap-3">
@@ -57,9 +58,13 @@ export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false 
         </div>
       </dl>
 
+      {!previsualizacao ? <div className="mt-2 flex justify-end"><Denunciar anuncioId={anuncioId} nomeAnuncio={nome} /></div> : null}
+      <Confianca selo={selo} />
+      {vendedor?.identificador ? <Link className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4" href={`/vendedor/${encodeURIComponent(vendedor.identificador.replace(/^@/, ""))}?aba=vendedor#avaliacoes`}>Ver perfil e avaliações</Link> : null}
+      {!previsualizacao ? <div className="mt-2 flex justify-end"><Denunciar anuncioId={anuncioId} nomeAnuncio={nome} /></div> : null}
       <Confianca selo={selo} />
 
-      {!previsualizacao && vendedor?.identificador ? (
+      {vendedor?.identificador ? (
         <Link
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4"
           href={`/vendedor/${encodeURIComponent(vendedor.identificador.replace(/^@/, ""))}?aba=vendedor#avaliacoes`}
@@ -68,9 +73,9 @@ export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false 
         </Link>
       ) : null}
 
-      {!previsualizacao ? <div className="mt-2 flex justify-end">
+      <div className="mt-2 flex justify-end">
         <Denunciar anuncioId={anuncioId} nomeAnuncio={nome} />
-      </div> : null}
+      </div>
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { Texto } from "@/components/ui/campo-texto";
 import { CampoCartao } from "./campo-cartao";
 import { ResumoPedido } from "./resumo-pedido";
 import { removerCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { useCep } from "@/hooks/use-cep";
 import { useLoja } from "@/lib/carrinho";
 import type { CarrinhoSnapshot, CotacaoCheckout, FormaPagamento, Pedido } from "@/lib/api/checkout/contrato";
 import type { Regras } from "@/lib/api/regras";
@@ -47,6 +48,7 @@ export function Formulario({ regras, modo = "carrinho", demonstracao = true }: {
   const [carregandoDireto, setCarregandoDireto] = useState(compraDireta);
   const [erroDireto, setErroDireto] = useState<string | null>(null);
   const sequenciaCotacao = useRef(0);
+  const { consultar: consultarCep, estado: cepEstado, mensagem: cepMensagem } = useCep();
 
   const {
     register,
@@ -159,29 +161,22 @@ export function Formulario({ regras, modo = "carrinho", demonstracao = true }: {
       return;
     }
     setCotando(true);
-    try {
-      const resposta = await fetch(`https://viacep.com.br/ws/${digitos}/json/`, { cache: "no-store" });
-      const endereco = await resposta.json() as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (!resposta.ok || endereco.erro) {
-        setCepCotado("");
-        setCotando(false);
-        setErroGeral("Não achamos esse CEP. Confira os números ou preencha o endereço.");
-        return;
-      }
-      const opcoes = { shouldValidate: true } as const;
-      setValue("rua", endereco.logradouro ?? "", opcoes);
-      setValue("bairro", endereco.bairro ?? "", opcoes);
-      setValue("cidade", endereco.localidade ?? "", opcoes);
-      setValue("uf", endereco.uf ?? "", opcoes);
-      setErroGeral(null);
-      setCepCotado(digitos);
-      setFretes({});
-      setFocus("numero");
-    } catch {
+    const endereco = await consultarCep(digitos);
+    if (!endereco) {
       setCepCotado("");
       setCotando(false);
-      setErroGeral("Não deu para consultar o CEP agora. Você pode preencher o endereço à mão.");
+      setErroGeral("Não achamos esse CEP. Confira os números ou preencha o endereço.");
+      return;
     }
+    const opcoes = { shouldValidate: true } as const;
+    setValue("rua", endereco.logradouro, opcoes);
+    setValue("bairro", endereco.bairro, opcoes);
+    setValue("cidade", endereco.cidade, opcoes);
+    setValue("uf", endereco.uf, opcoes);
+    setErroGeral(null);
+    setCepCotado(digitos);
+    setFretes({});
+    setFocus("numero");
   }
 
   function aplicarCupom() {
@@ -326,7 +321,7 @@ export function Formulario({ regras, modo = "carrinho", demonstracao = true }: {
                   inputMode="numeric"
                   autoComplete="postal-code"
                   placeholder="00000-000"
-                  aria-invalid={!!errors.cep}
+                  aria-invalid={!!errors.cep || cepEstado === "erro"}
                   aria-describedby="cep-msg"
                   className="h-11 rounded-xl bg-papel px-4"
                   {...register("cep", {
@@ -340,7 +335,7 @@ export function Formulario({ regras, modo = "carrinho", demonstracao = true }: {
                     },
                   })}
                 />
-                <div id="cep-msg" aria-live="polite">{errors.cep ? <FieldError>{errors.cep.message}</FieldError> : null}</div>
+                <div id="cep-msg" aria-live="polite">{cepEstado === "buscando" ? <p className="text-sm text-tinta-suave">Buscando endereço…</p> : null}{cepEstado === "erro" && cepMensagem ? <FieldError>{cepMensagem}</FieldError> : null}{errors.cep ? <FieldError>{errors.cep.message}</FieldError> : null}</div>
               </Field>
               <Texto id="rua" rotulo="Endereço" autoComplete="address-line1" erro={errors.rua?.message} {...register("rua")} />
             </div>

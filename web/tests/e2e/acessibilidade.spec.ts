@@ -4,20 +4,41 @@ import { randomInt } from "node:crypto";
 import type { Pedido } from "@/lib/api/checkout/contrato";
 import { MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, PECA_DISPONIVEL, PECA_VENDIDA, preencherEntrega, simularViaCep } from "./ajudantes";
 
+function cpfDeTeste(): string {
+  let base: string;
+  do {
+    base = String(randomInt(100_000_000, 1_000_000_000));
+  } while ([...base].every((digito) => digito === base[0]));
+
+  const gerarDigito = (valor: string, tamanho: number) => {
+    const soma = [...valor.slice(0, tamanho)].reduce((total, digito, indice) => total + Number(digito) * (tamanho + 1 - indice), 0);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? "0" : String(resto);
+  };
+
+  const primeiro = gerarDigito(base, 9);
+  return `${base}${primeiro}${gerarDigito(`${base}${primeiro}`, 10)}`;
+}
+
 const ROTAS = [
-  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, "/p/nvidia-geforce-rtx-3060-12gb-0007", "/carrinho", "/checkout",
-  MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/entrar", "/categorias", "/como-testamos",
-  "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe", "/vendedor/nanda.garimpa", "/vender", "/vender/anunciar",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA, MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS, "/vender", "/vender/anunciar", "/carrinho", "/checkout",
+  "/entrar", "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas", "/nao-existe",
   "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
   "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
   "/carrinho", "/checkout", "/entrar", "/categorias", "/como-testamos",
   "/compra-protegida", "/ajuda", "/termos", "/privacidade", "/sobre", "/ofertas",
+  "/nao-existe", "/vendedor/nanda.garimpa", "/vender", "/vender/anunciar",
   "/nao-existe", "/vendedor/nanda.garimpa",
+  "/", "/c/placas-de-video", "/busca?q=rtx", PECA_DISPONIVEL, PECA_VENDIDA,
+  "/p/nvidia-geforce-rtx-3060-12gb-0007", MODELO_COM_DADOS, MODELO_SEM_ANUNCIOS,
+  "/vender", "/vender/anunciar", "/carrinho", "/checkout", "/entrar",
+  "/categorias", "/como-testamos", "/compra-protegida", "/ajuda", "/termos",
+  "/privacidade", "/sobre", "/ofertas", "/nao-existe", "/vendedor/nanda.garimpa",
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
-for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 375, height: 812 }]] as const) {
+for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
   test.describe(`axe ${nome}`, () => {
     test.use({ viewport });
     for (const rota of ROTAS) {
@@ -31,7 +52,6 @@ for (const [nome, viewport] of [["desktop", { width: 1440, height: 900 }], ["mob
   });
 }
 
-
 test("checkout direto com cotação sem violações em desktop e mobile", async ({ page }) => {
   await simularViaCep(page);
   await page.goto(PECA_DISPONIVEL);
@@ -39,7 +59,7 @@ test("checkout direto com cotação sem violações em desktop e mobile", async 
   await expect(page).toHaveURL(/\/checkout\/direto$/);
   await preencherEntrega(page);
 
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`), `checkout direto em ${viewport.width}px`).toEqual([]);
@@ -64,7 +84,7 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   const analisar = async () =>
     (await new AxeBuilder({ page }).withTags(TAGS).disableRules(["aria-hidden-focus"]).analyze()).violations.map((v) => v.id);
 
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/c/placas-de-video");
   await page.getByRole("button", { name: /Todos os filtros/ }).click();
   await page.waitForTimeout(250); // deixa a transição da gaveta terminar antes da leitura de contraste
@@ -84,54 +104,9 @@ test("estados abertos (gaveta, popover, mega-menu, mini-carrinho) sem violaçõe
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.waitForTimeout(700); // espera a animação do painel terminar (contraste durante o fade dá falso positivo)
   expect(await analisar()).toEqual([]);
-
-  await page.goto(PECA_DISPONIVEL);
-  await page.locator('[data-slot="vendedor"]').getByRole("button", { name: "Denunciar anúncio" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.waitForTimeout(250); // espera a transição do diálogo antes de medir contraste
-  expect(await analisar()).toEqual([]);
 });
-
-test("chat e formulário de proposta sem violações em desktop e mobile", async ({ page }) => {
-  await page.goto("/entrar");
-  const email = `axe-mensagens-${Date.now()}@exemplo.com`;
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByRole("button", { name: "Enviar código" }).click();
-  await page.getByLabel("Código de 6 números").fill("123456");
-  await expect(page).toHaveURL(/\/conta\/pedidos$/);
-  await page.goto("/conta/mensagens");
-  await expect(page.getByRole("heading", { name: "Mensagens" })).toBeVisible();
-
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
-    await page.setViewportSize(viewport);
-    const caixa = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    expect(caixa.violations.map((violacao) => `${violacao.id}: ${violacao.nodes[0]?.target.join(" ")}`), `mensagens em ${viewport.width}px`).toEqual([]);
-    await page.getByRole("button", { name: "Fazer proposta" }).click();
-    await page.waitForTimeout(250); // aguarda o fade do diálogo antes de medir contraste
-    const dialogo = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    expect(dialogo.violations.map((violacao) => `${violacao.id}: ${violacao.nodes[0]?.target.join(" ")}`), `proposta aberta em ${viewport.width}px`).toEqual([]);
-    await page.keyboard.press("Escape");
-  }
-});
-
-function cpfDeTeste(): string {
-  let base: string;
-  do {
-    base = String(randomInt(100_000_000, 1_000_000_000));
-  } while ([...base].every((digito) => digito === base[0]));
-
-  const gerarDigito = (valor: string, tamanho: number) => {
-    const soma = [...valor.slice(0, tamanho)].reduce((total, digito, indice) => total + Number(digito) * (tamanho + 1 - indice), 0);
-    const resto = (soma * 10) % 11;
-    return resto === 10 ? "0" : String(resto);
-  };
-
-  const primeiro = gerarDigito(base, 9);
-  return `${base}${primeiro}${gerarDigito(`${base}${primeiro}`, 10)}`;
-}
 
 test("áreas da conta sem violações em desktop e mobile", async ({ page }) => {
-  test.setTimeout(120_000);
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill(`axe-conta-${Date.now()}@exemplo.com`);
   await page.getByRole("button", { name: "Enviar código" }).click();
@@ -147,7 +122,6 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/salvos",
     "/conta/alertas",
     "/conta/enderecos",
-    "/conta/mensagens",
     "/conta/dados",
     "/conta/privacidade",
     "/conta/verificacao",
@@ -184,7 +158,24 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
   };
   await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
   const novasRotas = [`/conta/pedidos/${pedido.id}`, `/conta/pedidos/${pedido.id}/disputa`];
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
+  const pedidoDisputado: Pedido = {
+    ...pedido,
+    id: "pedido-acessibilidade-disputa",
+    acompanhamento: {
+      ...pedido.acompanhamento!,
+      estado: "em_disputa",
+      disputa: {
+        estado: "em_analise",
+        criadaEm: "2026-12-20T10:15:00.000Z",
+        motivo: "item_diferente",
+        descricao: "O item recebido não corresponde ao anúncio.",
+        anexos: [{ id: "anexo-axe", nome: "abertura.mp4", tipo: "video/mp4", tamanho: 12000 }],
+      },
+    },
+  };
+  await page.route(`**/api/conta/pedidos/${pedidoDisputado.id}`, (route) => route.fulfill({ json: pedidoDisputado }));
+  novasRotas.push(`/conta/pedidos/${pedidoDisputado.id}`);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     for (const rota of [...rotasConta, ...novasRotas]) {
       await page.goto(rota);

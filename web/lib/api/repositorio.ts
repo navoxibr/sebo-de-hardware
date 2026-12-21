@@ -16,9 +16,9 @@ export interface Repositorio {
   categorias(): Promise<Categoria[]>;
   listar(filtros?: FiltrosListagem): Promise<ResultadoListagem>;
   buscarModeloPorSlug(slug: string): Promise<ModeloHardware | null>;
+  buscarModelos(termo?: string): Promise<ModeloHardware[]>;
   /** Anúncios ativos de um vendedor, sem consolidar ofertas de outras contas. */
   anunciosDoVendedor(vendedorId: string): Promise<Produto[]>;
-  buscarModelos(termo?: string): Promise<ModeloHardware[]>;
   buscarPorSlug(slug: string): Promise<Produto | null>;
   buscarOfertaPorId(slug: string, ofertaId: string): Promise<Produto | null>;
   /** Peças parecidas ou compatíveis (mesma categoria, preço próximo). */

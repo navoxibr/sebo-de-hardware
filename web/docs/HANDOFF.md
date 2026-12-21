@@ -9,6 +9,8 @@ pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
 pnpm test:e2e            # Playwright com o projeto mock (precisa do build)
 pnpm test:e2e:api        # roteiros reais; requer homologação e seed do Back
+pnpm test:e2e            # suíte Playwright (precisa do build); 175 testes
+pnpm test:e2e            # suíte Playwright (precisa do build); executar para o estado atual
 pnpm test:e2e            # suíte Playwright (precisa do build); atualize a contagem após executar
 pnpm test:e2e            # suíte Playwright (precisa do build); 93 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
@@ -24,6 +26,9 @@ O projeto `api` lê `SEBO_API_URL`, `SEBO_API_PUBLISHABLE_KEY`, `SEBO_API_REGION
 - `lib/carrinho.ts`: estado em memória no cliente; conteúdo, disponibilidade e totais vêm do servidor. O identificador do carrinho fica no cookie `sebo_carrinho` `httpOnly`; a compra direta usa outro cookie e não altera o carrinho.
 - `lib/api/checkout`: contratos, mock e adapter HTTP para carrinho, frete, cotação e pedidos. `lib/validacao.ts`: CPF e esquemas de entrega/pagamento; cartão bloqueado até haver gateway hospedado ou tokenizado.
 - `lib/api/mensagens`: contrato, mock por sessão e adapter HTTP para conversas, mensagens e propostas. As rotas Next exigem sessão; `SEBO_MENSAGENS_ATIVAS` controla os CTAs e fica desligado por padrão no modo HTTP até Back #4/#5.
+- `lib/api`: adaptadores do catálogo e da conta. `SEBO_API_MODO=mock` (padrão) usa dados de demonstração; `SEBO_API_MODO=http` chama a API no servidor. `lib/types.ts` define o modelo do catálogo.
+- `lib/carrinho.ts`: carrinho local; dados antigos de conta ficam apenas até migrarem no primeiro login. Perfil, endereços, salvos e alertas da sessão ficam em memória no cliente e são lidos/escritos pela API do Next.
+- `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
 - `lib/config.ts`: categorias, condições e facetas de filtro. `lib/api/regras.ts` define o contrato de regras da loja e o mock provisório. O e-mail público opcional `NEXT_PUBLIC_EMAIL_SUPORTE` oculta o link do rodapé quando vazio.
 - `lib/carrinho.ts`: carrinho local; dados antigos de conta ficam apenas até migrarem no primeiro login. Perfil, endereços, salvos e alertas da sessão ficam em memória no cliente e são lidos/escritos pela API do Next.
 - `lib/pedido.ts`: frete, cupons e cálculo de totais. `lib/validacao.ts`: CPF, cartão (Luhn), esquemas do checkout.
@@ -70,6 +75,15 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | `usuario`, `enderecos` no `localStorage` | API de conta; ler no servidor |
 | Conta usa adaptador mock padrão; o código de teste fica só no módulo mock | OTP e sessão reais do Back #37; token apenas em cookie `httpOnly`, `secure`, `sameSite=lax` |
 | Dados antigos de conta podem existir em `localStorage` antes do login | migrar uma vez para API e limpar após confirmação; sessão atual em memória |
+| Pedido criado no cliente (`components/checkout/formulario.tsx`, `registrarPedido`) | `POST /pedidos` que valida estoque, reserva a peça única e devolve o id |
+| Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
+| Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
+| Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
+| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
+| Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
+| Chat e propostas | `lib/api/mensagens` e a UI mock cobrem conversas, bloqueio, propostas, três rodadas, vencimento, reserva de duas horas e checkout demonstrativo; endpoints e bloqueio autoritativo aguardam Back #4/#5, integração real não testada |
+| Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
 | Carrinho e pedido em estado persistido no browser | carrinho do servidor e cookie `sebo_carrinho` `httpOnly`; sem carrinho/pedidos no `localStorage` |
 | Botão “Comprar agora” levava ao checkout com o carrinho inteiro | rota `/checkout/direto` com carrinho de servidor separado em `sebo_compra_direta` (`httpOnly`, caminho `/api`, 30 min); a compra usa apenas a peça do anúncio e preserva `sebo_carrinho` |
 | Totais, cupom, desconto Pix e frete | cotação devolvida pelo servidor; contrato proposto `POST /store/carts/:id/checkout-quote` aguardando Back #40/#41/#44 |
@@ -91,6 +105,11 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
 | Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
 | Chat e propostas | `lib/api/mensagens` e a UI mock cobrem conversas, bloqueio, propostas, três rodadas, vencimento, reserva de duas horas e checkout demonstrativo; endpoints e bloqueio autoritativo aguardam Back #4/#5, integração real não testada |
+| Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
+| Cadastro de anúncio: rascunho local, prévia, fotos em IndexedDB e revisão simulada | Back precisa ligar conta de cliente a `seller_context`, receber fotos, definir o contrato de criação/revisão e confirmar variante, envio e inventário. `POST /vendor/offers` existe, mas exige esses vínculos; publicação continua desativada por padrão e nenhuma integração real foi testada |
+| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
 | Status do pedido: "aguardando" ou "pago" decidido no cliente | webhook do gateway atualiza o status; rastreio entra no detalhe do pedido |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
@@ -128,6 +147,15 @@ O front mock permite salvar CPF, apontar CPF duplicado, ativar o modo vendedor n
 
 No Back `origin/dev` há endpoints Vendor para criar seller com `professional_details.tax_id` e endpoints de payout com estado KYC e onboarding. Falta confirmar como a conta da loja por e-mail se associa a `seller_context`; não foi encontrada rota de envio de documento e selfie para esta interface. O contrato HTTP proposto está em `docs/CONTRATO-API.md`, aguarda Back #1/#38 e não foi testado contra API real.
 
+## Card #29 — configurações, métricas e destaques
+
+O Admin oferece edição versionada de configurações operacionais com justificativa e histórico, métricas com estado vazio explícito e a lista de espaços de destaque. Campos de negócio ainda não confirmados começam sem valor. O desconto Pix continua na página de regras existente para evitar duas fontes; publicação paga permanece desligada conforme a decisão de #55.
+
+14 testes próprios passaram; suíte completa 136/136. Axe sem violações e sem overflow em 12 rotas do painel nos viewports 375, 768 e 1440 px. Nove capturas novas estão em `docs/screenshots/admin-{configuracoes,metricas,destaques}-{375,768,1440}.png`. Chrome DevTools encontrou console limpo, resposta 200 do mock local de métricas e nenhum recurso de gráfico carregado enquanto não há dados. Isso não comprova integração real.
+
+O snapshot de leitura do Back `origin/dev` não oferece contratos completos para configurações do marketplace, métricas administrativas ou campanhas de destaque. As propostas e perguntas de validação estão em `docs/CONTRATO-API.md`. Faltam definição comercial dos parâmetros, fontes e denominadores das métricas, contratos do Back e seed de teste. Nenhuma chamada foi feita a uma API real.
+
+## Card #25 — custódia e minhas vendas
 ## Card #25 — custódia e Minhas vendas
 
 O modo vendedor ativo mostra `Minhas vendas`. A lista prioriza prazos de postagem e não carrega PII do comprador. O detalhe mostra etapas de pagamento, envio, entrega, disputa e conclusão com valor em custódia, e só revela o endereço após pagamento. São exigidas três fotos de embalagem antes da postagem; o mock descarta os bytes e guarda apenas metadados em memória. A etiqueta atual é uma folha de endereço local para impressão, sem transportadora integrada.
@@ -139,3 +167,14 @@ No modo HTTP, a área falha com `501 contrato-vendas-pendente`, sem simular suce
 O projeto Playwright `mock` mantém a suíte da loja na porta 4700. O projeto `api`, na porta 4701, existe para os cinco fluxos de homologação, mas aguarda seed e endpoints de teste de Back #33/#37/#43/#45/#47/#35. Não declarar integração real até todos os roteiros executarem e passarem contra a API fornecida. A decisão #55 mantém rascunhos permitidos e publicação desligada por configuração até o modelo de venda ser confirmado.
 
 Na verificação final de 20/12/2026, o mock passou duas vezes (222/222 em cada rodada). A suíte API foi executada duas vezes, com os cinco roteiros explicitamente `skipped` por falta de configuração e contratos de homologação. Lighthouse móvel e traces finais estão em `docs/QUALIDADE.md`; nenhum deles comprova a API real.
+O teste completo passou com 122 casos, incluindo exigências por motivo, MP4 ausente, assinatura inválida, checkbox, resultados, repasse e cancelamento do envio enquanto está em andamento. Em DevTools, com Slow 3G e CPU 4×, um MP4 de 16 MB criado em memória foi removido durante o POST e a solicitação abortou. O browser de automação não permitiu escolher um arquivo do disco por estar fora da raiz configurada; os uploads, falha e retry foram exercitados em E2E. Capturas estão em `docs/screenshots/disputa-{form,revisao,status,vendedor,ajuda}-{375,768,1440}.png`.
+
+O snapshot somente de leitura do Back `origin/dev` não contém endpoints de disputa. `docs/CONTRATO-API.md` descreve o contrato pendente, e o mock permite exercitar as telas. A API real não foi chamada; aguarda Back #6/#10/#11/#47. A verificação de continuidade e ausência de cortes em vídeo MP4 depende de análise humana do conteúdo. O texto de frete de retorno/custo de análise precisa de validação jurídica antes de produção. A revisão `impeccable` foi manual porque o CLI não está disponível neste workspace.
+
+## Card #58 — painel da equipe
+
+`/admin` usa cabeçalho interno e navegação separada da loja. As rotas de painel e as ações verificam a sessão assinada e a permissão no servidor; o cookie da conta do cliente não concede acesso. Configure `SEBO_EQUIPE_LOGIN_EMAIL`, `SEBO_EQUIPE_LOGIN_SENHA` e `SEBO_EQUIPE_SESSAO_SEGREDO` no ambiente, com segredo aleatório de pelo menos 32 bytes. Sem configuração, o login responde `503` e fecha o painel. As variáveis reais ficam fora do repositório.
+
+O estado de anúncios, denúncias, disputas, regras e cupons é volátil, em memória por processo. Ele reinicia com o servidor e não sincroniza checkout, cupom ou custódia. Os exemplos e resultados são de demonstração. O contrato e as pendências de autenticação, moderação, disputa, regras e cupons estão em `docs/CONTRATO-API.md`; aguardam Back #48, #47, #36 e #44. Não houve chamada à API real.
+
+Os testes próprios passaram com 8/8 casos; a suíte completa passou com 130/130. O axe não apontou violações e não houve overflow em sete rotas do painel nos viewports 375, 768 e 1440 px. Capturas da fila, disputa e regras estão em `docs/screenshots/admin-{fila,disputa,regras}-{375,768,1440}.png`. No Chrome DevTools, o cookie de equipe foi `HttpOnly`, `Secure` e `SameSite=Strict`; as rotas de leitura e decisão retornaram `401` sem sessão. A interface segue `DESIGN.md`; a imagem de referência é ilustrativa e usa o mock.
