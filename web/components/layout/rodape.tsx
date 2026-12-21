@@ -5,7 +5,7 @@ import { EMAIL_SUPORTE } from "@/lib/config";
 
 const COLUNAS = [
   { titulo: "Comprar", links: [["Chegou essa semana", "/busca?ordenar=recentes"], ["Ofertas", "/ofertas"], ["Placas de vídeo", "/c/placas-de-video"], ["Memórias RAM", "/c/memorias"]] },
-  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Perguntas frequentes", "/ajuda"]] },
+  { titulo: "Confiança", links: [["Testes informados pelo vendedor", "/como-testamos"], ["Compra protegida", "/compra-protegida"], ["Pedidos e disputas", "/ajuda"]] },
   { titulo: "Sua conta", links: [["Meus pedidos", "/conta/pedidos"], ["Salvos", "/conta/salvos"], ["Alertas de peça", "/conta/alertas"], ["Preferências de privacidade", "/conta/privacidade"]] },
   {
     titulo: "Informações",
@@ -45,7 +45,7 @@ export async function Rodape() {
           ))}
         </div>
         <p className="mt-10 border-t border-border pt-6 text-sm text-tinta-suave">
-          Pix com {Math.round(regras.descontoPix * 100)}% de desconto e cartão em até {regras.parcelas.at(-1)?.quantidade ?? 1}×. Consulte as condições de juros no produto. Todos os preços em reais.
+          Pix com {Math.round(regras.descontoPix * 100)}% de desconto. Os meios e condições disponíveis aparecem no checkout. Todos os preços em reais.
         </p>
       </div>
     </footer>

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { POST as denunciar } from "@/app/api/anuncios/denuncia/route";
 import { POST as revalidar } from "@/app/api/revalidate/route";
-import { mapearOfertaProduto, mapearRegrasApi, reaisParaCentavos } from "@/lib/api/http/mapeador";
+import { mapearDadosModeloApi, mapearOfertaProduto, mapearRegrasApi, reaisParaCentavos } from "@/lib/api/http/mapeador";
 import { respostaRegrasApiSchema, type OfertaApi, type ProdutoApi } from "@/lib/api/http/esquemas";
 import { consultarApi } from "@/lib/api/http/cliente";
 import { produtoEstaDisponivel } from "@/lib/types";
@@ -114,6 +114,49 @@ test("mapeia selo e faixa de referência apenas quando os metadados explícitos 
   );
   expect(semEvidencia.seloAnuncio).toBeUndefined();
   expect(semEvidencia.faixaReferencia).toBeUndefined();
+});
+
+test("mapeia detalhes e requisitos de GPU por allowlist e remove texto com dado pessoal", () => {
+  const produtoComCompatibilidade: ProdutoApi = {
+    ...produtoApi,
+    metadata: {
+      ...produtoApi.metadata,
+      compatibilidade_gpu: {
+        potencia_minima_fonte_w: 550,
+        conectores_requeridos: ["8 pinos"],
+        comprimento_mm: 242,
+      },
+    },
+  };
+  const ofertaComDetalhes: OfertaApi = {
+    ...ofertaApi,
+    metadata: {
+      aceita_proposta: false,
+      detalhes_anuncio: {
+        defeitos: ["Marcas no backplate", "Contato vendedor@exemplo.test"],
+        reparos: ["Troca de ventoinha"],
+        acessorios: ["Caixa original"],
+        nota_fiscal: "sim",
+        garantia: "não deve ser exposta",
+      },
+    },
+  };
+
+  const modelo = mapearDadosModeloApi(produtoComCompatibilidade);
+  const anuncio = mapearOfertaProduto(ofertaComDetalhes, produtoComCompatibilidade);
+  expect(modelo.compatibilidadeGpu).toEqual({
+    potenciaMinimaFonteW: 550,
+    conectoresRequeridos: ["8 pinos"],
+    comprimentoMm: 242,
+  });
+  expect(anuncio.detalhesAnuncio).toEqual({
+    defeitos: ["Marcas no backplate"],
+    reparos: ["Troca de ventoinha"],
+    acessorios: ["Caixa original"],
+    notaFiscal: "sim",
+  });
+  expect(anuncio.aceitaProposta).toBe(false);
+  expect(JSON.stringify(anuncio)).not.toMatch(/vendedor@exemplo\.test|garantia/i);
 });
 
 test("valida e mapeia regras de preço, pagamentos e prazos da API", () => {

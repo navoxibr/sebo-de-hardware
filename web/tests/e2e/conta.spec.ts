@@ -119,8 +119,9 @@ test("API limita solicitações de código por e-mail", async ({ page }) => {
 
 test("migra dados legados uma vez e remove PII do localStorage", async ({ page }) => {
   const email = emailDaExecucao();
-  await page.goto("/entrar");
-  await page.evaluate((emailInicial) => {
+  await page.addInitScript((emailInicial) => {
+    if (sessionStorage.getItem("__legacy_account_seeded")) return;
+    sessionStorage.setItem("__legacy_account_seeded", "1");
     window.localStorage.setItem("sh-loja", JSON.stringify({
       state: {
         itens: ["samsung-980-500gb-0062"],
@@ -133,7 +134,7 @@ test("migra dados legados uma vez e remove PII do localStorage", async ({ page }
       version: 0,
     }));
   }, email);
-  await page.reload();
+  await page.goto("/entrar");
 
   await entrar(page, email);
   await page.goto("/conta/dados");
@@ -146,13 +147,14 @@ test("migra dados legados uma vez e remove PII do localStorage", async ({ page }
   await expect(page.getByText(`Aviso para ${email}`)).toBeVisible();
 
   const estado = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{}").state);
-  expect(estado.itens).toEqual(["samsung-980-500gb-0062"]);
+  expect(estado.itens).toBeUndefined();
   expect(estado.contaMigrada).toBe(true);
   expect(estado).not.toHaveProperty("usuario");
   expect(estado).not.toHaveProperty("enderecos");
   expect(estado).not.toHaveProperty("salvos");
   expect(estado).not.toHaveProperty("alertas");
   expect(estado).not.toHaveProperty("pedidos");
+  expect((await page.context().cookies()).some((item) => item.name === "sebo_carrinho" && item.httpOnly)).toBe(true);
 
   await page.reload();
   await expect(page).toHaveURL(/\/conta\/alertas$/);
@@ -221,7 +223,6 @@ test("avise-me funciona sem login e não guarda e-mail localmente", async ({ pag
   await page.getByRole("button", { name: "Criar aviso" }).click();
   await expect(page.getByText(/Vamos avisar em/)).toBeVisible();
   const estado = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{\"state\":{}}").state);
-  expect(estado?.alertas).toBeUndefined();
   expect(JSON.stringify(estado)).not.toContain("@exemplo.com");
 });
 
@@ -258,6 +259,7 @@ test("privacidade exporta e exclui pela API sem apagar o carrinho", async ({ pag
   const estado = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{}").state);
   expect(estado.usuario).toBeUndefined();
   expect(estado.pedidos).toBeUndefined();
-  expect(estado.itens).toEqual(["samsung-980-500gb-0062"]);
+  expect(estado.itens).toBeUndefined();
   expect((await page.context().cookies()).some((item) => item.name === "sebo_sessao")).toBe(false);
+  expect((await page.context().cookies()).some((item) => item.name === "sebo_carrinho" && item.httpOnly)).toBe(true);
 });

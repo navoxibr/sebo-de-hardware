@@ -35,4 +35,18 @@ export async function preencherEntrega(page: Page) {
   await page.getByLabel("CEP").fill("01310100");
   await expect(page.getByLabel("Endereço", { exact: true })).toHaveValue("Avenida Paulista");
   await page.getByLabel("Número").fill("100");
+  const grupos = page.getByRole("radiogroup", { name: /Entrega de/ });
+  await expect.poll(async () => (await grupos.count()) > 0 || (await page.getByText("Envio direto", { exact: true }).count()) > 0).toBe(true);
+  const quantidade = await grupos.count();
+  if (quantidade === 0) {
+    await expect(page.getByText("Envio direto", { exact: true }).first()).toBeVisible();
+    return;
+  }
+  await expect(grupos.first()).toBeVisible();
+  for (let indice = 0; indice < quantidade; indice += 1) {
+    const resposta = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
+    await grupos.nth(indice).getByRole("radio").first().click();
+    await resposta;
+    await expect(grupos.nth(indice)).toBeVisible();
+  }
 }
