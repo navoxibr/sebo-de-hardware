@@ -105,7 +105,7 @@ test.describe("carrinho e checkout", () => {
   test("CPF inválido avisa e o erro some quando corrige", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
-    await expect(page).toHaveURL(/\/checkout$/);
+    await expect(page).toHaveURL(/\/checkout\/direto$/);
     const cpf = page.getByLabel("CPF");
     await cpf.fill("11111111111");
     await cpf.blur();
@@ -113,6 +113,32 @@ test.describe("carrinho e checkout", () => {
     await cpf.fill("52998224725");
     await expect(page.locator("#cpf-erro")).toHaveCount(0);
     await expect(cpf).toHaveValue("529.982.247-25");
+  });
+
+  test("comprar agora usa só a peça do anúncio e preserva o carrinho existente", async ({ page, context }) => {
+    await adicionarAoCarrinho(page);
+    await page.goto("/p/kingston-a400-240gb-0049");
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await expect(page).toHaveURL(/\/checkout\/direto$/);
+    await expect(page.getByText(/Compra direta: só esta peça entra no pedido/)).toBeVisible();
+
+    const carrinhos = await page.evaluate(async () => {
+      const direto = await (await fetch("/api/checkout/compra-direta", { cache: "no-store" })).json();
+      const normal = await (await fetch("/api/carrinho", { cache: "no-store" })).json();
+      return { direto: direto.itens.map((item: { slug: string }) => item.slug), normal: normal.itens.map((item: { slug: string }) => item.slug) };
+    });
+    expect(carrinhos.direto).toEqual(["kingston-a400-240gb-0049"]);
+    expect(carrinhos.normal).toEqual(["samsung-980-500gb-0062"]);
+    expect(await context.cookies()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "sebo_compra_direta", httpOnly: true, path: "/api", sameSite: "Lax" }),
+    ]));
+
+    await preencherEntrega(page);
+    await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    const itensRestantes = await page.evaluate(async () => (await (await fetch("/api/carrinho", { cache: "no-store" })).json()).itens.map((item: { slug: string }) => item.slug));
+    expect(itensRestantes).toEqual(["samsung-980-500gb-0062"]);
+    expect((await context.cookies()).some((cookie) => cookie.name === "sebo_compra_direta")).toBe(false);
   });
 
   test("CEP desconhecido avisa e permite preencher à mão", async ({ page }) => {
@@ -134,6 +160,61 @@ test.describe("carrinho e checkout", () => {
     await expect(page.getByText("Cupom BEMVINDO aplicado: R$ 20 de desconto.")).toBeVisible();
   });
 
+  test("cotação com uma opção mostra envio direto sem seletor", async ({ page }) => {
+    await page.route("**/api/checkout/cotacao", async (route) => {
+      const resposta = await route.fetch();
+      const cotacao = await resposta.json() as {
+        grupos: { opcoes: { id: string; valor: number }[]; selecionada?: string }[];
+        totais: { subtotal: number; frete: number | null; desconto: number; total: number | null };
+        pronta: boolean;
+      };
+      const unica = cotacao.grupos[0].opcoes[0];
+      cotacao.grupos[0].opcoes = [unica];
+      cotacao.grupos[0].selecionada = unica.id;
+      cotacao.totais.frete = unica.valor;
+      cotacao.totais.total = cotacao.totais.subtotal + unica.valor - cotacao.totais.desconto;
+      cotacao.pronta = true;
+      await route.fulfill({ response: resposta, json: cotacao });
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await expect(page.getByRole("radiogroup", { name: /Entrega de/ })).toHaveCount(0);
+    await expect(page.getByText("Envio direto", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Finalizar compra · R\$/ })).toBeEnabled();
+  });
+
+  test("cotação só com Pix esconde cupom e outros meios", async ({ page }) => {
+    await page.route("**/api/checkout/cotacao", async (route) => {
+      const resposta = await route.fetch();
+      const cotacao = await resposta.json() as { meiosDisponiveis: string[]; promocoesAtivas: boolean };
+      cotacao.meiosDisponiveis = ["pix"];
+      cotacao.promocoesAtivas = false;
+      await route.fulfill({ response: resposta, json: cotacao });
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await expect(page.getByRole("radio", { name: /Pix/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Boleto/ })).toHaveCount(0);
+    await expect(page.getByLabel("Cupom de desconto")).toHaveCount(0);
+  });
+
+  test("API anuncia cartão, mas o checkout mantém o cartão bloqueado sem gateway", async ({ page }) => {
+    await page.route("**/api/checkout/cotacao", async (route) => {
+      const resposta = await route.fetch();
+      const cotacao = await resposta.json() as { meiosDisponiveis: string[]; cartaoDisponivel: boolean };
+      cotacao.meiosDisponiveis = ["pix", "cartao"];
+      cotacao.cartaoDisponivel = false;
+      await route.fulfill({ response: resposta, json: cotacao });
+    });
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await expect(page.getByRole("radio", { name: /Cartão de crédito.*Em breve/ })).toBeDisabled();
+    await expect(page.getByLabel(/Número do cartão|Validade|Código de segurança|Nome no cartão/)).toHaveCount(0);
+  });
+
   test("compra completa com Pix gera pedido, QR e esvazia o carrinho", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
@@ -142,6 +223,7 @@ test.describe("carrinho e checkout", () => {
     await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
     await expect(visivel(page, "h1")).toHaveText("Obrigado, Ana!");
     await expect(page.getByText("Pague com Pix")).toBeVisible();
+    await expect(page.getByText(/Vence em .*horário local/)).toBeVisible();
     await expect(page.locator("svg title")).toHaveCount(1);
     await page.getByRole("button", { name: "Outro" }).click();
     await page.getByRole("button", { name: "Enviar resposta" }).click();
@@ -153,13 +235,47 @@ test.describe("carrinho e checkout", () => {
     expect(estado.pedidos).toBeUndefined();
   });
 
+  test("contagem do Pix recalcula pela expiração ao voltar à aba", async ({ page }) => {
+    await page.goto(PECA_DISPONIVEL);
+    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await preencherEntrega(page);
+    await page.getByRole("button", { name: /Finalizar compra · R\$/ }).click();
+    await expect(page).toHaveURL(/\/pedido\/.+\/obrigado$/);
+    await expect(page.getByText(/Pague em até/)).toBeVisible();
+
+    const expiraEm = await page.evaluate(async () => {
+      const id = location.pathname.match(/pedido\/([^/]+)/)?.[1];
+      if (!id) throw new Error("O pedido não está na URL.");
+      const resposta = await fetch(`/api/pedidos/${encodeURIComponent(id)}`);
+      const pedido = await resposta.json() as { pix?: { expiraEm: string } };
+      if (!pedido.pix) throw new Error("A API não devolveu o prazo do Pix.");
+      return pedido.pix.expiraEm;
+    });
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    const exibido = await page.getByText(/Pague em até/).innerText();
+    const tempo = exibido.match(/(\d{2}):(\d{2}):(\d{2})/);
+    const segundosExibidos = tempo ? Number(tempo[1]) * 3600 + Number(tempo[2]) * 60 + Number(tempo[3]) : NaN;
+    const segundosCorretos = await page.evaluate((data) => Math.ceil((Date.parse(data) - Date.now()) / 1000), expiraEm);
+    expect(Math.abs(segundosExibidos - segundosCorretos)).toBeLessThanOrEqual(1);
+  });
+
   test("cartão fica indisponível sem gateway e a loja não pede PAN nem CVV", async ({ page }) => {
     await page.goto(PECA_DISPONIVEL);
     await page.getByRole("button", { name: "Comprar agora" }).click();
     await preencherEntrega(page);
     await expect(page.getByRole("radio", { name: /Cartão de crédito/ })).toBeDisabled();
     await expect(page.getByLabel(/Número do cartão|Validade|Código de segurança|Nome no cartão/)).toHaveCount(0);
-    await expect(page.getByText(/gateway seguro não estiver configurado/)).toBeVisible();
+    await expect(page.getByText(/O cartão estará disponível quando houver uma integração segura/)).toBeVisible();
     const resposta = await page.evaluate(async () => {
       const retorno = await fetch("/api/pedidos", {
         method: "POST",
@@ -274,8 +390,8 @@ test.describe("carrinho e checkout", () => {
   });
 
   test("peça que some ao confirmar o pedido é removida e o total se atualiza", async ({ page }) => {
-    await page.goto(PECA_DISPONIVEL);
-    await page.getByRole("button", { name: "Comprar agora" }).click();
+    await adicionarAoCarrinho(page);
+    await page.getByRole("dialog").getByRole("link", { name: "Finalizar compra" }).click();
     await preencherEntrega(page);
     await page.route("**/api/pedidos", (route) => route.fulfill({
       status: 409,
