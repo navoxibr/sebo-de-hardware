@@ -1,6 +1,6 @@
 # Relatório de qualidade (v3, "Balcão técnico")
 
-O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas de checkout foram atualizados em 20/12/2026.
+O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next build` + `next start`), Chromium headless. Build, lint, typecheck, e2e e capturas foram atualizados em 20/12/2026; a rodada consolidada mais recente passou com 122/122 testes no card #26.
 
 ## Testes automatizados
 `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` e `pnpm test:e2e` passaram; 118/118 testes na rodada final após o card #25.
@@ -18,8 +18,9 @@ O Lighthouse abaixo foi medido em 18/12/2026 sobre o build de produção (`next 
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas públicas e 9 rotas/estados da conta em desktop e mobile; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
 
 ## Acessibilidade
-0 violações do axe nas 26 rotas/estados em desktop e mobile (52 verificações) na rodada final. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
+0 violações do axe nas 29 rotas/estados em desktop e mobile (58 verificações) na rodada final do card #26. No Base UI, o guarda de foco interno (`aria-hidden-focus`) é falso positivo conhecido e fica desligado só no teste de estados abertos. A análise dos estados abertos aguarda 250 ms para não medir a transição da gaveta de filtros no meio do fade.
 
+As capturas anteriores incluem 27 estados em cada viewport de 375, 768 e 1440 px (81 capturas principais) e o vídeo em `docs/video/fluxo-de-compra.webm`. O card #26 acrescenta capturas focadas de formulário, revisão, status, repasse e ajuda nos mesmos viewports, detalhadas abaixo. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 O script percorreu e capturou 27 estados em cada viewport de 375, 768 e 1440 px (81 capturas principais) em `docs/screenshots`, e gerou o fluxo em `docs/video/fluxo-de-compra.webm`. A rodada inclui conta, lista e detalhe dos pedidos, abertura de disputa, `/compra-protegida`, `/como-testamos`, `/ajuda`, `/termos`, `/privacidade`, carrinho, checkout e confirmação de pedido. O build ainda avisa que não encontrou valores de fallback da Mozilla Headline; a fonte principal carregou em 200 no Chromium.
 - Acessibilidade (axe, WCAG 2.2 AA + boas práticas): 17 rotas em desktop e mobile, além de checkout direto cotado nos dois tamanhos; gaveta, popover, mega-menu e mini-carrinho. O ViaCEP é simulado nos testes.
 
@@ -89,6 +90,7 @@ Fundo branco; logo oficial em SVG; Mozilla Headline nos títulos; botões e camp
 
 - Card #18: CPF, alternância para modo vendedor na mesma conta, KYC pendente/em análise/aprovado/reprovado, bloqueios de publicar/sacar e upload com validação de tipo e limite. Os testes consolidados da rodada do card #25 passaram; a integração continua aguardando Back #1/#38 e não foi testada na API real.
 - Card #25: área de vendas, custódia, PII só após pagamento, três fotos antes da postagem e etiqueta local conferidos nos 118 e2e, 52 varreduras axe e seis capturas. A API de vendas do seller, fotos persistidas, shipment e etiqueta de transportadora aguardam Back #46; custódia/entrega/disputa aguardam Back #6/#8. API real não testada.
+- Card #26: formulário e revisão de disputa, os cinco motivos, requisitos de evidência, validação de assinatura, resultados e bloqueio de repasse cobertos na suíte final com 122 e2e; axe sem violações em 29 rotas/estados × desktop/mobile (58 verificações). Capturas de formulário, revisão, estados da disputa, repasse e ajuda em 375/768/1440 px. Em Chrome DevTools, Slow 3G + CPU 4× e MP4 de 16 MB em memória: remover durante envio cancelou o POST (`net::ERR_ABORTED`) e limpou o estado de progresso. O seletor de arquivo do DevTools recusou o arquivo local por limite de raiz; E2E cobriu upload, falha e nova tentativa. Sem endpoint de disputa no snapshot do Back `origin/dev`; contrato e mock não são integração real. Impeccable CLI indisponível; revisão manual de `shape`/`harden` registrada.
 - Textos legais e canal de atendimento dependem do cliente; o endpoint de regras e o fluxo real de custódia/contestação aguardam Back #36 e #15. Cidade/UF e data de conta do vendedor aguardam perfil público no Back (#35 e #48). O endpoint de denúncia aguarda Back #12 e #48; o modo mock não persiste relatos. A integração HTTP continua sem validação contra API real por falta de credenciais e catálogo de homologação.
 
 ## Card #19 — home e busca de GPUs

@@ -170,6 +170,14 @@ A prévia parte da tela de pedidos existente e mostra a hierarquia da conta, do 
 ![Prévia do detalhe de uma venda](docs/referencias/minhas-vendas-detalhe.png)
 
 As referências mantêm o cabeçalho e a navegação da conta. Na lista, cada venda é uma linha com produto, estado, próximo passo e prazo, ordenada pela postagem que vence primeiro. No detalhe, o resumo do produto vem antes da custódia; etiqueta, endereço e fotos ficam em seções abertas, com as fotos exigidas antes de marcar o envio. A ramificação “Em disputa” é uma alternativa após “Entregue”, separada de “Concluído”. Endereço e dados do comprador só aparecem depois do pagamento. Os tokens existentes continuam iguais.
+
+## Referências do card #26
+
+![Prévia do status da disputa no pedido](docs/referencias/disputa-status.png)
+
+![Prévia do repasse bloqueado para o vendedor](docs/referencias/disputa-repasse-bloqueado.png)
+
+As prévias usam somente cores, fontes e raios existentes. O status mostra as quatro etapas da disputa; no mobile, a lista quebra em duas colunas para manter rótulos legíveis. A seção do vendedor destaca bloqueio, motivo e próximo passo; o valor mostrado é o registro de demonstração do mock. Resultado e valores de uma disputa real vêm da API.
 ## Prévia de composição da página do modelo
 
 ![Prévia gerada para orientar a página do modelo](docs/referencias/pagina-modelo-previa.png)

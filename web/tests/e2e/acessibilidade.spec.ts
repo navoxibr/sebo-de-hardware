@@ -153,6 +153,23 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
   };
   await page.route(`**/api/conta/pedidos/${pedido.id}`, (route) => route.fulfill({ json: pedido }));
   const novasRotas = [`/conta/pedidos/${pedido.id}`, `/conta/pedidos/${pedido.id}/disputa`];
+  const pedidoDisputado: Pedido = {
+    ...pedido,
+    id: "pedido-acessibilidade-disputa",
+    acompanhamento: {
+      ...pedido.acompanhamento!,
+      estado: "em_disputa",
+      disputa: {
+        estado: "em_analise",
+        criadaEm: "2026-12-20T10:15:00.000Z",
+        motivo: "item_diferente",
+        descricao: "O item recebido não corresponde ao anúncio.",
+        anexos: [{ id: "anexo-axe", nome: "abertura.mp4", tipo: "video/mp4", tamanho: 12000 }],
+      },
+    },
+  };
+  await page.route(`**/api/conta/pedidos/${pedidoDisputado.id}`, (route) => route.fulfill({ json: pedidoDisputado }));
+  novasRotas.push(`/conta/pedidos/${pedidoDisputado.id}`);
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     for (const rota of [...rotasConta, ...novasRotas]) {

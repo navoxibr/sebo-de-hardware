@@ -6,6 +6,7 @@ import { Check, ChevronRight, Copy } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmarRecebimento } from "@/components/pedido/confirmar-recebimento";
 import { LinhaDoTempoPedido } from "@/components/pedido/linha-do-tempo";
+import { StatusDisputa } from "@/components/pedido/status-disputa";
 import type { Pedido, ResumoPedido } from "@/lib/api/checkout/contrato";
 import { estadoInicialPedido, estadoPedidoRotulo, podeAbrirDisputa, urlRastreioSegura } from "@/lib/pedido";
 import { formatarData, formatarPreco } from "@/lib/format";
@@ -118,6 +119,8 @@ export function DetalhePedido({ id }: { id: string }) {
         <h2 className="mt-2 flex flex-wrap items-center gap-3 text-h2">Pedido #{pedido.id} <Status pedido={pedido} /></h2>
         <p className="text-sm text-tinta-suave">Feito em {formatarData(pedido.criadoEm)}</p>
       </div>
+
+        {pedido.acompanhamento?.disputa ? <StatusDisputa disputa={pedido.acompanhamento.disputa} demonstracao={pedido.demonstracao} /> : null}
 
       <LinhaDoTempoPedido pedido={pedido} />
 

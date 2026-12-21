@@ -10,7 +10,9 @@ export const ROTULOS_ESTADO_PEDIDO: Record<string, string> = {
 };
 
 export type EstadoPedido = keyof typeof ROTULOS_ESTADO_PEDIDO | (string & {});
-export type MotivoDisputa = "produto_com_defeito" | "diferente_do_anunciado" | "pedido_incompleto" | "outro";
+export type MotivoDisputa = "item_diferente" | "defeito_nao_declarado" | "item_faltando" | "avaria_no_transporte" | "nao_recebido";
+export type EstadoDisputa = "aberta" | "em_analise" | "aguardando_resposta" | "decidida" | (string & {});
+export type ResultadoDisputa = "reembolso_integral" | "reembolso_parcial" | "sem_reembolso";
 
 export interface EventoPedido {
   estado: EstadoPedido;
@@ -31,6 +33,35 @@ export interface AnexoDisputa {
   tamanho: number;
 }
 
+export interface ResultadoDetalheDisputa {
+  decisao: ResultadoDisputa;
+  resumo: string;
+  decididaEm: string;
+  valores: {
+    reembolsoComprador: number;
+    freteRetorno: number;
+    custoAnalise: number;
+    repasseVendedor: number;
+  };
+}
+
+export interface DisputaPedido {
+  estado: EstadoDisputa;
+  criadaEm: string;
+  motivo: MotivoDisputa;
+  descricao: string;
+  anexos: AnexoDisputa[];
+  proximoPasso?: string;
+  resultado?: ResultadoDetalheDisputa;
+}
+
+export interface RepasseDisputa {
+  estado: "bloqueado" | "liberado" | "reembolsado";
+  motivo: string;
+  proximoPasso: string;
+  valorRetido: number;
+}
+
 export interface AcompanhamentoPedido {
   estado: EstadoPedido;
   historico: EventoPedido[];
@@ -39,12 +70,7 @@ export interface AcompanhamentoPedido {
   podeConfirmarRecebimento?: boolean;
   podeAbrirDisputa?: boolean;
   valorRetido?: number;
-  disputa?: {
-    criadaEm: string;
-    motivo: MotivoDisputa;
-    descricao: string;
-    anexos: AnexoDisputa[];
-  };
+  disputa?: DisputaPedido;
 }
 
 export const LIMITES_DISPUTA = {
@@ -55,11 +81,29 @@ export const LIMITES_DISPUTA = {
 } as const;
 
 export const MOTIVOS_DISPUTA: { valor: MotivoDisputa; rotulo: string }[] = [
-  { valor: "produto_com_defeito", rotulo: "Produto com defeito" },
-  { valor: "diferente_do_anunciado", rotulo: "Produto diferente do anunciado" },
-  { valor: "pedido_incompleto", rotulo: "Pedido incompleto" },
-  { valor: "outro", rotulo: "Outro motivo" },
+  { valor: "item_diferente", rotulo: "Item diferente do anúncio" },
+  { valor: "defeito_nao_declarado", rotulo: "Defeito não declarado" },
+  { valor: "item_faltando", rotulo: "Item faltando" },
+  { valor: "avaria_no_transporte", rotulo: "Avaria no transporte" },
+  { valor: "nao_recebido", rotulo: "Não recebi o pedido" },
 ];
+
+export const ROTULOS_ESTADO_DISPUTA: Record<string, string> = {
+  aberta: "Aberta",
+  em_analise: "Em análise",
+  aguardando_resposta: "Aguardando resposta",
+  decidida: "Decidida",
+};
+
+export const ROTULOS_RESULTADO_DISPUTA: Record<ResultadoDisputa, string> = {
+  reembolso_integral: "Reembolso integral ao comprador",
+  reembolso_parcial: "Reembolso parcial ao comprador",
+  sem_reembolso: "Sem reembolso ao comprador",
+};
+
+export function rotuloMotivoDisputa(motivo: MotivoDisputa): string {
+  return MOTIVOS_DISPUTA.find((opcao) => opcao.valor === motivo)?.rotulo ?? "Motivo informado na disputa";
+}
 
 export function estadoInicialPedido(statusPagamento: string): EstadoPedido {
   if (statusPagamento === "pago") return "pago";
@@ -103,6 +147,43 @@ export function validarAnexoDisputa(arquivo: Pick<File, "name" | "type" | "size"
   if (arquivo.size > LIMITES_DISPUTA.maxBytesPorArquivo) return "Cada arquivo pode ter até 50 MB.";
   if (arquivo.name.length > 180) return "O nome do arquivo é muito longo.";
   return undefined;
+}
+
+export function validarEvidenciasPorMotivo(
+  motivo: MotivoDisputa,
+  anexos: readonly Pick<AnexoDisputa, "tipo">[],
+): string | undefined {
+  const fotos = anexos.filter((anexo) => ["image/jpeg", "image/png", "image/webp"].includes(anexo.tipo));
+  const videos = anexos.filter((anexo) => anexo.tipo === "video/mp4");
+  if (motivo === "item_diferente") {
+    if (videos.length === 0) return "Envie um vídeo MP4 contínuo da abertura da embalagem.";
+    if (videos.length > 1) return "Envie um único vídeo contínuo da abertura da embalagem.";
+  }
+  if (motivo === "defeito_nao_declarado" && anexos.length === 0) {
+    return "Envie ao menos uma foto ou um vídeo que mostre o defeito.";
+  }
+  if (motivo === "item_faltando" && fotos.length < 2) {
+    return "Envie duas fotos: uma da embalagem e outra do conteúdo recebido.";
+  }
+  if (motivo === "avaria_no_transporte" && fotos.length < 2) {
+    return "Envie duas fotos: uma da embalagem e outra do item avariado.";
+  }
+  return undefined;
+}
+
+export async function validarConteudoAnexoDisputa(arquivo: Pick<File, "type" | "slice">): Promise<string | undefined> {
+  const bytes = new Uint8Array(await arquivo.slice(0, 12).arrayBuffer());
+  const ascii = (inicio: number, fim: number) => String.fromCharCode(...bytes.slice(inicio, fim));
+  const valido = arquivo.type === "image/jpeg"
+    ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    : arquivo.type === "image/png"
+      ? [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, indice) => bytes[indice] === byte)
+      : arquivo.type === "image/webp"
+        ? ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP"
+        : arquivo.type === "video/mp4"
+          ? ascii(4, 8) === "ftyp"
+          : false;
+  return valido ? undefined : "O arquivo não corresponde ao formato escolhido. Selecione outro arquivo.";
 }
 
 export function eventosDoPedido(pedido: {
