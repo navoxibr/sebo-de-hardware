@@ -14,18 +14,6 @@ const estado = (extra = {}) =>
     version: 0,
   });
 
-const PEDIDO = {
-  id: "SH8K2M4ABC123",
-  criadoEm: "2026-12-17T15:00:00.000Z",
-  pagamento: "pix",
-  envio: "pac",
-  itens: [{ slug: DISP, nome: "Samsung 980 500GB", valor: 14900 }],
-  totais: { subtotal: 14900, frete: 2890, desconto: 0, total: 17790 },
-  contato: { email: "ana@exemplo.com", nome: "Ana Souza" },
-  endereco: "Avenida Paulista, 100 · Bela Vista, São Paulo/SP · CEP 01310-100",
-  status: "aguardando-pagamento",
-};
-
 const PAGINAS = [
   ["home", "/"],
   ["categorias", "/categorias"],
@@ -35,7 +23,6 @@ const PAGINAS = [
   ["produto-vendido", "/p/fortrek-ps-500w-0079"],
   ["carrinho", "/carrinho", { itens: [DISP] }],
   ["checkout", "/checkout", { itens: [DISP] }],
-  ["obrigado", `/pedido/${PEDIDO.id}/obrigado`, { pedidos: [PEDIDO], usuario: { email: "ana@exemplo.com", nome: "Ana Souza" } }],
   ["entrar", "/entrar"],
   ["como-testamos", "/como-testamos"],
   ["compra-protegida", "/compra-protegida"],
@@ -54,6 +41,22 @@ const viacep = (page) =>
     r.fulfill({ json: { logradouro: "Avenida Paulista", bairro: "Bela Vista", localidade: "São Paulo", uf: "SP" } }),
   );
 
+async function preencherCheckout(page) {
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Nome completo").fill("Ana Souza");
+  await page.getByLabel("CPF").fill("52998224725");
+  await page.getByLabel("CEP").fill("01310100");
+  await page.getByLabel("Número").fill("100");
+  const grupos = page.getByRole("radiogroup", { name: /Entrega de/ });
+  await grupos.first().waitFor({ state: "visible" });
+  for (let indice = 0; indice < await grupos.count(); indice += 1) {
+    const resposta = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
+    await grupos.nth(indice).getByRole("radio").first().click();
+    await resposta;
+    await grupos.nth(indice).waitFor({ state: "visible" });
+  }
+}
+
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 
 for (const [largura, altura] of TAMANHOS) {
@@ -62,8 +65,17 @@ for (const [largura, altura] of TAMANHOS) {
     const page = await ctx.newPage();
     await page.addInitScript((v) => localStorage.setItem("sh-loja", v), estado(loja));
     await page.goto(BASE + rota, { waitUntil: "networkidle" });
+    if (rota === "/checkout") await preencherCheckout(page);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `docs/screenshots/${nome}-${largura}.png`, fullPage: true });
+    if (rota === "/checkout") {
+      await page.getByRole("button", { name: /Finalizar compra · R\$/ }).click();
+      await page.waitForURL(/\/pedido\/.+\/obrigado$/);
+      await page.getByRole("heading", { name: /Obrigado/ }).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "Pague com Pix" }).waitFor({ state: "visible" });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `docs/screenshots/obrigado-${largura}.png`, fullPage: true });
+    }
     await page.close();
   }
 
@@ -101,7 +113,7 @@ for (const [largura, altura] of TAMANHOS) {
   }
   await conta.close();
   await ctx.close();
-  console.log(`screenshots ${largura}px: ${PAGINAS.length + 6}`);
+  console.log(`screenshots ${largura}px: ${PAGINAS.length + 7}`);
 }
 
 // Vídeo do fluxo de compra completo
@@ -133,9 +145,19 @@ await page.getByLabel("CPF").fill("52998224725");
 await page.getByLabel("CEP").fill("01310100");
 await pausa(1000);
 await page.getByLabel("Número").fill("100");
+const gruposFrete = page.getByRole("radiogroup", { name: /Entrega de/ });
+await gruposFrete.first().waitFor({ state: "visible" });
+for (let indice = 0; indice < await gruposFrete.count(); indice += 1) {
+  const resposta = page.waitForResponse((item) => item.url().includes("/api/checkout/cotacao") && item.request().method() === "POST");
+  await gruposFrete.nth(indice).getByRole("radio").first().click();
+  await resposta;
+  await gruposFrete.nth(indice).waitFor({ state: "visible" });
+}
 await pausa(800);
 await page.getByRole("button", { name: /Finalizar compra ·/ }).click();
 await page.waitForURL(/obrigado/);
+await page.getByRole("heading", { name: /Obrigado/ }).waitFor({ state: "visible" });
+await page.getByRole("heading", { name: "Pague com Pix" }).waitFor({ state: "visible" });
 await pausa(2500);
 const caminho = await page.video().path();
 await ctx.close();

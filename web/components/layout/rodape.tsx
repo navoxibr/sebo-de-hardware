@@ -45,7 +45,7 @@ export async function Rodape() {
           ))}
         </div>
         <p className="mt-10 border-t border-border pt-6 text-sm text-tinta-suave">
-          Pix com {Math.round(regras.descontoPix * 100)}% de desconto e cartão em até {regras.parcelas.at(-1)?.quantidade ?? 1}×. Consulte as condições de juros no produto. Todos os preços em reais.
+          Pix com {Math.round(regras.descontoPix * 100)}% de desconto. Os meios e condições disponíveis aparecem no checkout. Todos os preços em reais.
         </p>
       </div>
     </footer>

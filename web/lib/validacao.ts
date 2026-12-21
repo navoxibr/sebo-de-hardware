@@ -12,21 +12,6 @@ export function cpfValido(valor: string): boolean {
   return digito(9) === Number(d[9]) && digito(10) === Number(d[10]);
 }
 
-export function luhnValido(valor: string): boolean {
-  const d = valor.replace(/\D/g, "");
-  if (d.length < 13 || d.length > 19) return false;
-  let soma = 0;
-  for (let i = 0; i < d.length; i++) {
-    let n = Number(d[d.length - 1 - i]);
-    if (i % 2 === 1) {
-      n *= 2;
-      if (n > 9) n -= 9;
-    }
-    soma += n;
-  }
-  return soma % 10 === 0;
-}
-
 const obrigatorio = (m: string) => z.string().trim().min(1, m);
 
 export const esquemaCheckout = z
@@ -41,22 +26,9 @@ export const esquemaCheckout = z
     bairro: obrigatorio("Digite o bairro."),
     cidade: obrigatorio("Digite a cidade."),
     uf: z.string().length(2, "Use a sigla do estado, como SP."),
-    envio: z.enum(["pac", "sedex"]),
     pagamento: z.enum(["pix", "cartao", "boleto"]),
-    cartaoNumero: z.string().optional(),
-    cartaoValidade: z.string().optional(),
-    cartaoCvv: z.string().optional(),
-    cartaoNome: z.string().optional(),
     parcelas: z.string().optional(),
   })
-  .superRefine((v, ctx) => {
-    if (v.pagamento !== "cartao") return;
-    const erro = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
-    if (!luhnValido(v.cartaoNumero ?? "")) erro("cartaoNumero", "Número do cartão inválido.");
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(v.cartaoValidade ?? "")) erro("cartaoValidade", "Use o formato MM/AA.");
-    if (!/^\d{3,4}$/.test(v.cartaoCvv ?? "")) erro("cartaoCvv", "Código de 3 ou 4 números.");
-    if (!(v.cartaoNome ?? "").trim()) erro("cartaoNome", "Digite o nome como está no cartão.");
-  });
 
 export type DadosCheckout = z.infer<typeof esquemaCheckout>;
 
