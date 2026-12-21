@@ -15,17 +15,17 @@ import { ResumoPedido } from "./resumo-pedido";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
 import { useCep } from "@/hooks/use-cep";
 import { useLoja } from "@/lib/carrinho";
-import { REGRAS } from "@/lib/config";
 import { formatarCep, formatarCpf, formatarPreco } from "@/lib/format";
-import { CUPONS, FRETES, calcularTotais, gerarIdPedido, type FormaEnvio, type Pagamento } from "@/lib/pedido";
-import { precoPix, valorParcela } from "@/lib/preco";
+import { CUPONS, FRETES, calcularTotais, gerarIdPedido, type FormaEnvio, type Pagamento, type Totais } from "@/lib/pedido";
+import { parcelasParaTotal } from "@/lib/api/precificar";
+import type { Regras } from "@/lib/api/regras";
 import { esquemaCheckout, type DadosCheckout } from "@/lib/validacao";
 import { produtoEstaDisponivel, type Produto } from "@/lib/types";
 
 const opcao =
   "flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-papel p-4 has-data-checked:border-2 has-data-checked:border-petroleo";
 
-export function Formulario() {
+export function Formulario({ regras }: { regras: Regras }) {
   const router = useRouter();
   const slugs = useLoja((s) => s.itens);
   const registrarPedido = useLoja((s) => s.registrarPedido);
@@ -49,12 +49,30 @@ export function Formulario() {
   } = useForm<DadosCheckout>({
     resolver: zodResolver(esquemaCheckout),
     mode: "onTouched",
-    defaultValues: { envio: "pac", pagamento: "pix", parcelas: "1", uf: "", complemento: "" },
+    defaultValues: {
+      envio: "pac",
+      pagamento: regras.meiosPagamento.includes("pix") ? "pix" : regras.meiosPagamento[0],
+      parcelas: String(regras.parcelas[0]?.quantidade ?? 1),
+      uf: "",
+      complemento: "",
+    },
   });
 
   const pagamento = useWatch({ control, name: "pagamento" }) as Pagamento;
   const envio = useWatch({ control, name: "envio" }) as FormaEnvio;
+  const quantidadeSelecionada = useWatch({ control, name: "parcelas" });
   const totais = calcularTotais(disponiveis, pagamento, envio, cupom);
+  const opcoesParcelas = parcelasParaTotal(totais.total, regras);
+  const parcelaSelecionada = opcoesParcelas.find((parcela) => parcela.quantidade === Number(quantidadeSelecionada));
+  const totalComJuros = pagamento === "cartao" && parcelaSelecionada
+    ? parcelaSelecionada.valor * parcelaSelecionada.quantidade
+    : totais.total;
+  const totaisComParcelas: Totais = {
+    ...totais,
+    juros: totalComJuros - totais.total,
+    total: totalComJuros,
+  };
+  const maiorParcela = regras.parcelas.at(-1);
 
   function aplicarCupom() {
     const codigo = cupomTexto.trim().toUpperCase();
@@ -92,13 +110,14 @@ export function Formulario() {
       criadoEm: new Date().toISOString(),
       pagamento: dados.pagamento,
       envio: dados.envio,
+      ...(dados.pagamento === "cartao" ? { parcelas: Number(dados.parcelas) } : {}),
       cupom,
       itens: disponiveis.map((p) => ({
         slug: p.slug,
         nome: `${p.marca} ${p.modelo}`,
-        valor: dados.pagamento === "pix" ? precoPix(p) : p.preco,
+        valor: dados.pagamento === "pix" ? p.precoPix : p.preco,
       })),
-      totais,
+      totais: totaisComParcelas,
       contato: { email: dados.email, nome: dados.nome },
       endereco: `${dados.rua}, ${dados.numero}${dados.complemento ? ` ${dados.complemento}` : ""} · ${dados.bairro}, ${dados.cidade}/${dados.uf} · CEP ${dados.cep}`,
       status: dados.pagamento === "cartao" ? "pago" : "aguardando-pagamento",
@@ -133,7 +152,7 @@ export function Formulario() {
           <span>Ver resumo do pedido</span>
           <span className="tabular-nums">{formatarPreco(totais.total)}</span>
         </summary>
-        <div className="mt-4"><ResumoPedido produtos={disponiveis} totais={totais} pagamento={pagamento} /></div>
+        <div className="mt-4"><ResumoPedido produtos={disponiveis} totais={totaisComParcelas} pagamento={pagamento} /></div>
       </details>
 
       <form onSubmit={handleSubmit(enviar)} noValidate aria-label="Finalizar compra" className="flex flex-col gap-10">
@@ -267,30 +286,30 @@ export function Formulario() {
             name="pagamento"
             render={({ field }) => (
               <RadioGroup value={field.value} onValueChange={field.onChange} className="gap-2" aria-label="Forma de pagamento">
-                <label className={opcao}>
+                {regras.meiosPagamento.includes("pix") ? <label className={opcao}>
                   <RadioGroupItem value="pix" />
                   <span className="flex-1">
                     <span className="block font-semibold">Pix</span>
-                    <span className="text-sm font-medium text-sucesso">{Math.round(REGRAS.descontoPix * 100)}% de desconto, aprovado na hora</span>
+                    <span className="text-sm font-medium text-sucesso">{Math.round(regras.descontoPix * 100)}% de desconto · conclua em até {regras.expiracaoPixHoras} h</span>
                   </span>
-                  <span className="font-semibold tabular-nums">{formatarPreco(disponiveis.reduce((n, p) => n + precoPix(p), 0))}</span>
-                </label>
-                <label className={opcao}>
+                  <span className="font-semibold tabular-nums">{formatarPreco(disponiveis.reduce((n, p) => n + p.precoPix, 0))}</span>
+                </label> : null}
+                {regras.meiosPagamento.includes("cartao") ? <label className={opcao}>
                   <RadioGroupItem value="cartao" />
                   <span className="flex-1">
                     <span className="block font-semibold">Cartão de crédito</span>
-                    <span className="text-sm text-tinta-suave">Em até {REGRAS.parcelasMax}× sem juros</span>
+                    <span className="text-sm text-tinta-suave">Em até {maiorParcela?.quantidade ?? 1}× {maiorParcela?.taxaJuros === 0 ? "sem juros" : "com juros"}</span>
                   </span>
                   <span className="font-semibold tabular-nums">{formatarPreco(disponiveis.reduce((n, p) => n + p.preco, 0))}</span>
-                </label>
-                <label className={opcao}>
+                </label> : null}
+                {regras.meiosPagamento.includes("boleto") ? <label className={opcao}>
                   <RadioGroupItem value="boleto" />
                   <span className="flex-1">
                     <span className="block font-semibold">Boleto</span>
-                    <span className="text-sm text-tinta-suave">Vence em 2 dias úteis</span>
+                    <span className="text-sm text-tinta-suave">Vence em {regras.vencimentoBoletoDiasUteis} dias úteis</span>
                   </span>
                   <span className="font-semibold tabular-nums">{formatarPreco(disponiveis.reduce((n, p) => n + p.preco, 0))}</span>
-                </label>
+                </label> : null}
               </RadioGroup>
             )}
           />
@@ -306,8 +325,8 @@ export function Formulario() {
               <Field>
                 <FieldLabel htmlFor="parcelas">Parcelas</FieldLabel>
                 <select id="parcelas" className="h-11 rounded-xl border border-input bg-papel px-4 text-sm" {...register("parcelas")}>
-                  {Array.from({ length: REGRAS.parcelasMax }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>{n}× de {formatarPreco(valorParcela(totais.total, n))} sem juros</option>
+                  {opcoesParcelas.map((parcela) => (
+                    <option key={parcela.quantidade} value={parcela.quantidade}>{parcela.quantidade}× de {formatarPreco(parcela.valor)} {parcela.taxaJuros === 0 ? "sem juros" : "com juros"}</option>
                   ))}
                 </select>
               </Field>
@@ -322,7 +341,7 @@ export function Formulario() {
               <Spinner data-icon="inline-start" /> Finalizando…
             </>
           ) : (
-            `Finalizar compra · ${formatarPreco(totais.total)}`
+            `Finalizar compra · ${formatarPreco(totaisComParcelas.total)}`
           )}
         </Button>
         <p className="text-sm text-tinta-suave">
@@ -332,7 +351,7 @@ export function Formulario() {
 
       <aside aria-label="Resumo do pedido" className="hidden h-fit rounded-bloco border border-border bg-papel p-6 lg:sticky lg:top-6 lg:block">
         <h2 className="font-sans! text-lg font-semibold">Resumo</h2>
-        <div className="mt-4"><ResumoPedido produtos={disponiveis} totais={totais} pagamento={pagamento} /></div>
+        <div className="mt-4"><ResumoPedido produtos={disponiveis} totais={totaisComParcelas} pagamento={pagamento} /></div>
       </aside>
     </div>
   );

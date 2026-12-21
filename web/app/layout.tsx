@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s | Sebo de Hardware",
   },
   description:
-    "Peças de informática usadas, testadas e com garantia. Compre placas de vídeo, processadores, memórias e SSDs por muito menos que novas.",
+    "Peças de informática usadas com ficha e testes informados pelo vendedor. Compare placas de vídeo, processadores, memórias e SSDs.",
 };
 
 export const viewport: Viewport = {

@@ -21,7 +21,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { CATEGORIAS, CONDICOES } from "@/lib/config";
 import { formatarData } from "@/lib/format";
-import { precoPix } from "@/lib/preco";
 
 export async function generateStaticParams() {
   const { itens } = await api.listar({ porPagina: 500 });
@@ -34,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
   if (!p) return { title: "Peça não encontrada" };
   return {
     title: `${p.marca} ${p.modelo}`,
-    description: `${p.marca} ${p.modelo} usada, condição ${CONDICOES[p.condicao].nome.toLowerCase()}, testada e com ${p.garantiaDias} dias de garantia.`,
+    description: `${p.marca} ${p.modelo} usada, condição ${CONDICOES[p.condicao].nome.toLowerCase()}, com testes informados pelo vendedor quando disponíveis.`,
   };
 }
 
@@ -56,7 +55,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
   const p = await api.buscarPorSlug(slug);
   if (!p) notFound();
   const categoria = CATEGORIAS.find((c) => c.slug === p.categoria)!;
-  const relacionados = await api.relacionados(p, 4);
+  const [relacionados, regras] = await Promise.all([api.relacionados(p, 4), api.regras()]);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -67,7 +66,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
     offers: {
       "@type": "Offer",
       priceCurrency: "BRL",
-      price: (precoPix(p) / 100).toFixed(2),
+      price: (p.precoPix / 100).toFixed(2),
       availability: p.status === "disponivel" ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
     },
   };
@@ -99,9 +98,9 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
               {p.status === "reservado" ? "Reservada" : p.status === "vendido" ? "Vendida" : "Peça única"}
             </span>
             <GuiaCondicao condicao={p.condicao} />
-            <SeloTestado />
+            {p.testes.length > 0 ? <SeloTestado /> : null}
           </div>
-          <BlocoCompra produto={p} />
+          <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} />
         </div>
       </div>
 
