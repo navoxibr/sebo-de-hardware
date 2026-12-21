@@ -1,13 +1,16 @@
 import type { Pedido } from "@/lib/api/checkout/contrato";
-import { eventosDoPedido, estadoPedidoRotulo } from "@/lib/pedido";
+import { eventosDoPedido, estadoPedidoRotulo, type EventoPedido } from "@/lib/pedido";
 import { formatarData } from "@/lib/format";
 
 export function LinhaDoTempoPedido({ pedido }: { pedido: Pedido }) {
-  const eventos = eventosDoPedido(pedido);
+  return <LinhaDoTempoEventos eventos={eventosDoPedido(pedido)} />;
+}
+
+export function LinhaDoTempoEventos({ eventos, titulo = "Acompanhamento", id = "acompanhamento-pedido" }: { eventos: EventoPedido[]; titulo?: string; id?: string }) {
   return (
-    <section aria-labelledby="acompanhamento-pedido" className="max-w-xl">
-      <h3 id="acompanhamento-pedido" className="text-lg font-semibold">Acompanhamento</h3>
-      <ol className="mt-4 flex flex-col" aria-label="Histórico do pedido">
+    <section aria-labelledby={id} className="max-w-xl">
+      <h3 id={id} className="text-lg font-semibold">{titulo}</h3>
+      <ol className="mt-4 flex flex-col" aria-label={titulo}>
         {eventos.map((evento, indice) => {
           const atual = indice === eventos.length - 1;
           return (

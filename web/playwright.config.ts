@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORTA = Number(process.env.PLAYWRIGHT_PORT) || 4700;
+const PORTA = Number(process.env.SEBO_PLAYWRIGHT_PORT ?? process.env.PLAYWRIGHT_PORT ?? 4700);
 
 /**
  * Suíte e2e sobre o build de produção. Rode `pnpm build` antes.
@@ -29,7 +29,13 @@ export default defineConfig({
   webServer: {
     command: `pnpm exec next start -p ${PORTA}`,
     url: `http://localhost:${PORTA}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      SEBO_EQUIPE_LOGIN_EMAIL: "equipe@teste.local",
+      SEBO_EQUIPE_LOGIN_SENHA: "credencial-de-equipe-e2e",
+      SEBO_EQUIPE_SESSAO_SEGREDO: "sebo-equipe-teste-segredo-local-com-mais-de-32-bytes",
+      SEBO_EQUIPE_LOGIN_NOME: "Equipe E2E",
+    },
   },
 });
