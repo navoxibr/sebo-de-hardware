@@ -1,6 +1,8 @@
 import { MapPin } from "lucide-react";
+import Link from "next/link";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Confianca } from "@/components/produto/confianca";
 import { Denunciar } from "@/components/produto/denunciar";
 import type { SeloAnuncio, VendedorProduto } from "@/lib/types";
 
@@ -55,7 +57,23 @@ export function VendidoPor({ vendedor, anuncioId, selo, previsualizacao = false 
         </div>
       </dl>
 
+      <Confianca selo={selo} />
+      {vendedor?.identificador ? <Link className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4" href={`/vendedor/${encodeURIComponent(vendedor.identificador.replace(/^@/, ""))}?aba=vendedor#avaliacoes`}>Ver perfil e avaliações</Link> : null}
       {!previsualizacao ? <div className="mt-2 flex justify-end"><Denunciar anuncioId={anuncioId} nomeAnuncio={nome} /></div> : null}
+      <Confianca selo={selo} />
+
+      {vendedor?.identificador ? (
+        <Link
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-petroleo underline underline-offset-4"
+          href={`/vendedor/${encodeURIComponent(vendedor.identificador.replace(/^@/, ""))}?aba=vendedor#avaliacoes`}
+        >
+          Ver perfil e avaliações
+        </Link>
+      ) : null}
+
+      <div className="mt-2 flex justify-end">
+        <Denunciar anuncioId={anuncioId} nomeAnuncio={nome} />
+      </div>
     </section>
   );
 }

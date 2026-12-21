@@ -166,4 +166,3 @@ test("envio rejeitado informa o erro e não guarda arquivo no localStorage", asy
   expect(estado).not.toContain("documento.png");
   expect(estado).not.toContain("selfie.png");
 });
-
