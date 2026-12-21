@@ -94,10 +94,20 @@ function mapearVendedor(oferta: OfertaApi): VendedorProduto | undefined {
   const nome = oferta.seller?.name?.trim();
   const id = oferta.seller?.id ?? oferta.seller_id;
   if (!nome || !id) return undefined;
+  const perfil = oferta.seller?.public_profile;
+  const apelido = paraTexto(perfil?.nickname);
+  const identificador = paraTexto(oferta.seller?.handle);
+  const cidade = paraTexto(perfil?.city);
+  const uf = paraTexto(perfil?.state)?.toUpperCase();
   return {
     id,
     nome,
-    ...(oferta.seller?.handle ? { slug: oferta.seller.handle } : {}),
+    ...(apelido ? { apelido } : {}),
+    ...(identificador ? { identificador, slug: identificador } : {}),
+    ...(cidade ? { cidade } : {}),
+    ...(uf ? { uf } : {}),
+    ...(perfil?.account_created_at ? { criadoEm: perfil.account_created_at } : {}),
+    ...(perfil?.person_type ? { tipoPessoa: perfil.person_type } : {}),
     ...(oferta.seller?.logo ? { logo: oferta.seller.logo } : {}),
   };
 }

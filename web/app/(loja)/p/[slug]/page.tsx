@@ -7,6 +7,7 @@ import { EtiquetaGarimpo } from "@/components/marca/etiqueta-garimpo";
 import { SeloTestado } from "@/components/marca/selo-testado";
 import { BlocoCompra } from "@/components/produto/bloco-compra";
 import { CardProduto } from "@/components/produto/card-produto";
+import { VendidoPor } from "@/components/produto/vendido-por";
 import { Galeria } from "@/components/produto/galeria";
 import { GuiaCondicao } from "@/components/produto/guia-condicao";
 import {
@@ -101,6 +102,7 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
             {p.testes.length > 0 ? <SeloTestado /> : null}
           </div>
           <BlocoCompra produto={p} prazoContestacaoDias={regras.prazoContestacaoDias} />
+          <VendidoPor vendedor={p.vendedor} anuncioId={p.id} selo={p.seloAnuncio} />
         </div>
       </div>
 
@@ -121,12 +123,15 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
           <TabsTrigger value="compat" className="flex-none px-4">Compatibilidade</TabsTrigger>
         </TabsList>
         <TabsContent value="ficha" className="pt-6">
+          <p className="mb-4 max-w-[60ch] text-sm text-tinta-suave">
+            Ficha informada pelo vendedor.
+          </p>
           <Lista
             itens={[
-              ["Código da unidade", p.ficha.lote],
+              ["Referência do anúncio", p.ficha.lote],
               ["Origem", p.ficha.origem],
               ["Uso", p.ficha.usoEstimado],
-              ["Chegou em", formatarData(p.ficha.recebidoEm)],
+              ["Anunciado em", formatarData(p.ficha.recebidoEm)],
             ]}
           />
         </TabsContent>
@@ -134,24 +139,31 @@ export default async function Produto({ params }: PageProps<"/p/[slug]">) {
           <Lista itens={Object.entries(p.especificacoes)} />
         </TabsContent>
         <TabsContent value="testes" className="pt-6">
-          <ul className="flex max-w-3xl flex-col gap-3">
-            {p.testes.map((t) => (
-              <li key={t.nome} className="flex gap-3 rounded-xl bg-papel p-4">
-                {t.resultado === "aprovado" ? (
-                  <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-sucesso" />
-                ) : (
-                  <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-cobre-texto" />
-                )}
-                <div>
-                  <p className="font-semibold">
-                    {t.nome}
-                    <span className="sr-only">: {t.resultado === "aprovado" ? "aprovado" : "atenção"}</span>
-                  </p>
-                  <p className="text-sm text-tinta-suave">{t.detalhe}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="flex max-w-3xl flex-col gap-4">
+            <p className="text-sm text-tinta-suave">Testes informados pelo vendedor.</p>
+            {p.testes.length ? (
+              <ul className="flex flex-col gap-3">
+                {p.testes.map((t) => (
+                  <li key={t.nome} className="flex gap-3 rounded-xl bg-papel p-4">
+                    {t.resultado === "aprovado" ? (
+                      <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-sucesso" />
+                    ) : (
+                      <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-cobre-texto" />
+                    )}
+                    <div>
+                      <p className="font-semibold">
+                        {t.nome}
+                        <span className="sr-only">: {t.resultado === "aprovado" ? "aprovado" : "atenção"}</span>
+                      </p>
+                      <p className="text-sm text-tinta-suave">{t.detalhe}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-tinta-suave">O vendedor ainda não informou testes para este anúncio.</p>
+            )}
+          </div>
         </TabsContent>
         <TabsContent value="compat" className="pt-6">
           <p className="max-w-[60ch]">

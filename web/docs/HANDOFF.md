@@ -7,7 +7,7 @@ O front roda com dados de demonstração por padrão. Os adaptadores HTTP do cat
 pnpm install
 pnpm dev                 # desenvolvimento
 pnpm build && pnpm start # produção
-pnpm test:e2e            # suíte Playwright (precisa do build); 87 testes
+pnpm test:e2e            # suíte Playwright (precisa do build); 85 testes
 node scripts/capturas.mjs  # screenshots 375/768/1440 e vídeo (ver cabeçalho do arquivo)
 ```
 Se o Chromium do Playwright não estiver instalado: `PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome pnpm test:e2e`.
@@ -34,8 +34,8 @@ A interface `Repositorio` de `lib/api/repositorio.ts` tem versões mock e HTTP. 
 
 `listar` também devolve facetas: `marcas`, `condicoes`, `specs` por categoria (chaves em `FACETAS_SPEC`) e `faixaPix`. Como a API atual não filtra por preço nem oferece facetas, o adaptador calcula esses valores no servidor sobre o catálogo paginado e cacheado. Para catálogo grande, o Back precisa fornecer filtros/facetas próprios.
 
-Modelo `Produto` (resumo): `slug`, `categoria`, `marca`, `modelo`, `condicao` (4 níveis), `status` (`disponivel`/`reservado`/`vendido`), resumo opcional do `vendedor`, `preco` (centavos, preço de lista no cartão), `precoNovo`, `etiqueta` (3 itens), `codigo`, `especificacoes`, `testes[]`, `ficha` (lote, origem, uso estimado, data), `garantiaDias`, `imagens[]`, `criadoEm`.
-- Preço no Pix é derivado de `REGRAS.descontoPix` em `lib/preco.ts`. Se o backend mandar o preço Pix, ajuste só esse arquivo.
+Modelo `Produto` (resumo): `slug`, `categoria`, `marca`, `modelo`, `condicao` (4 níveis), `status` (`disponivel`/`reservado`/`vendido`), resumo opcional do `vendedor` (nome, apelido, identificador e dados públicos de cidade/UF e conta), `preco` (centavos, preço de lista no cartão), `precoPix`, `economiaPercentual`, `parcelas[]` (quantidade, valor e taxa), `precoNovo`, `etiqueta` (3 itens), `codigo`, `especificacoes`, `testes[]` (informados pelo vendedor), `ficha` (lote, origem, uso estimado, data), `imagens[]`, `criadoEm`.
+- `lib/preco.ts` só formata moeda. `lib/api/precificar.ts` e o adaptador HTTP calculam Pix, economia e parcelas antes de entregar produtos à interface, com os valores de `regras()`.
 - `imagens` e `fotosIlustrativas`: hoje o mock aponta para fotos locais ilustrativas (`lib/fotos.ts`). No modo HTTP, `images.remotePatterns` usa o host de `SEBO_API_URL` e os domínios opcionais em `SEBO_API_IMAGE_HOSTS`.
 - Páginas de categoria, busca e produto usam funções com `use cache`, `cacheLife` e tags; `POST /api/revalidate` valida o segredo e as tags enviadas pelo subscriber.
 
@@ -51,7 +51,8 @@ Copie `.env.example` para o ambiente local e preencha as variáveis do servidor.
 | Pagamento: Pix com QR de demonstração, cartão aceito se passar no Luhn, boleto sem emissão | gateway de pagamento (nunca coletar cartão no seu servidor; use campos hospedados/tokenização) |
 | Frete PAC/SEDEX com valores fixos (`FRETES` em `lib/pedido.ts`, `components/produto/frete.tsx`) | cotação por transportadora/Correios a partir do CEP e do peso |
 | Cupom `BEMVINDO` (`CUPONS`) | validação no servidor |
-| Alertas "Avise-me" e salvos usam o mock de conta no Front | persistência por usuário e alerta visitante com disparo de e-mail no Back #38 |
+| Alertas "Avise-me" e salvos no `localStorage` | tabelas por usuário + disparo de e-mail |
+| Denúncia de anúncio em `POST /api/anuncios/denuncia` | API de moderação: sucesso atual só é simulado no modo mock (`persistida: false`); modo HTTP responde `503` até o endpoint do Back existir |
 | Status do pedido: "aguardando" ou "pago" decidido no cliente | webhook do gateway atualiza o status; rastreio entra no detalhe do pedido |
 | Rotas `/api/produtos` e `/api/sugestoes` usam o mock por padrão | já usam o repositório selecionado no servidor e devolvem mensagem segura se o catálogo falhar |
 
