@@ -20,8 +20,13 @@ test.describe("página de produto", () => {
 
   test("salva, copia o link e explica a condição", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("salvos-card-51@exemplo.com");
+    await page.getByRole("button", { name: "Enviar código" }).click();
+    await page.getByLabel("Código de 6 números").fill("123456");
+    await expect(page).toHaveURL(/\/conta\/pedidos$/);
     await page.goto(PECA_DISPONIVEL);
-    await page.getByRole("button", { name: /^Salvar/ }).click();
+    await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByRole("button", { name: /^Salva/ })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Compartilhar" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(PECA_DISPONIVEL);
@@ -136,7 +141,10 @@ test.describe("carrinho e checkout", () => {
     await page.getByRole("button", { name: "Enviar resposta" }).click();
     await expect(page.getByText("Valeu pela resposta!")).toBeVisible();
     await page.reload();
-    await expect(visivel(page, "h1")).toHaveText("Obrigado, Ana!");
+    await expect(visivel(page, "h1")).toHaveText("Obrigado!");
+    const pedidoPersistido = await page.evaluate(() => JSON.parse(localStorage.getItem("sh-loja") ?? "{}").state.pedidos[0]);
+    expect(pedidoPersistido.contato).toEqual({ email: "", nome: "" });
+    expect(pedidoPersistido.endereco).toBe("");
   });
 
   test("cartão inválido é recusado e cartão válido aprova", async ({ page }) => {

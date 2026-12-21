@@ -1,4 +1,4 @@
-// Gera os screenshots finais (375, 768, 1440) e o vídeo do fluxo de compra.
+// Gera os screenshots finais (375, 768, 1440), telas protegidas de conta e o vídeo de compra.
 // Uso: pnpm build && pnpm start -p 4701 &  então  node scripts/capturas.mjs
 // Se o Chromium do Playwright não estiver instalado: PLAYWRIGHT_CHROMIUM_PATH=/caminho/do/chrome
 import { chromium } from "@playwright/test";
@@ -37,7 +37,6 @@ const PAGINAS = [
   ["checkout", "/checkout", { itens: [DISP] }],
   ["obrigado", `/pedido/${PEDIDO.id}/obrigado`, { pedidos: [PEDIDO], usuario: { email: "ana@exemplo.com", nome: "Ana Souza" } }],
   ["entrar", "/entrar"],
-  ["conta-pedidos", "/conta/pedidos", { pedidos: [PEDIDO], usuario: { email: "ana@exemplo.com", nome: "Ana Souza" } }],
   ["como-testamos", "/como-testamos"],
   ["compra-protegida", "/compra-protegida"],
   ["termos", "/termos"],
@@ -67,8 +66,42 @@ for (const [largura, altura] of TAMANHOS) {
     await page.screenshot({ path: `docs/screenshots/${nome}-${largura}.png`, fullPage: true });
     await page.close();
   }
+
+  const conta = await ctx.newPage();
+  const email = `captura-${largura}@exemplo.com`;
+  await conta.goto(BASE + "/entrar", { waitUntil: "networkidle" });
+  await conta.evaluate((emailLegado) => localStorage.setItem("sh-loja", JSON.stringify({
+    state: {
+      itens: [],
+      usuario: { email: emailLegado, nome: "Ana Souza" },
+      enderecos: [{ id: "captura-casa", apelido: "Casa", cep: "01310-100", rua: "Avenida Paulista", numero: "100", complemento: "", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" }],
+      salvos: ["samsung-980-500gb-0062"],
+      alertas: { "samsung-980-500gb-0062": emailLegado },
+    },
+    version: 0,
+  })), email);
+  await conta.reload({ waitUntil: "networkidle" });
+  await conta.getByLabel("E-mail").fill(email);
+  await conta.getByRole("button", { name: "Enviar código" }).click();
+  await conta.waitForSelector('input[aria-label="Código de 6 números"]');
+  await conta.screenshot({ path: `docs/screenshots/entrar-codigo-${largura}.png`, fullPage: true });
+  await conta.getByLabel("Código de 6 números").fill("123456");
+  await conta.waitForURL(/\/conta\/pedidos$/);
+  await conta.waitForTimeout(300);
+  for (const [nome, rota] of [
+    ["conta-dados", "/conta/dados"],
+    ["conta-enderecos", "/conta/enderecos"],
+    ["conta-salvos", "/conta/salvos"],
+    ["conta-alertas", "/conta/alertas"],
+    ["conta-privacidade", "/conta/privacidade"],
+  ]) {
+    await conta.goto(BASE + rota, { waitUntil: "networkidle" });
+    await conta.waitForTimeout(200);
+    await conta.screenshot({ path: `docs/screenshots/${nome}-${largura}.png`, fullPage: true });
+  }
+  await conta.close();
   await ctx.close();
-  console.log(`screenshots ${largura}px: ${PAGINAS.length}`);
+  console.log(`screenshots ${largura}px: ${PAGINAS.length + 6}`);
 }
 
 // Vídeo do fluxo de compra completo

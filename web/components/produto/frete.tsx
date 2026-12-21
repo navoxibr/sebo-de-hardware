@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useCep } from "@/hooks/use-cep";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatarCep, formatarPreco } from "@/lib/format";
@@ -13,34 +14,28 @@ type Resultado =
 export function Frete() {
   const [cep, setCep] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
-  const [pendente, iniciar] = useTransition();
+  const { consultar: buscarCep, estado: cepEstado } = useCep();
+  const pendente = cepEstado === "buscando";
 
-  function calcular(e: React.FormEvent) {
+  async function calcular(e: React.FormEvent) {
     e.preventDefault();
     const digitos = cep.replace(/\D/g, "");
     if (digitos.length !== 8) {
       setResultado({ tipo: "erro", mensagem: "Digite os 8 números do CEP." });
       return;
     }
-    iniciar(async () => {
-      try {
-        const r = await fetch(`https://viacep.com.br/ws/${digitos}/json/`);
-        const d = (await r.json()) as { erro?: boolean; localidade?: string; uf?: string };
-        if (d.erro) {
-          setResultado({ tipo: "erro", mensagem: "Não achamos esse CEP. Confira os números." });
-          return;
-        }
-        setResultado({
-          tipo: "ok",
-          local: `${d.localidade}, ${d.uf}`,
-          opcoes: [
-            { nome: "PAC", prazo: "7 a 10 dias úteis", valor: 2890 },
-            { nome: "SEDEX", prazo: "2 a 4 dias úteis", valor: 4590 },
-          ],
-        });
-      } catch {
-        setResultado({ tipo: "erro", mensagem: "Não deu para consultar o CEP agora. Tente de novo." });
-      }
+    const endereco = await buscarCep(digitos);
+    if (!endereco) {
+      setResultado({ tipo: "erro", mensagem: "Não achamos esse CEP ou não deu para consultar. Confira os números e tente de novo." });
+      return;
+    }
+    setResultado({
+      tipo: "ok",
+      local: `${endereco.cidade}, ${endereco.uf}`,
+      opcoes: [
+        { nome: "PAC", prazo: "7 a 10 dias úteis", valor: 2890 },
+        { nome: "SEDEX", prazo: "2 a 4 dias úteis", valor: 4590 },
+      ],
     });
   }
 

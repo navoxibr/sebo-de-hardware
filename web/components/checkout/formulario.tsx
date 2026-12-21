@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Texto } from "@/components/ui/campo-texto";
 import { ResumoPedido } from "./resumo-pedido";
 import { useProdutos } from "@/hooks/use-produtos-carrinho";
+import { useCep } from "@/hooks/use-cep";
 import { useLoja } from "@/lib/carrinho";
 import { formatarCep, formatarCpf, formatarPreco } from "@/lib/format";
 import { CUPONS, FRETES, calcularTotais, gerarIdPedido, type FormaEnvio, type Pagamento, type Totais } from "@/lib/pedido";
@@ -35,7 +36,7 @@ export function Formulario({ regras }: { regras: Regras }) {
   const [cupomTexto, setCupomTexto] = useState("");
   const [cupom, setCupom] = useState<string | undefined>();
   const [cupomErro, setCupomErro] = useState<string | null>(null);
-  const [cepEstado, setCepEstado] = useState<"parado" | "buscando" | "erro">("parado");
+  const { consultar: buscarCep, estado: cepEstado, mensagem: cepMensagem } = useCep();
   const [erroGeral, setErroGeral] = useState<string | null>(null);
 
   const {
@@ -72,32 +73,6 @@ export function Formulario({ regras }: { regras: Regras }) {
     total: totalComJuros,
   };
   const maiorParcela = regras.parcelas.at(-1);
-
-  async function buscarCep(valor: string) {
-    const d = valor.replace(/\D/g, "");
-    if (d.length !== 8) {
-      setCepEstado("parado");
-      return;
-    }
-    setCepEstado("buscando");
-    try {
-      const r = await fetch(`https://viacep.com.br/ws/${d}/json/`);
-      const j = (await r.json()) as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
-      if (j.erro) {
-        setCepEstado("erro");
-        return;
-      }
-      const opts = { shouldValidate: true } as const;
-      setValue("rua", j.logradouro ?? "", opts);
-      setValue("bairro", j.bairro ?? "", opts);
-      setValue("cidade", j.localidade ?? "", opts);
-      setValue("uf", j.uf ?? "", opts);
-      setCepEstado("parado");
-      setFocus("numero");
-    } catch {
-      setCepEstado("erro");
-    }
-  }
 
   function aplicarCupom() {
     const codigo = cupomTexto.trim().toUpperCase();
@@ -222,13 +197,21 @@ export function Formulario({ regras }: { regras: Regras }) {
                     onChange: (e) => {
                       const v = formatarCep(e.target.value);
                       setValue("cep", v, { shouldValidate: !!errors.cep });
-                      void buscarCep(v);
+                      void buscarCep(v).then((endereco) => {
+                        if (!endereco) return;
+                        const opcoes = { shouldValidate: true } as const;
+                        setValue("rua", endereco.logradouro, opcoes);
+                        setValue("bairro", endereco.bairro, opcoes);
+                        setValue("cidade", endereco.cidade, opcoes);
+                        setValue("uf", endereco.uf, opcoes);
+                        setFocus("numero");
+                      });
                     },
                   })}
                 />
                 <div id="cep-msg" aria-live="polite">
                   {cepEstado === "buscando" ? <p className="text-sm text-tinta-suave">Buscando endereço…</p> : null}
-                  {cepEstado === "erro" ? <FieldError>Não achamos esse CEP. Confira os números ou preencha o endereço.</FieldError> : null}
+                  {cepEstado === "erro" ? <FieldError>{cepMensagem}</FieldError> : null}
                   {errors.cep ? <FieldError>{errors.cep.message}</FieldError> : null}
                 </div>
               </Field>
