@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cpfValido } from "@/lib/validacao";
 
 export const emailContaSchema = z.string().trim().email().max(254).transform((email) => email.toLowerCase());
 export const codigoContaSchema = z.string().regex(/^\d{6}$/, "O código precisa ter 6 números.");
@@ -7,6 +8,9 @@ export const usuarioContaSchema = z.object({
   id: z.string().min(1),
   email: emailContaSchema,
   nome: z.string().max(160).default(""),
+  cpf: z.string().optional(),
+  cpfVerificado: z.boolean().optional(),
+  modoVendedor: z.boolean().optional(),
 }).strict();
 
 export const enderecoContaSchema = z.object({
@@ -22,7 +26,41 @@ export const enderecoContaSchema = z.object({
 }).strict();
 
 export const enderecoEntradaSchema = enderecoContaSchema.omit({ id: true });
-export const perfilEntradaSchema = z.object({ nome: z.string().trim().min(1).max(160) }).strict();
+export const cpfContaSchema = z.string()
+  .transform((cpf) => cpf.replace(/\D/g, ""))
+  .refine(cpfValido, "Digite um CPF válido.");
+
+export const perfilEntradaSchema = z.object({
+  nome: z.string().trim().min(1).max(160).optional(),
+  cpf: cpfContaSchema.optional(),
+  modoVendedor: z.boolean().optional(),
+}).strict().refine((dados) => dados.nome !== undefined || dados.cpf !== undefined || dados.modoVendedor !== undefined, {
+  message: "Informe ao menos um dado para atualizar.",
+});
+
+export const STATUS_VERIFICACAO = ["pendente", "em_analise", "aprovado", "reprovado"] as const;
+export const tipoDocumentoVerificacaoSchema = z.enum(["documento", "selfie"]);
+export type StatusVerificacao = (typeof STATUS_VERIFICACAO)[number];
+export type TipoDocumentoVerificacao = z.infer<typeof tipoDocumentoVerificacaoSchema>;
+export const verificacaoContaSchema = z.object({
+  status: z.enum(STATUS_VERIFICACAO),
+  motivo: z.string().max(500).nullable(),
+  documentos: z.object({ documento: z.boolean(), selfie: z.boolean() }).strict(),
+  cpfVerificado: z.boolean(),
+}).strict();
+
+export const uploadVerificacaoEntradaSchema = z.object({
+  tipo: tipoDocumentoVerificacaoSchema,
+  contentType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+  tamanho: z.number().int().positive().max(10 * 1024 * 1024),
+}).strict().refine((entrada) => entrada.tipo !== "selfie" || entrada.contentType !== "application/pdf", {
+  message: "A selfie precisa ser uma imagem JPG ou PNG.",
+});
+
+export const uploadVerificacaoRespostaSchema = z.object({
+  uploadUrl: z.string().url(),
+  arquivoId: z.string().min(1).max(160),
+}).strict();
 
 export const dadosLegadosContaSchema = z.object({
   usuario: z.object({ email: emailContaSchema, nome: z.string().max(160).default("") }).strict().nullable().default(null),

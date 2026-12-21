@@ -93,3 +93,26 @@ O mock usa um código de teste que fica apenas em `lib/api/conta/mock.ts`, expir
 
 - Back #37, #38 e #39: implementar e confirmar o contrato de OTP, sessão, endereços, salvos, alertas, exportação, exclusão e migração idempotente. O modo HTTP já falha com erro explícito quando os endpoints ainda não existem.
 - Fornecer URL e chave de homologação, e validar cookies/sessão e os limites de tentativa no ambiente real. Nenhuma operação de conta foi declarada integrada ou testada contra a API real.
+
+## Card #18 — CPF, modo vendedor e KYC
+
+Uma busca somente de leitura em `sebo-backend` `origin/dev` encontrou `POST /vendor/sellers` com `professional_details.tax_id` e rotas de payout account que expõem `kyc_status` e onboarding do provedor. Elas exigem `seller_context`; não há contrato confirmado que ligue a sessão da conta por e-mail à identidade de vendedor da loja, nem rota de envio de documento e selfie. O front usa o mock no modo `SEBO_API_MODO=mock`; no modo HTTP propõe as operações abaixo e falha com o erro real da API, sem recorrer ao mock. **Nenhum documento foi enviado ou testado contra a API real.**
+
+| Método e caminho proposto | Entrada / resposta principal | Dependência |
+|---|---|---|
+| `GET /store/customers/me` | `customer.tax_id`, `metadata.seller_mode` e `metadata.cpf_verified` | Back #38: perfil PF, CPF único e status de verificação |
+| `POST /store/customers/me` | `first_name`, `last_name` e `tax_id`; CPF duplicado retorna `409` com `cpf-ja-cadastrado` | Back #38; CPF verificado não pode ser trocado sem revisão manual |
+| `POST /store/customers/me/seller-mode` | associa a conta existente ao perfil de vendedor e devolve `{ customer }` com `metadata.seller_mode` | Back #1/#38: criar/associar o seller correspondente ao `member_id` da conta |
+| `GET /store/customers/me/verification` | `{ status, reason, documents: { identity_document, selfie }, cpf_verified }`; status `pending`, `in_review`, `approved` ou `rejected` | Back #1/#38: revisão de identidade e motivo de reprovação |
+| `POST /store/customers/me/verification/upload-urls` | `{ document_type, content_type, file_size }` → `{ upload_url, file_id }` com URL HTTPS temporária | Back #1/#38: storage privado, URL de uso único e associada à sessão |
+| `PUT <upload_url>` | bytes do documento diretamente do browser ao storage; sem cookie ou chave da API | Back #1/#38: CORS do domínio da loja, validação real de assinatura e limite |
+| `POST /store/customers/me/verification/submit` | `{}` após documento e selfie enviados → status `in_review` | Back #1/#38: iniciar revisão e preservar o motivo em caso de reprovação |
+
+As rotas existentes `POST /vendor/sellers`, `POST /vendor/payout-accounts` e `POST /vendor/payout-accounts/:id/onboarding` pertencem ao contrato do Vendor API; a criação de seller aceita `professional_details.tax_id` e o payout account tem o próprio estado KYC. Elas não substituem o vínculo da sessão de cliente nem o fluxo de envio de documento e selfie pedido neste card.
+
+Contrato de upload esperado pelo front: documento em PDF/JPG/PNG; selfie em JPG/PNG; até 10 MB por arquivo. O browser valida tipo e tamanho, mostra progresso real via `XMLHttpRequest` e não grava os arquivos em storage local. No mock, o endpoint de demonstração lê e valida a assinatura em memória, zera os bytes e persiste somente os indicadores de recebimento. Na API real, o Back deve validar conteúdo, acesso, retenção e remoção dos documentos em conformidade com LGPD; conteúdo, nomes e URL assinada nunca devem entrar em logs. Publicação e saques também precisam ser bloqueados no servidor até `approved` — a interface não substitui essa regra.
+
+### Pendências para comprovar a integração de identidade
+
+- Back #1/#38: criar os endpoints de CPF, ativação de vendedor, estado KYC, URLs temporárias e envio de revisão; definir política de retenção e eliminação de documentos.
+- Fornecer URL, chave e conta de homologação, incluindo cenários de CPF duplicado, envio expirado, aprovação e reprovação. O contrato acima é uma proposta; a integração real continua não testada.

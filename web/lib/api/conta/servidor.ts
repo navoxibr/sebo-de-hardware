@@ -1,11 +1,15 @@
 import { cookies } from "next/headers";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { mascararCpf } from "@/lib/format";
 import {
   dadosLegadosContaSchema,
   enderecoContaSchema,
   enderecoEntradaSchema,
   emailContaSchema,
+  perfilEntradaSchema,
+  uploadVerificacaoEntradaSchema,
+  verificacaoContaSchema,
   type DadosLegadosConta,
   type EnderecoConta,
   type ResumoConta,
@@ -28,6 +32,10 @@ import {
   solicitarCodigoMock,
   verificarCodigoMock,
   atualizarPerfilMock,
+  obterVerificacaoMock,
+  criarUploadVerificacaoMock,
+  concluirUploadVerificacaoMock,
+  enviarVerificacaoMock,
 } from "./mock";
 import { ErroContaHttp, requisitarContaBack } from "./http";
 
@@ -75,11 +83,23 @@ function mapearUsuarioApi(valor: unknown): UsuarioConta {
     first_name: z.string().optional().default(""),
     last_name: z.string().optional().default(""),
     name: z.string().optional(),
+    tax_id: z.string().nullable().optional(),
+    metadata: z.record(z.string(), z.unknown()).optional().default({}),
   }).passthrough();
   const parsed = schema.safeParse(valor);
   if (!parsed.success) return erroFormato("A API devolveu um perfil de conta inválido.");
   const nome = parsed.data.name?.trim() || [parsed.data.first_name, parsed.data.last_name].filter(Boolean).join(" ");
-  return { id: parsed.data.id, email: parsed.data.email, nome };
+  const cpfVerificado = parsed.data.metadata.cpf_verified === true;
+  const cpf = parsed.data.tax_id || (typeof parsed.data.metadata.cpf === "string" ? parsed.data.metadata.cpf : undefined);
+  const modoVendedor = parsed.data.metadata.seller_mode === true;
+  return {
+    id: parsed.data.id,
+    email: parsed.data.email,
+    nome,
+    ...(cpf ? { cpf: cpfVerificado ? mascararCpf(cpf) : cpf.replace(/\D/g, "") } : {}),
+    ...(cpfVerificado ? { cpfVerificado: true } : {}),
+    ...(modoVendedor ? { modoVendedor: true } : {}),
+  };
 }
 
 function mapearEnderecoApi(valor: unknown): EnderecoConta {
@@ -246,18 +266,98 @@ export async function obterResumoConta(token: string): Promise<ResumoConta> {
   return obterResumoContaHttp(token);
 }
 
-export async function atualizarNomeConta(token: string, nome: string): Promise<UsuarioConta> {
-  if (modo() === "mock") return atualizarPerfilMock(token, nome);
-  const partes = nome.trim().split(/\s+/);
-  const first_name = partes.shift() ?? "";
-  const last_name = partes.join(" ");
-  const resposta = await requisitarContaBack<unknown>("store/customers/me", {
+export async function atualizarPerfilConta(token: string, dadosEntrada: unknown): Promise<UsuarioConta> {
+  const dados = perfilEntradaSchema.parse(dadosEntrada);
+  if (modo() === "mock") return atualizarPerfilMock(token, dados);
+  const corpoPerfil: Record<string, unknown> = {};
+  if (dados.nome !== undefined) {
+    const partes = dados.nome.trim().split(/\s+/);
+    corpoPerfil.first_name = partes.shift() ?? "";
+    corpoPerfil.last_name = partes.join(" ");
+  }
+  if (dados.cpf !== undefined) corpoPerfil.tax_id = dados.cpf;
+  let usuario = await usuarioApi(token);
+  if (Object.keys(corpoPerfil).length > 0) {
+    const respostaPerfil = await requisitarContaBack<unknown>("store/customers/me", {
+      metodo: "POST",
+      token,
+      corpo: corpoPerfil,
+    });
+    const cliente = respostaPerfil && typeof respostaPerfil === "object" && "customer" in respostaPerfil ? respostaPerfil.customer : respostaPerfil;
+    usuario = mapearUsuarioApi(cliente);
+  }
+  if (dados.modoVendedor === true) {
+    const respostaVendedor = await requisitarContaBack<unknown>("store/customers/me/seller-mode", {
+      metodo: "POST",
+      token,
+      corpo: {},
+    });
+    const parsed = z.object({ customer: z.unknown() }).passthrough().safeParse(respostaVendedor);
+    if (!parsed.success) return erroFormato("A API não devolveu a conta no modo vendedor.");
+    usuario = mapearUsuarioApi(parsed.data.customer);
+  }
+  return usuario;
+}
+
+function normalizarStatusVerificacao(status: string): "pendente" | "em_analise" | "aprovado" | "reprovado" {
+  const mapa: Record<string, "pendente" | "em_analise" | "aprovado" | "reprovado"> = {
+    pending: "pendente",
+    pendente: "pendente",
+    in_review: "em_analise",
+    em_analise: "em_analise",
+    approved: "aprovado",
+    aprovado: "aprovado",
+    rejected: "reprovado",
+    reprovado: "reprovado",
+  };
+  const normalizado = mapa[status];
+  if (!normalizado) return erroFormato("A API devolveu um status de verificação desconhecido.");
+  return normalizado;
+}
+
+export async function obterVerificacaoConta(token: string) {
+  if (modo() === "mock") return obterVerificacaoMock(token);
+  const resposta = await requisitarContaBack<unknown>("store/customers/me/verification", { token });
+  const schema = z.object({
+    status: z.string(),
+    reason: z.string().max(500).nullable().optional(),
+    documents: z.object({ identity_document: z.boolean(), selfie: z.boolean() }).strict(),
+    cpf_verified: z.boolean().optional().default(false),
+  }).passthrough();
+  const parsed = schema.safeParse(resposta);
+  if (!parsed.success) return erroFormato("A API devolveu um status de verificação inválido.");
+  return verificacaoContaSchema.parse({
+    status: normalizarStatusVerificacao(parsed.data.status),
+    motivo: parsed.data.reason ?? null,
+    documentos: { documento: parsed.data.documents.identity_document, selfie: parsed.data.documents.selfie },
+    cpfVerificado: parsed.data.cpf_verified,
+  });
+}
+
+export async function solicitarUploadVerificacao(token: string, entradaDesconhecida: unknown) {
+  const entrada = uploadVerificacaoEntradaSchema.parse(entradaDesconhecida);
+  if (modo() === "mock") return criarUploadVerificacaoMock(token, entrada);
+  const resposta = await requisitarContaBack<unknown>("store/customers/me/verification/upload-urls", {
     metodo: "POST",
     token,
-    corpo: { first_name, last_name },
+    corpo: { document_type: entrada.tipo, content_type: entrada.contentType, file_size: entrada.tamanho },
   });
-  const customer = resposta && typeof resposta === "object" && "customer" in resposta ? resposta.customer : resposta;
-  return mapearUsuarioApi(customer);
+  const parsed = z.object({ upload_url: z.string().url(), file_id: z.string().min(1).max(160) }).safeParse(resposta);
+  if (!parsed.success) return erroFormato("A API não devolveu uma URL segura para o envio do documento.");
+  const uploadUrl = new URL(parsed.data.upload_url);
+  if (uploadUrl.protocol !== "https:") return erroFormato("A URL de envio da API não usa uma conexão segura.");
+  return { uploadUrl: uploadUrl.toString(), arquivoId: parsed.data.file_id };
+}
+
+export function concluirUploadVerificacaoMockSeguro(token: string, arquivoId: string, contentType: string, bytes: Uint8Array) {
+  if (modo() !== "mock") throw new ErroContaHttp("O envio de arquivos é feito direto para a URL assinada da API.", "rota-mock-desativada", 404);
+  return concluirUploadVerificacaoMock(token, arquivoId, contentType, bytes);
+}
+
+export async function enviarVerificacaoConta(token: string) {
+  if (modo() === "mock") return enviarVerificacaoMock(token);
+  await requisitarContaBack("store/customers/me/verification/submit", { metodo: "POST", token, corpo: {} });
+  return obterVerificacaoConta(token);
 }
 
 export async function salvarEnderecoConta(token: string, entrada: unknown): Promise<EnderecoConta> {

@@ -56,6 +56,10 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
   await page.getByRole("button", { name: "Enviar código" }).click();
   await page.getByLabel("Código de 6 números").fill("123456");
   await expect(page).toHaveURL(/\/conta\/pedidos$/);
+  await page.goto("/conta/dados");
+  await page.getByLabel("CPF").fill("52998224725");
+  await page.getByRole("button", { name: "Quero vender" }).click();
+  await expect(page).toHaveURL(/\/conta\/verificacao$/);
 
   const rotasConta = [
     "/conta/pedidos",
@@ -64,6 +68,7 @@ test("áreas da conta sem violações em desktop e mobile", async ({ page }) => 
     "/conta/enderecos",
     "/conta/dados",
     "/conta/privacidade",
+    "/conta/verificacao",
   ];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
