@@ -12,6 +12,11 @@ export class ErroContaHttp extends Error {
   }
 }
 
+const MENSAGENS_CPF: Record<string, string> = {
+  cpf_taken: "Este CPF já está em outra conta. Entre com o e-mail dela ou fale com o suporte.",
+  cpf_invalid: "CPF inválido. Confira os 11 números.",
+};
+
 export async function requisitarContaBack<T = unknown>(
   caminho: string,
   opcoes: { token?: string; metodo?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; corpo?: unknown } = {},
@@ -57,7 +62,7 @@ export async function requisitarContaBack<T = unknown>(
     if (!response.ok) {
       const payload = typeof json === "object" && json !== null ? json as Record<string, unknown> : {};
       const codigo = typeof payload.code === "string" ? payload.code : "api-conta";
-      const mensagem = typeof payload.message === "string"
+      const mensagem = MENSAGENS_CPF[codigo] ?? (typeof payload.message === "string"
         ? payload.message
         : response.status === 404
           ? "Este recurso ainda aguarda a implementação do Back."
@@ -65,7 +70,7 @@ export async function requisitarContaBack<T = unknown>(
             ? "Sua sessão terminou. Entre novamente."
             : response.status === 429
               ? "Muitas tentativas. Aguarde um pouco e tente novamente."
-              : "Não foi possível concluir esta ação agora.";
+              : "Não foi possível concluir esta ação agora.");
       const retryAfter = Number(response.headers.get("retry-after") ?? payload.retry_after_seconds);
       throw new ErroContaHttp(mensagem, codigo, response.status, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined);
     }

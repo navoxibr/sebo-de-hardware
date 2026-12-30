@@ -25,11 +25,14 @@ const motivos = [
 
 type EstadoEnvio = "formulario" | "enviando" | "enviado";
 
+const ERRO_ENVIO = "Não foi possível enviar a denúncia agora. Tente novamente mais tarde.";
+
 export function Denunciar({ anuncioId, nomeAnuncio }: { anuncioId: string; nomeAnuncio: string }) {
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [descricao, setDescricao] = useState("");
   const [estado, setEstado] = useState<EstadoEnvio>("formulario");
+  const [persistida, setPersistida] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   function mudarAbertura(novoEstado: boolean) {
@@ -58,11 +61,17 @@ export function Denunciar({ anuncioId, nomeAnuncio }: { anuncioId: string; nomeA
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ anuncioId, motivo, descricao: descricao.trim() }),
       });
-      if (!resposta.ok) throw new Error("Não foi possível enviar agora.");
+      const dados = await resposta.json() as { erro?: string; persistida?: boolean };
+      if (!resposta.ok) {
+        setEstado("formulario");
+        setErro(resposta.status < 500 && dados.erro ? dados.erro : ERRO_ENVIO);
+        return;
+      }
+      setPersistida(dados.persistida === true);
       setEstado("enviado");
     } catch {
       setEstado("formulario");
-      setErro("Não foi possível enviar a denúncia agora. Tente novamente mais tarde.");
+      setErro(ERRO_ENVIO);
     }
   }
 
@@ -81,8 +90,8 @@ export function Denunciar({ anuncioId, nomeAnuncio }: { anuncioId: string; nomeA
 
         {estado === "enviado" ? (
           <div role="status" aria-live="polite" className="rounded-lg bg-sucesso-fundo p-4 text-sm text-sucesso">
-            <p className="font-semibold">Relato enviado no modo de demonstração.</p>
-            <p className="mt-1">O registro não foi salvo nem encaminhado para análise.</p>
+            <p className="font-semibold">{persistida ? "Denúncia enviada." : "Relato enviado no modo de demonstração."}</p>
+            <p className="mt-1">{persistida ? "Nossa equipe vai analisar o anúncio." : "O registro não foi salvo nem encaminhado para análise."}</p>
             <DialogFooter className="mt-4">
               <Button type="button" onClick={() => mudarAbertura(false)}>Fechar</Button>
             </DialogFooter>

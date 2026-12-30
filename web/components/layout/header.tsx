@@ -27,7 +27,7 @@ export async function Header() {
         <ul className="mx-auto flex max-w-loja items-center justify-center gap-x-8 gap-y-1 px-4 py-2 md:px-6">
           <li className="flex items-center gap-2">
             <Percent aria-hidden className="size-4" />
-            {Math.round(regras.descontoPix * 100)}% off no Pix
+            {regras.descontoPix > 0 ? `${Math.round(regras.descontoPix * 100)}% off no Pix` : "Pague com Pix"}
           </li>
           <li className="flex items-center gap-2">
             <ShieldCheck aria-hidden className="size-4" />

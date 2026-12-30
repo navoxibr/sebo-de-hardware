@@ -9,6 +9,8 @@ export const usuarioContaSchema = z.object({
   email: emailContaSchema,
   nome: z.string().max(160).default(""),
   cpf: z.string().optional(),
+  /** O CPF já está no cadastro e volta mascarado; trocar, só pelo suporte. */
+  cpfCadastrado: z.boolean().optional(),
   cpfVerificado: z.boolean().optional(),
   modoVendedor: z.boolean().optional(),
 }).strict();
@@ -37,6 +39,11 @@ export const perfilEntradaSchema = z.object({
 }).strict().refine((dados) => dados.nome !== undefined || dados.cpf !== undefined || dados.modoVendedor !== undefined, {
   message: "Informe ao menos um dado para atualizar.",
 });
+
+export const cadastroContaSchema = z.object({
+  nome: z.string().trim().max(160).refine((nome) => nome.split(/\s+/).length >= 2, "Digite nome e sobrenome."),
+  cpf: cpfContaSchema,
+}).strict();
 
 export const STATUS_VERIFICACAO = ["pendente", "em_analise", "aprovado", "reprovado"] as const;
 export const tipoDocumentoVerificacaoSchema = z.enum(["documento", "selfie"]);

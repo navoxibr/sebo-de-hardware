@@ -25,7 +25,7 @@ export function Preco({
         </span>
         <span className="text-sm font-medium">no Pix</span>
       </p>
-      {parcela ? <p className="text-sm text-tinta-suave tabular-nums">
+      {parcela && parcela.quantidade > 1 ? <p className="text-sm text-tinta-suave tabular-nums">
         ou {parcela.quantidade}× de {formatarPreco(parcela.valor)} {parcela.taxaJuros === 0 ? "sem juros" : "com juros"}
       </p> : null}
     </div>

@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const dados = entrada.safeParse(await lerJsonCheckout(request));
     if (!dados.success) throw new ErroCheckout("Confira o CEP e a peça para consultar o frete.", "dados-invalidos", 400);
-    const cotacao = await cotarFreteProduto(dados.data.slug, dados.data.cep, dados.data.cidade, dados.data.uf);
+    const cotacao = await cotarFreteProduto(dados.data.slug, dados.data.cep);
     return Response.json(cotacao, { headers: { "Cache-Control": "no-store" } });
   } catch (erro) {
     return respostaErroCheckout(erro);

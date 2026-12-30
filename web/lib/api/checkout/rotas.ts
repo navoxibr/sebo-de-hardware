@@ -25,14 +25,19 @@ export async function obterIdCarrinho(modo: "carrinho" | "direto" = "carrinho"):
   }
   if (modo === "direto") throw new ErroCheckout("Esta compra direta não está mais disponível. Volte ao anúncio para começar de novo.", "compra-direta-expirada", 404);
   const id = await criarCarrinho();
-  armazenamento.set(COOKIE_CARRINHO, id, {
+  await guardarIdCarrinho(id);
+  return id;
+}
+
+/** Na API o id muda junto com os itens, então cada alteração regrava o cookie. */
+export async function guardarIdCarrinho(id: string): Promise<void> {
+  (await cookies()).set(COOKIE_CARRINHO, id, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: IDADE_CARRINHO,
   });
-  return id;
 }
 
 export function respostaErroCheckout(erro: unknown): Response {

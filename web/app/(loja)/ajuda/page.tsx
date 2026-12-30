@@ -13,8 +13,12 @@ function perguntas(regras: Awaited<ReturnType<typeof api.regras>>): [string, str
   ["O que significa peça única?", "Cada item é uma unidade só, com ficha e etiqueta próprias. Quando vende, sai do ar. Se quiser outra igual, use o Avise-me na página da peça."],
   ["Como vocês classificam a condição?", Object.values(CONDICOES).map((c) => `${c.nome}: ${c.descricao}`).join(" ")],
   ["Posso reservar a peça no carrinho?", "Não. Como cada peça é única, ela só fica reservada para você depois que o pagamento for confirmado."],
-  ["Como funciona o desconto no Pix?", `O preço no Pix já tem ${Math.round(regras.descontoPix * 100)}% de desconto.`],
-  ["Como funciona o parcelamento?", `No cartão, há opções de até ${ultimaParcela?.quantidade ?? 1}×, ${textoJuros}. Confira as opções disponíveis na página do produto.`],
+  ...(regras.descontoPix > 0
+    ? [["Como funciona o desconto no Pix?", `O preço no Pix já tem ${Math.round(regras.descontoPix * 100)}% de desconto.`] satisfies [string, string]]
+    : []),
+  regras.meiosPagamento.includes("cartao")
+    ? ["Como funciona o parcelamento?", `No cartão, há opções de até ${ultimaParcela?.quantidade ?? 1}×, ${textoJuros}. Confira as opções disponíveis na página do produto.`]
+    : ["Quais são as formas de pagamento?", "O pagamento é por Pix, à vista."],
   ["Como funciona a compra protegida?", `O pagamento fica retido até você confirmar o recebimento. Se houver um problema, você pode abrir uma disputa dentro de ${regras.prazoContestacaoDias} dias após a entrega. O acompanhamento continua pelo e-mail do ticket de suporte. A disputa da plataforma não substitui direitos previstos em lei.`],
   ["Quais evidências preciso enviar em uma disputa?", "O tipo de evidência depende do motivo. Para item diferente do anúncio, envie um único vídeo contínuo da abertura da embalagem. Para defeito, envie foto ou vídeo; para item faltando ou avaria, envie fotos da embalagem e do conteúdo ou item. Para pedido não recebido, não é preciso anexar arquivo: a equipe verifica o rastreio."],
   ["Quem informa os testes da peça?", "Os testes apresentados no anúncio são informados pelo vendedor; o Sebo não executa nem valida cada teste individualmente."],
