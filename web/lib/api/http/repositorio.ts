@@ -1,19 +1,20 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { CATEGORIAS } from "@/lib/config";
 import { criarResultadoListagem } from "@/lib/api/consulta";
 import { produtoEstaDisponivel, type Categoria, type FiltrosListagem, type ModeloHardware, type Produto, type ResultadoListagem } from "@/lib/types";
 import type { Repositorio } from "../repositorio";
 import { consultarApi } from "./cliente";
-import { mapearDadosModeloApi, mapearOfertaProduto, mapearRegrasApi } from "./mapeador";
+import { mapearDadosModeloApi } from "./mapeador";
+import { respostaProdutosApiSchema } from "./esquemas";
 import {
-  respostaCategoriasApiSchema,
-  respostaOfertasApiSchema,
-  respostaProdutosApiSchema,
-  respostaRegrasApiSchema,
-  type OfertaApi,
-  type ProdutoApi,
-} from "./esquemas";
+  categoriaDoSebo,
+  mapearProdutoSebo,
+  mapearRegrasSebo,
+  respostaCategoriasSeboSchema,
+  respostaListagemSeboSchema,
+  respostaRegrasSeboSchema,
+  slugDoModelo,
+} from "./sebo";
 import type { Regras } from "../regras";
 
 const LIMITE_API = 50;
@@ -25,14 +26,6 @@ const CAMPOS_PRODUTO = [
   "product_attribute_values.attribute.name", "product_attribute_values.attribute.handle",
   "scoped_attributes.id", "scoped_attributes.name", "scoped_attributes.handle", "scoped_attributes.values.name",
   "metadata", "created_at",
-].join(",");
-const CAMPOS_OFERTA = [
-  "id", "product_id", "seller_id", "variant_id", "sku", "created_at",
-  "condition.code", "condition.label", "seller.id", "seller.name", "seller.handle", "seller.logo",
-  "product_variant.id", "product_variant.title", "product_variant.sku",
-  "prices.id", "prices.amount", "prices.currency_code", "calculated_price", "metadata",
-  "inventory_item_link.inventory_item.location_levels.stocked_quantity",
-  "inventory_item_link.inventory_item.location_levels.reserved_quantity",
 ].join(",");
 
 async function buscarPaginaProdutos(offset: number, handle?: string) {
@@ -48,66 +41,32 @@ async function buscarPaginaProdutos(offset: number, handle?: string) {
   }, respostaProdutosApiSchema);
 }
 
-async function buscarPaginaOfertas(offset: number, productId?: string, sellerId?: string) {
+const POR_PAGINA_API = 60;
+
+async function buscarPaginaUnidades(pagina: number) {
   "use cache";
   cacheLife("minutes");
   cacheTag("offers");
   cacheTag("products");
-  if (productId) cacheTag(`product-offers-${productId.slice(0, 120)}`);
-  if (sellerId) cacheTag(`seller-offers-${sellerId.slice(0, 120)}`);
-  const temCanal = !!process.env.SEBO_API_SALES_CHANNEL_ID?.trim();
-  const campos = temCanal ? `${CAMPOS_OFERTA},in_stock,inventory_quantity` : CAMPOS_OFERTA;
-  const resposta = await consultarApi("store/offers", {
-    fields: campos,
-    limit: LIMITE_API,
-    offset,
-    ...(productId ? { product_id: productId } : {}),
-    ...(sellerId ? { seller_id: sellerId } : {}),
-    ...(temCanal ? { sales_channel_id: process.env.SEBO_API_SALES_CHANNEL_ID!.trim() } : {}),
-  }, respostaOfertasApiSchema);
-  for (const oferta of resposta.offers) cacheTag(`offer-${oferta.id.slice(0, 120)}`);
-  return resposta;
-}
-
-async function buscarProdutosPorIds(ids: string[]) {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("products");
-  if (ids.length === 0) return { products: [], count: 0 };
-  return consultarApi("store/products", {
-    id: ids.join(","),
-    fields: CAMPOS_PRODUTO,
-    limit: ids.length,
-    offset: 0,
-  }, respostaProdutosApiSchema);
-}
-
-async function produtosPorLotes(ids: string[]) {
-  const lotes = Array.from({ length: Math.ceil(ids.length / 50) }, (_, indice) => ids.slice(indice * 50, (indice + 1) * 50));
-  const respostas = await Promise.all(lotes.map(buscarProdutosPorIds));
-  return respostas.flatMap((resposta) => resposta.products);
+  return consultarApi("store/sebo/produtos", { pagina, porPagina: POR_PAGINA_API }, respostaListagemSeboSchema);
 }
 
 async function buscarCategoriasApi() {
   "use cache";
   cacheLife("hours");
   cacheTag("products");
-  return consultarApi("store/product-categories", {
-    fields: "id,name,handle,rank",
-    limit: 100,
-    offset: 0,
-  }, respostaCategoriasApiSchema);
+  return consultarApi("store/sebo/categorias", {}, respostaCategoriasSeboSchema);
 }
 
 async function buscarRegrasApi() {
   "use cache";
   cacheLife("minutes");
   cacheTag("storefront-rules");
-  return consultarApi("store/marketplace-rules", {}, respostaRegrasApiSchema);
+  return consultarApi("store/sebo/regras", {}, respostaRegrasSeboSchema);
 }
 
 async function carregarRegras(): Promise<Regras> {
-  return mapearRegrasApi(await buscarRegrasApi());
+  return mapearRegrasSebo(await buscarRegrasApi());
 }
 
 async function todasPaginas<T>(
@@ -122,69 +81,42 @@ async function todasPaginas<T>(
   return [primeira.items, ...restantes.map((pagina) => pagina.items)].flat().slice(0, primeira.count);
 }
 
-async function carregarCatalogo() {
-  const [paginaProdutos, paginaOfertas, regras] = await Promise.all([
-    buscarPaginaProdutos(0),
-    buscarPaginaOfertas(0),
-    carregarRegras(),
-  ]);
-  const [produtos, ofertas] = await Promise.all([
-    todasPaginas({ items: paginaProdutos.products, count: paginaProdutos.count }, async (offset) => {
-      const pagina = await buscarPaginaProdutos(offset);
-      return { items: pagina.products, count: pagina.count };
-    }),
-    todasPaginas({ items: paginaOfertas.offers, count: paginaOfertas.count }, async (offset) => {
-      const pagina = await buscarPaginaOfertas(offset);
-      return { items: pagina.offers, count: pagina.count };
-    }),
-  ]);
-  const produtosPorId = new Map(produtos.map((produto) => [produto.id, produto]));
-  const mapeados: Produto[] = [];
-  for (const oferta of ofertas) {
-    const produto = produtosPorId.get(oferta.product_id);
-    if (!produto) continue;
-    mapeados.push(mapearOfertaProduto(oferta, produto, regras));
-  }
-  return mapeados;
+async function carregarCatalogo(): Promise<Produto[]> {
+  const [primeira, regras] = await Promise.all([buscarPaginaUnidades(1), carregarRegras()]);
+  const paginas = Math.ceil(primeira.total / POR_PAGINA_API);
+  const demais = await Promise.all(
+    Array.from({ length: Math.max(0, paginas - 1) }, (_, indice) => buscarPaginaUnidades(indice + 2)),
+  );
+  const unidades = new Map([primeira, ...demais].flatMap((pagina) => pagina.itens).map((item) => [item.id, item]));
+  return [...unidades.values()].flatMap((unidade) => mapearProdutoSebo(unidade, regras) ?? []);
 }
 
-async function carregarProdutoPorHandle(handle: string) {
-  const [resposta, regras] = await Promise.all([buscarPaginaProdutos(0, handle), carregarRegras()]);
-  const produto = resposta.products.find((item) => item.handle === handle);
-  if (!produto) return null;
-  const primeira = await buscarPaginaOfertas(0, produto.id);
-  const ofertas = await todasPaginas({ items: primeira.offers, count: primeira.count }, async (offset) => {
-    const pagina = await buscarPaginaOfertas(offset, produto.id);
-    return { items: pagina.offers, count: pagina.count };
-  });
-  return {
-    dadosModelo: mapearDadosModeloApi(produto),
-    ofertas: ofertas.map((oferta) => mapearOfertaProduto(oferta, produto, regras)),
-  };
+async function unidadesDoModelo(handle: string): Promise<Produto[]> {
+  const modelo = slugDoModelo(handle);
+  return (await carregarCatalogo()).filter((produto) => produto.slug === modelo);
 }
 
 async function produtoPorHandle(handle: string): Promise<Produto | null> {
-  const carregado = await carregarProdutoPorHandle(handle);
-  if (!carregado) return null;
-  return carregado.ofertas.sort(
+  const unidades = await unidadesDoModelo(handle);
+  return unidades.sort(
     (a, b) => Number(produtoEstaDisponivel(b.status)) - Number(produtoEstaDisponivel(a.status)) || a.preco - b.preco,
   )[0] ?? null;
 }
 
 async function modeloPorHandle(handle: string): Promise<ModeloHardware | null> {
-  const carregado = await carregarProdutoPorHandle(handle);
-  if (!carregado) return null;
+  const [resposta, unidades] = await Promise.all([buscarPaginaProdutos(0, handle), unidadesDoModelo(handle)]);
+  const produto = resposta.products.find((item) => item.handle === handle);
+  if (!produto) return null;
   return {
-    ...carregado.dadosModelo,
+    ...mapearDadosModeloApi(produto),
     origem: "api",
     referencia: null,
-    ofertas: carregado.ofertas.filter((oferta) => produtoEstaDisponivel(oferta.status)),
+    ofertas: unidades.filter((unidade) => produtoEstaDisponivel(unidade.status)),
   };
 }
 
 async function ofertaPorId(handle: string, ofertaId: string): Promise<Produto | null> {
-  const carregado = await carregarProdutoPorHandle(handle);
-  return carregado?.ofertas.find((oferta) => oferta.id === ofertaId) ?? null;
+  return (await unidadesDoModelo(handle)).find((unidade) => unidade.id === ofertaId) ?? null;
 }
 
 function consolidarOfertas(produtos: Produto[]): Produto[] {
@@ -202,13 +134,11 @@ function consolidarOfertas(produtos: Produto[]): Produto[] {
 export const repositorioHttp: Repositorio = {
   regras: carregarRegras,
   async categorias(): Promise<Categoria[]> {
-    const resposta = await buscarCategoriasApi();
-    const categorias: Categoria[] = [];
-    for (const remota of resposta.product_categories) {
-      const conhecida = CATEGORIAS.find((item) => item.slug === remota.handle);
-      if (conhecida) categorias.push({ ...conhecida, nome: remota.name ?? conhecida.nome });
-    }
-    return categorias;
+    const { categorias } = await buscarCategoriasApi();
+    return categorias.flatMap(({ slug, nome }) => {
+      const conhecida = categoriaDoSebo(slug);
+      return conhecida ? [{ ...conhecida, nome }] : [];
+    });
   },
 
   async listar(filtros: FiltrosListagem = {}): Promise<ResultadoListagem> {
@@ -228,23 +158,9 @@ export const repositorioHttp: Repositorio = {
       .slice(0, 20);
   },
   async anunciosDoVendedor(sellerId: string): Promise<Produto[]> {
-    const primeira = await buscarPaginaOfertas(0, undefined, sellerId);
-    const ofertas = await todasPaginas({ items: primeira.offers, count: primeira.count }, async (offset) => {
-      const pagina = await buscarPaginaOfertas(offset, undefined, sellerId);
-      return { items: pagina.offers, count: pagina.count };
-    });
-    const ids = [...new Set(ofertas.map((oferta) => oferta.product_id))];
-    const produtos = await produtosPorLotes(ids);
-    const produtosPorId = new Map(produtos.map((produto) => [produto.id, produto]));
-    const regras = await carregarRegras();
-    return ofertas.flatMap((oferta) => {
-      const produto = produtosPorId.get(oferta.product_id);
-      if (!produto) return [];
-      const mapeado = mapearOfertaProduto(oferta, produto, regras);
-      return mapeado.status === "disponivel" ? [mapeado] : [];
-    });
+    return (await carregarCatalogo()).filter((produto) =>
+      produto.vendedor?.id === sellerId && produtoEstaDisponivel(produto.status));
   },
-
 
   buscarPorSlug: produtoPorHandle,
   buscarOfertaPorId: ofertaPorId,
@@ -266,5 +182,3 @@ export const repositorioHttp: Repositorio = {
     return [...new Set(resultado.itens.map((produto) => `${produto.marca} ${produto.modelo}`))].slice(0, quantidade);
   },
 };
-
-export type { OfertaApi, ProdutoApi };

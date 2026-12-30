@@ -22,6 +22,8 @@ function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
   const [salvando, setSalvando] = useState(false);
   const [saindo, setSaindo] = useState(false);
 
+  const cpfFixo = Boolean(usuario.cpfVerificado || usuario.cpfCadastrado);
+
   async function salvarPerfil(ativarModoVendedor = false) {
     const cpfLimpo = cpf.replace(/\D/g, "");
     if (!nome.trim() && !cpfLimpo && !ativarModoVendedor) {
@@ -33,7 +35,7 @@ function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
       document.getElementById("dados-cpf")?.focus();
       return;
     }
-    if (cpfLimpo && !usuario.cpfVerificado && !cpfValido(cpfLimpo)) {
+    if (cpfLimpo && !cpfFixo && !cpfValido(cpfLimpo)) {
       setErroCpf("CPF inválido. Confira os 11 números.");
       document.getElementById("dados-cpf")?.focus();
       return;
@@ -45,7 +47,7 @@ function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
         metodo: "PATCH",
         corpo: {
           ...(nome.trim() ? { nome: nome.trim() } : {}),
-          ...(cpfLimpo && !usuario.cpfVerificado ? { cpf: cpfLimpo } : {}),
+          ...(cpfLimpo && !cpfFixo ? { cpf: cpfLimpo } : {}),
           ...(ativarModoVendedor ? { modoVendedor: true } : {}),
         },
       });
@@ -101,17 +103,17 @@ function FormDadosConta({ usuario }: { usuario: UsuarioConta }) {
             inputMode="numeric"
             autoComplete="off"
             placeholder="000.000.000-00"
-            value={usuario.cpfVerificado ? (usuario.cpf ?? mascararCpf(cpf)) : cpf}
-            readOnly={usuario.cpfVerificado}
+            value={cpfFixo ? (usuario.cpf ?? mascararCpf(cpf)) : cpf}
+            readOnly={cpfFixo}
             aria-invalid={Boolean(erroCpf)}
             aria-describedby={erroCpf ? "dados-cpf-erro" : "dados-cpf-ajuda"}
             onChange={(evento) => { setCpf(formatarCpf(evento.target.value)); setErroCpf(undefined); }}
-            onBlur={() => { if (!usuario.cpfVerificado && cpf && !cpfValido(cpf)) setErroCpf("CPF inválido. Confira os 11 números."); }}
+            onBlur={() => { if (!cpfFixo && cpf && !cpfValido(cpf)) setErroCpf("CPF inválido. Confira os 11 números."); }}
             erro={erroCpf}
           />
           {!erroCpf ? (
             <p id="dados-cpf-ajuda" className="mt-1 text-sm text-tinta-suave">
-              {usuario.cpfVerificado ? "CPF verificado. O número completo fica oculto." : "Usamos o CPF para verificar sua conta de vendedor."}
+              {usuario.cpfVerificado ? "CPF verificado. O número completo fica oculto." : cpfFixo ? "CPF cadastrado. Para trocar, fale com o suporte." : "Usamos o CPF para verificar sua conta de vendedor."}
             </p>
           ) : null}
         </div>

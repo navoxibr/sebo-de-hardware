@@ -24,6 +24,8 @@ test.describe("página de produto", () => {
 
   test("salva, copia o link e explica a condição", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // O Chrome do macOS abre o menu do sistema; aqui o que interessa é a cópia do link.
+    await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill("salvos-card-51@exemplo.com");
     await page.getByRole("button", { name: "Enviar código" }).click();

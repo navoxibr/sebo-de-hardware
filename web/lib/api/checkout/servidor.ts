@@ -13,8 +13,6 @@ import {
   abrirDisputaHttp,
   confirmarRecebimentoHttp,
   enviarAnexoDisputaHttp,
-  removerAnexoDisputaHttp,
-  obterPdfBoletoHttp,
   obterPedidoContaHttp,
   obterPedidoHttp,
   regenerarPixHttp,
@@ -39,7 +37,7 @@ import {
 } from "./mock";
 import type { EntradaPedido, ResumoPedido } from "./contrato";
 import type { AnexoDisputa, MotivoDisputa } from "@/lib/pedido";
-import { lerUsuarioSessao } from "@/lib/api/conta/servidor";
+import { lerTokenSessao, lerUsuarioSessao } from "@/lib/api/conta/servidor";
 
 function modo(): "mock" | "http" {
   const valor = process.env.SEBO_API_MODO?.trim().toLowerCase() || "mock";
@@ -60,20 +58,20 @@ export async function alterarItens(
   acao: "adicionar" | "remover" | "substituir",
   slugs: string[],
 ) {
-  return modo() === "mock" ? alterarItensMock(id, acao, slugs) : alterarItensHttp(id, acao, slugs);
+  return modo() === "mock" ? alterarItensMock(id, acao, slugs) : alterarItensHttp(id, acao, slugs, await lerTokenSessao());
 }
 
-export async function cotarFreteProduto(slug: string, cep: string, cidade: string, uf: string) {
+export async function cotarFreteProduto(slug: string, cep: string) {
   return modo() === "mock"
     ? cotarFreteProdutoMock(slug, cep)
-    : cotarFreteProdutoHttp(slug, cep, cidade, uf);
+    : cotarFreteProdutoHttp(slug, cep);
 }
 
 export async function cotarCheckout(
   id: string,
   entrada: Pick<EntradaPedido, "pagamento" | "cupom" | "fretes"> & { cep: string },
 ) {
-  return modo() === "mock" ? cotarCheckoutMock(id, entrada) : cotarCheckoutHttp(id, entrada);
+  return modo() === "mock" ? cotarCheckoutMock(id, entrada) : cotarCheckoutHttp(id, entrada, await lerTokenSessao());
 }
 
 export async function criarPedido(
@@ -88,21 +86,20 @@ export async function criarPedido(
   }
   return modo() === "mock"
     ? criarPedidoMock(id, entrada, chaveIdempotencia, clienteId)
-    : criarPedidoHttp(id, entrada, chaveIdempotencia, token);
+    : criarPedidoHttp(id, entrada, token);
 }
 
 export async function obterPedido(id: string) {
-  return modo() === "mock" ? obterPedidoMock(id) : obterPedidoHttp(id);
+  return modo() === "mock" ? obterPedidoMock(id) : obterPedidoHttp(id, await lerTokenSessao());
 }
 
 export async function regenerarPix(id: string) {
-  return modo() === "mock" ? regenerarPixMock(id) : regenerarPixHttp(id);
+  return modo() === "mock" ? regenerarPixMock(id) : regenerarPixHttp(id, await lerTokenSessao());
 }
 
 export async function mesclarCarrinho(id: string, token: string) {
   if (modo() === "mock") return associarCarrinhoMock(id, token);
-  await associarCarrinhoHttp(id, token);
-  return lerCarrinhoHttp(id);
+  return associarCarrinhoHttp(id, token);
 }
 
 export async function listarPedidos(token: string) {
@@ -149,7 +146,8 @@ export async function enviarAnexoDisputaPedido(id: string, token: string, arquiv
 }
 
 export async function removerAnexoDisputaPedido(id: string, token: string, anexoId: string) {
-  if (modo() === "http") return removerAnexoDisputaHttp(id, token, anexoId);
+  // Na API, um arquivo que não entra na abertura da disputa fica de fora dela.
+  if (modo() === "http") return;
   return removerAnexoDisputaPedidoMock(id, await clienteObrigatorio(token), anexoId);
 }
 
@@ -164,5 +162,5 @@ export async function abrirDisputaPedido(
 
 export async function pdfBoleto(id: string) {
   if (modo() === "mock") return pdfBoletoMock(id);
-  return obterPdfBoletoHttp(id);
+  throw new ErroCheckout("A loja não emite boleto.", "boleto-indisponivel", 404);
 }

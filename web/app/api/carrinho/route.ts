@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { alterarItens, lerCarrinho } from "@/lib/api/checkout/servidor";
-import { obterIdCarrinho, lerJsonCheckout, respostaErroCheckout } from "@/lib/api/checkout/rotas";
+import { guardarIdCarrinho, obterIdCarrinho, lerJsonCheckout, respostaErroCheckout } from "@/lib/api/checkout/rotas";
 import { validarOrigem } from "@/lib/api/conta/rotas";
 
 const alteracao = z.discriminatedUnion("acao", [
@@ -25,7 +25,9 @@ export async function POST(request: NextRequest) {
     const dados = alteracao.parse(await lerJsonCheckout(request));
     const id = await obterIdCarrinho();
     const slugs = dados.acao === "substituir" ? dados.slugs : [dados.slug];
-    return Response.json(await alterarItens(id, dados.acao, slugs), { headers: { "Cache-Control": "no-store" } });
+    const carrinho = await alterarItens(id, dados.acao, slugs);
+    await guardarIdCarrinho(carrinho.id);
+    return Response.json(carrinho, { headers: { "Cache-Control": "no-store" } });
   } catch (erro) {
     return respostaErroCheckout(erro);
   }

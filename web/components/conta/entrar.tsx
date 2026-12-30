@@ -12,11 +12,17 @@ import type { ResumoConta, UsuarioConta } from "@/lib/api/conta/contrato";
 import { useConta } from "@/lib/conta-cliente";
 import { useLoja } from "@/lib/carrinho";
 import { mesclarCarrinhoCliente } from "@/lib/carrinho-cliente";
+import { CadastroConta } from "@/components/conta/cadastro";
 import { useHidratado } from "@/hooks/use-hidratado";
 
-type Etapa = "email" | "codigo";
+type Etapa = "email" | "codigo" | "cadastro";
 type Desafio = { challengeId: string; expiresInSeconds: number; resendAfterSeconds: number };
 type ResultadoLogin = { usuario: UsuarioConta; conta: ResumoConta };
+
+const dadosLegados = () => {
+  const loja = useLoja.getState();
+  return loja.contaMigrada ? {} : loja.dadosLegadosConta();
+};
 
 function destinoSeguro(valor: string | null): string {
   if (!valor || !valor.startsWith("/") || valor.startsWith("//") || valor.includes("\\") || /[\r\n]/.test(valor)) {
@@ -94,26 +100,40 @@ export function Entrar() {
     }
   }
 
+  async function concluirEntrada(conta: ResumoConta) {
+    definirConta(conta);
+    useLoja.getState().concluirMigracaoConta();
+    toast.success("Você entrou.");
+    try {
+      await mesclarCarrinhoCliente();
+    } catch {
+      toast.error("Você entrou, mas não foi possível mesclar o carrinho agora. Tente atualizar o carrinho.");
+    }
+    window.location.replace(volta);
+  }
+
+  async function cadastrar(cadastro: { nome: string; cpf: string }) {
+    const resultado = await requisitarContaCliente<ResultadoLogin>("/api/sessao/cadastro", {
+      metodo: "POST",
+      corpo: { cadastro, dadosLegados: dadosLegados() },
+    });
+    await concluirEntrada(resultado.conta);
+  }
+
   async function verificar(valor: string) {
     if (!desafio || ocupado || valor.length !== 6) return;
     setOcupado(true);
     setErroCodigo(undefined);
     try {
-      const loja = useLoja.getState();
-      const legado = loja.contaMigrada ? {} : loja.dadosLegadosConta();
-      const resultado = await requisitarContaCliente<ResultadoLogin>("/api/sessao/verificar", {
+      const resultado = await requisitarContaCliente<ResultadoLogin | { cadastroPendente: true }>("/api/sessao/verificar", {
         metodo: "POST",
-        corpo: { email, challengeId: desafio.challengeId, codigo: valor, dadosLegados: legado },
+        corpo: { email, challengeId: desafio.challengeId, codigo: valor, dadosLegados: dadosLegados() },
       });
-      definirConta(resultado.conta);
-      useLoja.getState().concluirMigracaoConta();
-      toast.success("Você entrou.");
-      try {
-        await mesclarCarrinhoCliente();
-      } catch {
-        toast.error("Você entrou, mas não foi possível mesclar o carrinho agora. Tente atualizar o carrinho.");
+      if ("cadastroPendente" in resultado) {
+        setEtapa("cadastro");
+        return;
       }
-      window.location.replace(volta);
+      await concluirEntrada(resultado.conta);
     } catch (erro) {
       setErroCodigo(mensagem(erro, "Não foi possível confirmar o código. Tente novamente."));
       setCodigo("");
@@ -172,6 +192,8 @@ export function Entrar() {
       </form>
     );
   }
+
+  if (etapa === "cadastro") return <CadastroConta email={email} aoCadastrar={cadastrar} />;
 
   return (
     <div className="flex max-w-md flex-col gap-5">

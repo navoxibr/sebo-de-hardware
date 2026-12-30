@@ -45,12 +45,10 @@ export async function POST(request: NextRequest) {
       throw new ErroCheckout("Essa peça não está disponível para compra. Confira o anúncio.", "item-indisponivel", 409);
     }
 
-    const id = await criarCarrinho();
-    await alterarItens(id, "adicionar", [produto.slug]);
-    const carrinho = await lerCarrinho(id);
+    const carrinho = await alterarItens(await criarCarrinho(), "adicionar", [produto.slug]);
     if (carrinho.itens.length !== 1) throw new ErroCheckout("Não foi possível preparar a compra direta.", "compra-direta-invalida", 409);
 
-    (await cookies()).set(COOKIE_CARRINHO_DIRETO, id, {
+    (await cookies()).set(COOKIE_CARRINHO_DIRETO, carrinho.id, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
